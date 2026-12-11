@@ -15,7 +15,7 @@ export async function GET() {
   }
 
   const html = await readFile(
-    path.resolve(process.cwd(), '..', 'userflow.html'),
+    path.resolve(process.cwd(), 'userflow.html'),
     'utf8'
   );
   return new Response(html, {
