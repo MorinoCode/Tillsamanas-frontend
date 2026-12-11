@@ -14,7 +14,7 @@ npm run dev                  # http://127.0.0.1:3344
 npm run build && npm start   # بیلد تولیدی
 ```
 
-داده‌ها **فقط** از API می‌آیند. برای دیدن ایونت‌ها و افراد واقعی، بک‌اند باید روی `http://localhost:4000` بالا باشد (راهنمای بک‌اند: `../backend/README.md`). اگر API در دسترس نباشد، اپ حالت خالی/آفلاین نشان می‌دهد و **هیچ داده‌ی نمایشی جعلی‌ای نمی‌سازد**.
+داده‌ها **فقط** از API می‌آیند. برای دیدن ایونت‌ها و افراد واقعی، بک‌اند باید روی `http://localhost:4000` بالا باشد (راهنمای بک‌اند: مخزن `Tillsamanas-backend`، فایل `README.md`). اگر API در دسترس نباشد، اپ حالت خالی/آفلاین نشان می‌دهد و **هیچ داده‌ی نمایشی جعلی‌ای نمی‌سازد**.
 
 `backend` یک seed توسعه دارد (`npm run db:seed`) که چند ایونت و عضو نمونه می‌سازد. این داده‌ها **فقط برای توسعه‌اند**: اسکریپت seed اگر `DATABASE_URL` لوکال نباشد یا `NODE_ENV=production` باشد اجرا نمی‌شود (مگر با `ALLOW_DESTRUCTIVE_SEED=1`)، و روی استیج/تولید نباید اجرا شود.
 
@@ -133,7 +133,7 @@ CI در `.github/workflows/ci.yml` همین‌ها را روی هر push/PR اج
 - **نشست پیش‌فرض: توکن دسترسی کوتاه‌عمر + refresh چرخشی در `localStorage`** (کلیدهای `tills_token` و `tills_refresh`). access token پانزده دقیقه اعتبار دارد و refresh سی روزه در هر تازه‌سازی چرخش می‌کند؛ توکن مصرف‌شده رد می‌شود و `sid` نشست در سرور قابل ابطال است.
   - ریسک پیش‌فرض: هر XSS می‌تواند توکن را بخواند. کاهش ریسک: CSP بالا (بدون اسکریپت خارجی)، عدم استفاده از `dangerouslySetInnerHTML` برای محتوای کاربر، عمر کوتاه access token و ابطال نشست در خروج/تغییر رمز.
   - **مسیر سخت‌شده (runtime):** اگر API با `AUTH_REFRESH_COOKIE=1` اجرا شود، refresh token فقط در کوکی `HttpOnly; Secure; SameSite=Strict` با مسیر `/api/v1/auth` قرار می‌گیرد و در بدنهٔ ورود/refresh برنمی‌گردد. وب هیچ فلگ build برای این حالت ندارد؛ در boot از `GET /api/v1/auth/capabilities` می‌خواند، access token را فقط در حافظه نگه می‌دارد، با `credentials: 'include'` بی‌صدا تازه می‌کند و پس از reload نشست را از کوکی بازیابی می‌کند؛ `localStorage`/`sessionStorage` هیچ توکنی ندارند. کوکی/بدنهٔ ناهماهنگ، Origin نامجاز یا نبود `X-Requested-With: fetch` رد می‌شود. این حالت نیازمند same-site بودن وب و API است و `npm run deploy:check` (بک‌اند) جفت ناسازگار را قبل از انتشار رد می‌کند.
-  - **بازگشت:** فقط `AUTH_REFRESH_COOKIE=0` را روی API تنظیم کنید؛ build وب لازم نیست، چون حالت را در runtime می‌خواند. جزئیات در `../backend/docs/AUTH_DEPLOYMENT_SAFETY.md` و `../backend/docs/TOKEN_STORAGE_ADR.md`.
+  - **بازگشت:** فقط `AUTH_REFRESH_COOKIE=0` را روی API تنظیم کنید؛ build وب لازم نیست، چون حالت را در runtime می‌خواند. جزئیات در مخزن بک‌اند: `docs/AUTH_DEPLOYMENT_SAFETY.md` و `docs/TOKEN_STORAGE_ADR.md`.
 - صفحهٔ `/privacy` (و نسخه‌های sv/en) دقیقاً همان داده‌هایی را توضیح می‌دهد که سرور ذخیره می‌کند؛ حذف حساب و خروجی JSON از بخش «حساب من» در پروفایل انجام می‌شود.
 - `error.tsx` و `global-error.tsx` در هر دو layout ریشه وجود دارند؛ یک chunk خراب دیگر کاربر را به صفحهٔ پیش‌فرض Next نمی‌اندازد. عمداً `loading.tsx` نداریم: Suspense آن پاسخ ۴۰۴ را استریم می‌کرد و کد ۲۰۰ برمی‌گشت؛ اسکلت `AppLoading` به‌صورت کامپوننت باقی مانده است.
 
