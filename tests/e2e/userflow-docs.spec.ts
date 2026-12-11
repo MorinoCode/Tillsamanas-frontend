@@ -4,7 +4,7 @@ import path from 'node:path';
 import { expect, test } from '@playwright/test';
 
 const repositoryRoot = path.resolve(process.cwd(), '..');
-const docs = readFileSync(path.resolve(repositoryRoot, 'USERFLOW.md'), 'utf8');
+const docs = readFileSync(path.resolve(repositoryRoot, 'docs', 'USERFLOW.md'), 'utf8');
 
 function markdownSection(start: string, end: string): string {
   return docs.split(start)[1]?.split(end)[0] ?? '';
@@ -28,7 +28,7 @@ test('the generated flow documents are current', () => {
 /**
  * The production build serves the root HTML only when USERFLOW_DOC=1. This
  * journey reads every generated step, the API matrix and the audited branches
- * from that rendered page and compares them with USERFLOW.md.
+ * from that rendered page and compares them with docs/USERFLOW.md.
  */
 test('the interactive flow map matches the generated markdown contract', async ({
   page,
@@ -38,7 +38,7 @@ test('the interactive flow map matches the generated markdown contract', async (
   await expect(page).toHaveTitle(/نقشهٔ تعاملی User Flow/);
 
   const header = /نسخهٔ مستند: `([^`]+)` — تاریخ: ([۰-۹0-9-]+)/.exec(docs);
-  if (!header) throw new Error('USERFLOW.md has no version and date');
+  if (!header) throw new Error('docs/USERFLOW.md has no version and date');
   await expect(page.locator('html')).toHaveAttribute('data-doc-version', header[1]);
   await expect(page.locator('html')).toHaveAttribute('data-doc-date', header[2]);
 
@@ -111,7 +111,7 @@ test('the interactive flow map matches the generated markdown contract', async (
   });
   expect(
     renderedRows.sort(),
-    'the rendered API table matches §12.2 of USERFLOW.md'
+    'the rendered API table matches §12.2 of docs/USERFLOW.md'
   ).toEqual(markdownRows.sort());
 
   // The route catalog is also a generated fact, not a second hand-written
@@ -154,7 +154,7 @@ test('the interactive flow map matches the generated markdown contract', async (
   ];
 
   for (const fact of facts) {
-    expect(fact.section, `USERFLOW.md has the owning section for ${fact.text}`).toContain(
+    expect(fact.section, `docs/USERFLOW.md has the owning section for ${fact.text}`).toContain(
       fact.text
     );
     await page.locator('#q').fill(fact.text);

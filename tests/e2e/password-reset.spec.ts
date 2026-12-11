@@ -3,7 +3,7 @@ import { API, PASSWORD, bearer, register } from './support/accounts';
 import { resetLink } from './support/mailbox';
 
 /**
- * The forgot-password journey is documented in USERFLOW.md §3.6–3.7 but was
+ * The forgot-password journey is documented in docs/USERFLOW.md §3.6–3.7 but was
  * only unit-tested. This walks the real path a locked-out member takes: the
  * forgot form, the file-transport email, the reset form, the sign-in with the
  * new password — and the log out that ends a session.
