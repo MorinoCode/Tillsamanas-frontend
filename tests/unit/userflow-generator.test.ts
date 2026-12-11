@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -7,6 +7,13 @@ import { describe, expect, it } from 'vitest';
 const repositoryRoot = path.resolve(process.cwd(), '..');
 const generator = path.join(repositoryRoot, 'scripts', 'userflow', 'generate.mjs');
 const sourcePath = path.join(repositoryRoot, 'scripts', 'userflow', 'source.json');
+
+// The user-flow generator is monorepo tooling: it lives at the workspace root
+// and reads both the web app and the backend API. This package ships on its
+// own, so the check only runs when that workspace layout is present.
+const monorepoLayout =
+  existsSync(generator) &&
+  existsSync(path.join(repositoryRoot, 'website', 'context', 'AppContext.tsx'));
 
 function runCheck(env: Record<string, string | undefined>) {
   return spawnSync(process.execPath, [generator, '--check'], {
@@ -21,7 +28,7 @@ function withTempFile(name: string): { dir: string; file: string } {
   return { dir, file: path.join(dir, name) };
 }
 
-describe('user-flow generator check mode', () => {
+describe.skipIf(!monorepoLayout)('user-flow generator check mode', () => {
   it('fails when the generated page differs from the source output', () => {
     const { dir, file } = withTempFile('userflow.html');
     try {
