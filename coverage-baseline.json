@@ -1,0 +1,49 @@
+{
+  "label": "frontend coverage gate",
+  "history": [
+    {
+      "label": "AppContext refactor coverage restoration pass",
+      "date": "2026-12-09",
+      "branches": {
+        "covered": 3049,
+        "total": 3049
+      },
+      "statements": {
+        "covered": 3203,
+        "total": 3203
+      },
+      "functions": {
+        "covered": 848,
+        "total": 848
+      },
+      "lines": {
+        "covered": 2869,
+        "total": 2869
+      },
+      "tests": 651,
+      "files": 112
+    },
+    {
+      "label": "session management UI pass",
+      "date": "2026-12-10",
+      "branches": {
+        "covered": 3497,
+        "total": 3497
+      },
+      "statements": {
+        "covered": 3843,
+        "total": 3843
+      },
+      "functions": {
+        "covered": 1015,
+        "total": 1015
+      },
+      "lines": {
+        "covered": 3456,
+        "total": 3456
+      },
+      "tests": 763,
+      "files": 135
+    }
+  ]
+}

@@ -1,0 +1,240 @@
+import type { Language } from '../i18n';
+import type {
+  ChatConversation,
+  ChatMessage,
+  ChatMessagePage,
+  InviteItem,
+  ReportReason,
+  ReportTargetType,
+  User,
+} from '../types';
+import { ApiTransport } from './core';
+import { AuthClient, type RegisterParams } from './auth';
+import { ChatClient } from './chat';
+import {
+  EventsClient,
+  type CreateEventPayload,
+  type EventFeedParams,
+  type EventsPageParams,
+  type UpdateEventPayload,
+} from './events';
+import { InvitesClient, type InvitePayload } from './invites';
+import { NotificationsClient } from './notifications';
+import { PeopleClient } from './people';
+import { SafetyClient } from './safety';
+
+/**
+ * Public API facade. It keeps the existing method names and result contracts
+ * while the transport session and each domain live in separate modules.
+ */
+export class ApiService extends ApiTransport {
+  private readonly authClient: AuthClient;
+  private readonly eventsClient: EventsClient;
+  private readonly peopleClient: PeopleClient;
+  private readonly invitesClient: InvitesClient;
+  private readonly chatClient: ChatClient;
+  private readonly notificationsClient: NotificationsClient;
+  private readonly safetyClient: SafetyClient;
+
+  constructor(cookieMode?: boolean) {
+    super(cookieMode);
+    this.authClient = new AuthClient(this, this.getAuthInternals());
+    this.eventsClient = new EventsClient(this);
+    this.peopleClient = new PeopleClient(this);
+    this.invitesClient = new InvitesClient(this);
+    this.chatClient = new ChatClient(this);
+    this.notificationsClient = new NotificationsClient(this);
+    this.safetyClient = new SafetyClient(this);
+  }
+
+  getEventsPage(params: EventsPageParams = {}) {
+    return this.eventsClient.getEventsPage(params);
+  }
+
+  getMe() {
+    return this.authClient.getMe();
+  }
+
+  getAuthError() {
+    return this.authClient.getAuthError();
+  }
+
+  initAuth() {
+    return this.authClient.initAuth();
+  }
+
+  register(params: RegisterParams) {
+    return this.authClient.register(params);
+  }
+
+  login(params: { email: string; password: string }) {
+    return this.authClient.login(params);
+  }
+
+  forgotPassword(email: string, lang: Language) {
+    return this.authClient.forgotPassword(email, lang);
+  }
+
+  resetPassword(token: string, password: string) {
+    return this.authClient.resetPassword(token, password);
+  }
+
+  confirmEmailChange(token: string) {
+    return this.authClient.confirmEmailChange(token);
+  }
+
+  requestEmailChange(newEmail: string, currentPassword: string, lang: Language) {
+    return this.authClient.requestEmailChange(newEmail, currentPassword, lang);
+  }
+
+  verifyEmail(token: string) {
+    return this.authClient.verifyEmail(token);
+  }
+
+  resendVerification(lang: Language) {
+    return this.authClient.resendVerification(lang);
+  }
+
+  logout() {
+    return this.authClient.logout();
+  }
+
+  acceptGuidelines(version: string) {
+    return this.authClient.acceptGuidelines(version);
+  }
+
+  async getEvents(params: EventFeedParams = {}) {
+    const page = await this.getEventsPage(params);
+    return page?.data ?? null;
+  }
+
+  toggleRsvp(eventId: string) {
+    return this.eventsClient.toggleRsvp(eventId);
+  }
+
+  decideAttendee(eventId: string, userId: string, approve: boolean, reason?: string) {
+    return this.eventsClient.decideAttendee(eventId, userId, approve, reason);
+  }
+
+  createEvent(eventData: CreateEventPayload) {
+    return this.eventsClient.createEvent(eventData);
+  }
+
+  getEventById(id: string) {
+    return this.eventsClient.getEventById(id);
+  }
+
+  updateEvent(id: string, payload: UpdateEventPayload) {
+    return this.eventsClient.updateEvent(id, payload);
+  }
+
+  cancelEvent(id: string, reason?: string) {
+    return this.eventsClient.cancelEvent(id, reason);
+  }
+
+  downloadEventCalendar(id: string) {
+    return this.eventsClient.downloadEventCalendar(id);
+  }
+
+  requestHostReview(note?: string) {
+    return this.peopleClient.requestHostReview(note);
+  }
+
+  getNearbyUsers() {
+    return this.peopleClient.getNearbyUsers();
+  }
+
+  updateProfile(profile: Partial<User>) {
+    return this.peopleClient.updateProfile(profile);
+  }
+
+  getSessions() {
+    return this.peopleClient.getSessions();
+  }
+
+  revokeSession(sessionId: string) {
+    return this.peopleClient.revokeSession(sessionId);
+  }
+
+  revokeOtherSessions() {
+    return this.peopleClient.revokeOtherSessions();
+  }
+
+  exportData() {
+    return this.peopleClient.exportData();
+  }
+
+  deleteAccount(password: string, lang: Language = 'en') {
+    return this.peopleClient.deleteAccount(password, lang);
+  }
+
+  blockUser(id: string) {
+    return this.peopleClient.blockUser(id);
+  }
+
+  unblockUser(id: string) {
+    return this.peopleClient.unblockUser(id);
+  }
+
+  getBlockedUsers(): Promise<User[] | null> {
+    return this.peopleClient.getBlockedUsers();
+  }
+
+  getInvites(): Promise<{ received: InviteItem[]; sent: InviteItem[] } | null> {
+    return this.invitesClient.getInvites();
+  }
+
+  sendInvite(payload: InvitePayload) {
+    return this.invitesClient.sendInvite(payload);
+  }
+
+  acceptInvite(inviteId: string) {
+    return this.invitesClient.acceptInvite(inviteId);
+  }
+
+  declineInvite(inviteId: string) {
+    return this.invitesClient.declineInvite(inviteId);
+  }
+
+  getConversations(): Promise<ChatConversation[] | null> {
+    return this.chatClient.getConversations();
+  }
+
+  getMessages(conversationId: string): Promise<ChatMessage[] | null> {
+    return this.chatClient.getMessages(conversationId);
+  }
+
+  getMessagePage(
+    conversationId: string,
+    options: { limit?: number; before?: string | null } = {}
+  ): Promise<ChatMessagePage | null> {
+    return this.chatClient.getMessagePage(conversationId, options);
+  }
+
+  sendMessage(conversationId: string, text: string, clientMessageId?: string) {
+    return this.chatClient.sendMessage(conversationId, text, clientMessageId);
+  }
+
+  getNotifications() {
+    return this.notificationsClient.getNotifications();
+  }
+
+  markNotificationRead(id: string) {
+    return this.notificationsClient.markNotificationRead(id);
+  }
+
+  markAllNotificationsRead() {
+    return this.notificationsClient.markAllNotificationsRead();
+  }
+
+  report(input: {
+    targetType: ReportTargetType;
+    targetId: string;
+    reason: ReportReason;
+    details?: string;
+  }) {
+    return this.safetyClient.report(input);
+  }
+}
+
+export const api = new ApiService();

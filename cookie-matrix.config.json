@@ -1,0 +1,6 @@
+{
+  "webPort": 3344,
+  "apiPort": 4000,
+  "tlsWebPort": 3443,
+  "tlsApiPort": 4443
+}

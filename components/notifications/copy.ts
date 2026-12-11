@@ -1,0 +1,142 @@
+import type { Language } from '@/lib/i18n';
+import type { NotificationItem } from '@/lib/types';
+
+/**
+ * Every notice the product can send, in every language it ships.
+ *
+ * A `Record` of the notification union is deliberate: adding a new notice type
+ * is a type error until Persian, Swedish and English copy exist for it. The
+ * previous nested ternaries fell back to English for Swedish members on most
+ * types, which is exactly the bug a complete table cannot express.
+ */
+export type NotificationType = NotificationItem['type'];
+export type NotificationData = NotificationItem['data'];
+
+type Copy = (data: NotificationData) => string;
+
+export const NOTIFICATIONS_LABEL: Record<Language, string> = {
+  fa: 'اعلان‌ها',
+  sv: 'Aviseringar',
+  en: 'Notifications',
+};
+
+export const MARK_ALL_READ: Record<Language, string> = {
+  fa: 'همه خوانده شد',
+  sv: 'Markera alla som lästa',
+  en: 'Mark all read',
+};
+
+export const NOTIFICATIONS_EMPTY: Record<Language, string> = {
+  fa: 'اعلانی ندارید.',
+  sv: 'Inga aviseringar än.',
+  en: 'No notifications yet.',
+};
+
+export const NOTIFICATION_TEXT: Record<NotificationType, Record<Language, Copy>> = {
+  EVENT_CANCELLED: {
+    fa: (data) => `«${data.title || 'رویداد'}» لغو شد`,
+    sv: (data) => `“${data.title || 'Evenemanget'}” ställdes in`,
+    en: (data) => `“${data.title || 'Event'}” was cancelled`,
+  },
+  EVENT_UPDATED: {
+    fa: (data) => `«${data.title || 'رویداد'}» تغییر کرد`,
+    sv: (data) => `“${data.title || 'Evenemanget'}” ändrades`,
+    en: (data) => `“${data.title || 'Event'}” changed`,
+  },
+  INVITE_RECEIVED: {
+    fa: (data) => `${data.senderName || 'یک عضو'} تو را دعوت کرد`,
+    sv: (data) => `${data.senderName || 'En medlem'} bjöd in dig`,
+    en: (data) => `${data.senderName || 'A member'} invited you`,
+  },
+  INVITE_ACCEPTED: {
+    fa: (data) => `${data.acceptedByName || 'طرف مقابل'} دعوتت را پذیرفت`,
+    sv: (data) => `${data.acceptedByName || 'Någon'} accepterade din inbjudan`,
+    en: (data) => `${data.acceptedByName || 'They'} accepted your invitation`,
+  },
+  EVENT_RSVP_REQUESTED: {
+    fa: (data) =>
+      `${data.requesterName || 'یک عضو'} درخواست شرکت در «${data.eventTitle || 'رویداد'}» را داد`,
+    sv: (data) =>
+      `${data.requesterName || 'En medlem'} vill delta i “${data.eventTitle || 'evenemanget'}”`,
+    en: (data) =>
+      `${data.requesterName || 'A member'} asked to join “${data.eventTitle || 'the event'}”`,
+  },
+  EVENT_RSVP_APPROVED: {
+    fa: (data) => `درخواستت برای «${data.eventTitle || 'رویداد'}» تأیید شد`,
+    sv: (data) => `Din begäran till “${data.eventTitle || 'evenemanget'}” godkändes`,
+    en: (data) => `Your request for “${data.eventTitle || 'the event'}” was approved`,
+  },
+  EVENT_RSVP_REJECTED: {
+    fa: (data) => `درخواستت برای «${data.eventTitle || 'رویداد'}» رد شد`,
+    sv: (data) => `Din begäran till “${data.eventTitle || 'evenemanget'}” avslogs`,
+    en: (data) => `Your request for “${data.eventTitle || 'the event'}” was declined`,
+  },
+  REPORT_RESOLVED: {
+    fa: () => 'گزارش شما بررسی شد و اقدام لازم انجام گرفت',
+    sv: () => 'Din anmälan granskades och åtgärder vidtogs',
+    en: () => 'Your report was reviewed and action was taken',
+  },
+  REPORT_DISMISSED: {
+    fa: () => 'گزارش شما بررسی شد؛ در این مرحله اقدامی لازم نبود',
+    sv: () => 'Din anmälan granskades; inga åtgärder behövdes',
+    en: () => 'Your report was reviewed; no action was needed',
+  },
+  HOST_REVIEW_APPROVED: {
+    fa: () => 'درخواست میزبانی شما تأیید شد',
+    sv: () => 'Din värdansökan godkändes',
+    en: () => 'Your hosting request was approved',
+  },
+  HOST_REVIEW_REJECTED: {
+    fa: () => 'درخواست میزبانی شما تأیید نشد',
+    sv: () => 'Din värdansökan godkändes inte',
+    en: () => 'Your hosting request was not approved',
+  },
+};
+
+/** Where a notice takes the member when they open it. */
+export const NOTIFICATION_HREF: Record<NotificationType, string> = {
+  EVENT_CANCELLED: '/events',
+  EVENT_UPDATED: '/events',
+  EVENT_RSVP_REQUESTED: '/events',
+  EVENT_RSVP_APPROVED: '/events',
+  EVENT_RSVP_REJECTED: '/events',
+  INVITE_RECEIVED: '/invites',
+  INVITE_ACCEPTED: '/chat',
+  REPORT_RESOLVED: '/profile',
+  REPORT_DISMISSED: '/profile',
+  HOST_REVIEW_APPROVED: '/profile',
+  HOST_REVIEW_REJECTED: '/profile',
+};
+
+/**
+ * The API ships new notice types before every client bundle is updated. An
+ * unknown type must render a plain line, not throw while the bell is drawn (the
+ * table lookup would be a TypeError on server data we do not control).
+ */
+const UNKNOWN_NOTIFICATION: Record<Language, Copy> = {
+  fa: () => 'اعلان تازه‌ای دارید',
+  sv: () => 'Du har en ny avisering',
+  en: () => 'You have a new notification',
+};
+
+export function notificationText(
+  notification: Pick<NotificationItem, 'type' | 'data'>,
+  lang: Language
+): string {
+  const byLanguage = (NOTIFICATION_TEXT as Partial<Record<string, Record<Language, Copy>>>)[
+    notification.type
+  ];
+  const copy = byLanguage?.[lang] ?? UNKNOWN_NOTIFICATION[lang];
+  return copy(notification.data ?? {});
+}
+
+export function notificationHref(type: string): string {
+  return (NOTIFICATION_HREF as Record<string, string>)[type] ?? '/events';
+}
+
+/** The host's decision reason, shown under RSVP outcomes. */
+export function notificationReasonLabel(lang: Language, reason: string): string {
+  if (lang === 'fa') return `دلیل میزبان: ${reason}`;
+  if (lang === 'sv') return `Värdens anledning: ${reason}`;
+  return `Host’s reason: ${reason}`;
+}

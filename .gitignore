@@ -1,0 +1,23 @@
+# dependencies
+node_modules/
+
+# Next.js build output
+.next/
+out/
+*.tsbuildinfo
+
+# coverage and test output
+coverage/
+test-results/
+playwright-report/
+blob-report/
+
+# local env and secrets — only the template is committed
+.env
+.env.*
+!.env.example
+
+# logs and OS files
+*.log
+.DS_Store
+Thumbs.db
