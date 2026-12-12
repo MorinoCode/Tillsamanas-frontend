@@ -68,6 +68,9 @@ describe('Navbar', () => {
       '/en/events'
     );
     expect(screen.getByRole('link', { name: /^en/i })).toHaveAttribute('aria-current', 'true');
+    expect(
+      screen.queryByRole('button', { name: 'Notifications' })
+    ).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /open menu/i }));
     const menu = document.getElementById('mobile-menu') as HTMLElement;
@@ -788,5 +791,14 @@ describe('Navbar', () => {
     fireEvent.click(within(menu).getByRole('button', { name: 'Log Out' }));
     await waitFor(() => expect(api.logout).toHaveBeenCalled());
     expect(screen.getByRole('button', { name: /Sara/i })).toBeInTheDocument();
+  });
+
+  it('composes the extracted notification bell for a member', async () => {
+    await stubMember([]);
+    await renderWithApp(<Navbar />, { pathname: '/en/events' });
+    const bell = await screen.findByRole('button', { name: 'Notifications' });
+
+    fireEvent.click(bell);
+    expect(document.getElementById('notifications-panel')).toBeInTheDocument();
   });
 });
