@@ -1,0 +1,150 @@
+name: Nightly browser suite
+
+on:
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-browser
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: frontend
+
+jobs:
+  playwright:
+    name: Playwright (161 tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: tillsamanas_ci
+          POSTGRES_PASSWORD: ci-only-e2e-db-password
+          POSTGRES_DB: tillsamanas_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U tillsamanas_ci -d tillsamanas_e2e"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      CI: 'true'
+      NODE_ENV: test
+      NEXT_TELEMETRY_DISABLED: '1'
+      PORT: '4000'
+      DATABASE_URL: postgresql://tillsamanas_ci:ci-only-e2e-db-password@127.0.0.1:5432/tillsamanas_e2e?schema=public
+      REDIS_URL: redis://127.0.0.1:6379
+      JWT_SECRET: ci-only-jwt-secret-at-least-32-characters-long
+      MODERATOR_JWT_SECRET: ci-only-moderator-jwt-secret-at-least-32-characters
+      MODERATOR_MFA_KEY: ci-only-moderator-mfa-key-at-least-32-characters
+      APPEAL_SECRET: ci-only-appeal-secret-at-least-32-characters
+      EMAIL_PREFERENCES_SECRET: ci-only-email-preferences-secret-at-least-32
+      MAIL_WEBHOOK_SECRET: ci-only-mail-webhook-secret-at-least-32-characters
+      MAIL_TRANSPORT: file
+      MAIL_DIR: ${{ github.workspace }}/mail
+      EMAIL_WORKER: 'on'
+      MAIL_FROM: Tillsamman <no-reply@example.test>
+      RATE_LIMITS_DISABLED: '1'
+      AUTH_REFRESH_COOKIE: '0'
+      NEXT_PUBLIC_SITE_URL: http://localhost:3344
+      ALLOW_LOCALHOST_SITE_URL: '1'
+      NEXT_PUBLIC_API_URL: http://localhost:4000/api/v1
+      NEXT_PUBLIC_API_ORIGIN: http://localhost:4000
+      API_INTERNAL_URL: http://127.0.0.1:4000/api/v1
+      CORS_ORIGIN: http://localhost:3344
+      PUBLIC_WEB_URL: http://localhost:3344
+      PUBLIC_API_URL: http://localhost:4000/api/v1
+      PLAYWRIGHT_BASE_URL: http://localhost:3344
+      MODERATION_IP_ALLOWLIST: 127.0.0.1
+      MODERATION_TRUSTED_PROXY_IPS: 127.0.0.1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: frontend
+      - uses: actions/checkout@v7
+        with:
+          repository: MorinoCode/Tillsamanas-backend
+          ref: main
+          path: backend
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            backend/package-lock.json
+      - name: Install frontend dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci --no-audit --no-fund
+      - name: Generate backend Prisma client
+        working-directory: backend
+        run: npx prisma generate
+      - name: Apply database migrations
+        working-directory: backend
+        run: npx prisma migrate deploy
+      - name: Seed disposable demo data
+        working-directory: backend
+        env:
+          SEED_DEMO_DATA: '1'
+          ALLOW_DESTRUCTIVE_SEED: '1'
+        run: npm run db:seed
+      - name: Build web
+        run: npm run build
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium webkit
+      - name: Run API and all 161 browser tests
+        run: |
+          set -euo pipefail
+          mkdir -p "$MAIL_DIR"
+          cd ../backend
+          node --import tsx src/server.ts > "$RUNNER_TEMP/api.log" 2>&1 &
+          api_pid=$!
+          cleanup() {
+            kill "$api_pid" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          ready=0
+          for _ in $(seq 1 150); do
+            if curl -fsS "http://127.0.0.1:4000/api/health" >/dev/null; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          if [ "$ready" -ne 1 ]; then
+            echo "API did not become ready; log follows"
+            cat "$RUNNER_TEMP/api.log"
+            exit 1
+          fi
+          cd ../frontend
+          npx playwright test
+      - name: Upload Playwright artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-playwright-results
+          path: |
+            frontend/test-results
+            frontend/playwright-report
+            ${{ runner.temp }}/api.log
+          if-no-files-found: ignore
+          retention-days: 7
