@@ -247,4 +247,26 @@ describe('NotificationBell', () => {
     fireEvent.click(bell);
     expect(screen.getByText('Inga aviseringar än.')).toBeInTheDocument();
   });
+
+  it('does not navigate when a successful read lands after the panel closes', async () => {
+    const { bell } = await renderBell();
+    routerMock.push.mockClear();
+    let resolveRead!: (value: boolean) => void;
+    vi.mocked(api.markNotificationRead).mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveRead = resolve;
+      })
+    );
+
+    fireEvent.click(bell);
+    fireEvent.click(screen.getByText('“Poetry” was cancelled'));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(document.getElementById('notifications-panel')).toBeNull());
+
+    await act(async () => {
+      resolveRead(true);
+    });
+    expect(routerMock.push).not.toHaveBeenCalled();
+    expect(bell).not.toHaveAccessibleDescription();
+  });
 });

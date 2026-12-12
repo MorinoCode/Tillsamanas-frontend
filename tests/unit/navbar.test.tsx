@@ -547,201 +547,6 @@ describe('Navbar', () => {
     );
   });
 
-  it('shows one inline alert and restores the unread row when the read fails', async () => {
-    await stubMember();
-    routerMock.push.mockClear();
-    vi.mocked(api.markNotificationRead).mockResolvedValueOnce(false);
-    await renderWithApp(<Navbar />, { pathname: '/en/events' });
-    const bell = await screen.findByRole('button', { name: 'Notifications' });
-    fireEvent.click(bell);
-
-    fireEvent.click(screen.getByText('“Poetry” was cancelled'));
-
-    const panel = document.getElementById('notifications-panel') as HTMLElement;
-    const alert = await within(panel).findByRole('alert');
-    expect(alert).toHaveTextContent(
-      'Could not update the notification. Check your connection and try again.'
-    );
-    expect(alert).toHaveFocus();
-    expect(within(panel).getAllByRole('alert')).toHaveLength(1);
-    expect(routerMock.push).not.toHaveBeenCalled();
-    expect(panel).toBeInTheDocument();
-    expect(bell).toHaveAccessibleDescription('2 unread notifications');
-    expect(screen.getByText('“Poetry” was cancelled').closest('a')).toHaveAccessibleName(
-      /Unread: “Poetry” was cancelled/
-    );
-  });
-
-  it('does not rewrite a row that is already read', async () => {
-    await stubMember();
-    vi.mocked(api.markNotificationRead).mockClear();
-    await renderWithApp(<Navbar />, { pathname: '/en/events' });
-    fireEvent.click(await screen.findByRole('button', { name: 'Notifications' }));
-
-    fireEvent.click(screen.getByText('Nima invited you'));
-
-    await waitFor(() =>
-      expect(document.getElementById('notifications-panel')).not.toBeInTheDocument()
-    );
-    expect(api.markNotificationRead).not.toHaveBeenCalled();
-    expect(routerMock.push).toHaveBeenCalledWith('/en/invites');
-  });
-
-  it('focuses the destination heading after a cross-page notification', async () => {
-    await stubMember();
-    routerMock.push.mockClear();
-    const view = await renderWithApp(
-      <>
-        <main>
-          <h1>Events</h1>
-        </main>
-        <Navbar />
-      </>,
-      { pathname: '/en/events' }
-    );
-    fireEvent.click(await screen.findByRole('button', { name: 'Notifications' }));
-    fireEvent.click(screen.getByText('Nima invited you'));
-    await waitFor(() => expect(routerMock.push).toHaveBeenCalledWith('/en/invites'));
-
-    setPathname('/en/invites');
-    view.rerender(
-      <AppProvider>
-        <main>
-          <h1>Invites</h1>
-        </main>
-        <Navbar />
-      </AppProvider>
-    );
-    await waitFor(() =>
-      expect(screen.getByRole('heading', { name: 'Invites' })).toHaveFocus()
-    );
-  });
-
-  it('sends one request and keeps a late failure visible after the panel closes', async () => {
-    await stubMember();
-    routerMock.push.mockClear();
-    let resolveRead!: (value: boolean) => void;
-    vi.mocked(api.markNotificationRead).mockReturnValueOnce(
-      new Promise((resolve) => {
-        resolveRead = resolve;
-      })
-    );
-    await renderWithApp(<Navbar />, { pathname: '/en/events' });
-    fireEvent.click(await screen.findByRole('button', { name: 'Notifications' }));
-    const row = screen.getByText('“Poetry” was cancelled').closest('a') as HTMLElement;
-
-    fireEvent.click(row);
-    fireEvent.click(row);
-    expect(api.markNotificationRead).toHaveBeenCalledTimes(1);
-
-    fireEvent.keyDown(document, { key: 'Escape' });
-    await waitFor(() =>
-      expect(document.getElementById('notifications-panel')).not.toBeInTheDocument()
-    );
-    await act(async () => {
-      resolveRead(false);
-    });
-    expect(routerMock.push).not.toHaveBeenCalled();
-    expect(
-      screen.getByRole('button', { name: 'Notifications' })
-    ).toHaveAccessibleDescription('2 unread notifications');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
-    const panel = document.getElementById('notifications-panel') as HTMLElement;
-    expect(await within(panel).findByRole('alert')).toHaveFocus();
-  });
-
-  it('does not navigate when a successful read resolves after the panel closes', async () => {
-    await stubMember();
-    routerMock.push.mockClear();
-    let resolveRead!: (value: boolean) => void;
-    vi.mocked(api.markNotificationRead).mockReturnValueOnce(
-      new Promise((resolve) => {
-        resolveRead = resolve;
-      })
-    );
-    await renderWithApp(<Navbar />, { pathname: '/en/events' });
-    fireEvent.click(await screen.findByRole('button', { name: 'Notifications' }));
-    fireEvent.click(screen.getByText('“Poetry” was cancelled'));
-    fireEvent.keyDown(document, { key: 'Escape' });
-    await waitFor(() =>
-      expect(document.getElementById('notifications-panel')).not.toBeInTheDocument()
-    );
-
-    await act(async () => {
-      resolveRead(true);
-    });
-    expect(routerMock.push).not.toHaveBeenCalled();
-  });
-
-  it('keeps bulk read explicit, single-shot and recoverable', async () => {
-    await stubMember();
-    let resolveAll!: (value: boolean) => void;
-    vi.mocked(api.markAllNotificationsRead).mockReturnValueOnce(
-      new Promise((resolve) => {
-        resolveAll = resolve;
-      })
-    );
-    await renderWithApp(<Navbar />, { pathname: '/en/events' });
-    fireEvent.click(await screen.findByRole('button', { name: 'Notifications' }));
-    const markAll = screen.getByRole('button', { name: 'Mark all read' });
-
-    invokeReactHandler(markAll, 'onClick');
-    invokeReactHandler(markAll, 'onClick');
-    expect(api.markAllNotificationsRead).toHaveBeenCalledTimes(1);
-
-    await act(async () => {
-      resolveAll(false);
-    });
-    const panel = document.getElementById('notifications-panel') as HTMLElement;
-    expect(await within(panel).findByRole('alert')).toHaveTextContent(
-      'Could not update the notification. Check your connection and try again.'
-    );
-
-    vi.mocked(api.markAllNotificationsRead).mockResolvedValueOnce(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Mark all read' }));
-    await waitFor(() =>
-      expect(within(panel).queryByRole('alert')).not.toBeInTheDocument()
-    );
-    expect(
-      screen.getByRole('button', { name: 'Notifications' })
-    ).not.toHaveAccessibleDescription();
-  });
-
-  it('closes the notification bell on Escape and outside pointers', async () => {
-    await stubMember([]);
-    await renderWithApp(<Navbar />, { pathname: '/en/events' });
-    await screen.findByRole('button', { name: /Sara/i });
-    const bell = screen.getByRole('button', { name: 'Notifications' });
-
-    fireEvent.click(bell);
-    const panel = document.getElementById('notifications-panel') as HTMLElement;
-    fireEvent.keyDown(document, { key: 'Enter' });
-    expect(document.getElementById('notifications-panel')).toBeInTheDocument();
-    fireEvent.mouseDown(panel);
-    expect(document.getElementById('notifications-panel')).toBeInTheDocument();
-    fireEvent.mouseDown(bell);
-    expect(document.getElementById('notifications-panel')).toBeInTheDocument();
-
-    fireEvent.keyDown(document, { key: 'Escape' });
-    expect(document.getElementById('notifications-panel')).not.toBeInTheDocument();
-    expect(bell).toHaveFocus();
-
-    fireEvent.click(bell);
-    fireEvent.mouseDown(document.body);
-    expect(document.getElementById('notifications-panel')).not.toBeInTheDocument();
-
-    fireEvent.click(bell);
-    fireEvent.touchStart(document.body);
-    expect(document.getElementById('notifications-panel')).not.toBeInTheDocument();
-
-    fireEvent.click(bell);
-    const event = new MouseEvent('mousedown', { bubbles: true });
-    Object.defineProperty(event, 'target', { value: null });
-    document.dispatchEvent(event);
-    expect(document.getElementById('notifications-panel')).toBeInTheDocument();
-  });
-
   it('closes the mobile menu on Escape and returns focus', async () => {
     stubGuest();
     await renderWithApp(<Navbar />, { pathname: '/en/events' });
@@ -799,6 +604,19 @@ describe('Navbar', () => {
     const bell = await screen.findByRole('button', { name: 'Notifications' });
 
     fireEvent.click(bell);
+    expect(document.getElementById('notifications-panel')).toBeInTheDocument();
+  });
+
+  it('closes the profile menu when the notification bell opens', async () => {
+    await stubMember([]);
+    await renderWithApp(<Navbar />, { pathname: '/en/events' });
+    const profile = await screen.findByRole('button', { name: /Sara/i });
+
+    fireEvent.click(profile);
+    expect(document.getElementById('profile-disclosure')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
+    expect(document.getElementById('profile-disclosure')).not.toBeInTheDocument();
     expect(document.getElementById('notifications-panel')).toBeInTheDocument();
   });
 });
