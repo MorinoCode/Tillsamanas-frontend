@@ -123,8 +123,8 @@ jobs:
           }
           trap cleanup EXIT
           ready=0
-          for _ in $(seq 1 60); do
-            if curl -fsS "http://127.0.0.1:4000/api/v1/health" >/dev/null; then
+          for _ in $(seq 1 150); do
+            if curl -fsS "http://127.0.0.1:4000/api/health" >/dev/null; then
               ready=1
               break
             fi
