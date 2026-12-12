@@ -72,17 +72,39 @@ jobs:
       PUBLIC_WEB_URL: http://localhost:3344
       PUBLIC_API_URL: http://localhost:4000/api/v1
       PLAYWRIGHT_BASE_URL: http://localhost:3344
-      MODERATION_IP_ALLOWLIST: 127.0.0.1
-      MODERATION_TRUSTED_PROXY_IPS: 127.0.0.1
+      MODERATION_IP_ALLOWLIST: 127.0.0.1,::1
+      MODERATION_TRUSTED_PROXY_IPS: 127.0.0.1,::1
     steps:
       - uses: actions/checkout@v7
         with:
           path: frontend
+          persist-credentials: false
       - uses: actions/checkout@v7
         with:
           repository: MorinoCode/Tillsamanas-backend
           ref: main
           path: backend
+          persist-credentials: false
+      - name: Require the workspace read-only key
+        env:
+          WORKSPACE_KEY: ${{ secrets.WORKSPACE_REPO_TOKEN }}
+        run: |
+          if [ -z "$WORKSPACE_KEY" ]; then
+            echo "::error::WORKSPACE_REPO_TOKEN is missing. Add the read-only workspace deploy key as a repository secret."
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+        with:
+          repository: MorinoCode/Tillsamanas-workspace
+          ref: main
+          path: workspace
+          ssh-key: ${{ secrets.WORKSPACE_REPO_TOKEN }}
+          persist-credentials: false
+      - name: Link workspace userflow docs for the browser suite
+        working-directory: .
+        run: |
+          ln -sfn workspace/docs docs
+          ln -sfn workspace/scripts scripts
       - uses: actions/setup-node@v7
         with:
           node-version: 22
