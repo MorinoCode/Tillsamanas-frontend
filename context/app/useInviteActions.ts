@@ -9,6 +9,7 @@ import { flowErrorMessage } from '@/lib/flowErrors';
 interface UseInviteActionsOptions {
   invites: { received: InviteItem[]; sent: InviteItem[] };
   setInvites: Dispatch<SetStateAction<{ received: InviteItem[]; sent: InviteItem[] }>>;
+  recordInviteDecision: (inviteId: string, status: 'ACCEPTED' | 'DECLINED') => void;
   currentUser: User;
   nearbyUsers: User[];
   /** Members opened from an event guest list are not always in nearby. */
@@ -26,6 +27,7 @@ interface UseInviteActionsOptions {
 export function useInviteActions({
   invites,
   setInvites,
+  recordInviteDecision,
   currentUser,
   nearbyUsers,
   knownUsers,
@@ -142,9 +144,9 @@ export function useInviteActions({
     );
   };
 
-  const handleAcceptInvite = async (inviteId: string) => {
+  const handleAcceptInvite = async (inviteId: string): Promise<boolean> => {
     const target = invites.received.find((invite) => invite.id === inviteId);
-    if (!target || !target.sender) return;
+    if (!target || !target.sender) return false;
 
     setInvites((previous) => ({
       ...previous,
@@ -172,8 +174,13 @@ export function useInviteActions({
             : 'Could not accept the invite. Please try again.',
         'error'
       );
-      return;
+      return false;
     }
+
+    // The server committed the decision. Record it before any follow-up read
+    // so a slow invites snapshot cannot show PENDING again or leave the navbar
+    // badge above zero.
+    recordInviteDecision(inviteId, 'ACCEPTED');
 
     // Accepting an EVENT invite also creates the RSVP row on the server. The
     // cached card still said "join" until a reload; re-read the feed so the
@@ -192,9 +199,10 @@ export function useInviteActions({
     if (convId) await selectConversation(convId);
 
     addToast(t.inviteAcceptedToast);
+    return true;
   };
 
-  const handleDeclineInvite = async (inviteId: string) => {
+  const handleDeclineInvite = async (inviteId: string): Promise<boolean> => {
     setInvites((previous) => ({
       ...previous,
       received: previous.received.map((invite) =>
@@ -218,9 +226,11 @@ export function useInviteActions({
         ),
         'error'
       );
-      return;
+      return false;
     }
+    recordInviteDecision(inviteId, 'DECLINED');
     addToast(toastText('دعوت‌نامه رد شد.', 'Inbjudan avböjdes.', 'Invitation declined.'));
+    return true;
   };
 
   return {

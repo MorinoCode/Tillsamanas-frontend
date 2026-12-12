@@ -12,8 +12,13 @@ export interface NearbyResult {
 export function useNearby() {
   const [nearbyUsers, setNearbyUsers] = useState<User[]>([]);
   const [locationUnknown, setLocationUnknown] = useState(false);
+  const [nearbyError, setNearbyError] = useState(false);
 
   const applyNearby = useCallback((nearby: NearbyResult | null) => {
+    // `null` is a failed request, not an empty neighborhood. Keep the flag
+    // separate so the page never tells a member that nobody is nearby when
+    // the lookup itself failed.
+    setNearbyError(!nearby);
     if (!nearby) return;
     setNearbyUsers(nearby.users);
     setLocationUnknown(nearby.locationUnknown);
@@ -28,11 +33,14 @@ export function useNearby() {
   const resetNearby = useCallback(() => {
     setNearbyUsers([]);
     setLocationUnknown(false);
+    setNearbyError(false);
   }, []);
 
   return {
     nearbyUsers,
     locationUnknown,
+    nearbyError,
+    setNearbyError,
     setNearbyUsers,
     applyNearby,
     refreshNearby,

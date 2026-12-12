@@ -309,7 +309,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
         <button
           onClick={onClose}
           aria-label={lang === 'fa' ? 'بستن' : lang === 'sv' ? 'Stäng' : 'Close'}
-          className="w-8 h-8 rounded-full bg-ink/5 hover:bg-ink/10 text-ink/75 hover:text-ink flex items-center justify-center transition"
+          className="flex h-11 w-11 items-center justify-center rounded-full bg-ink/5 text-ink/75 transition hover:bg-ink/10 hover:text-ink"
         >
           <X className="w-4 h-4" />
         </button>

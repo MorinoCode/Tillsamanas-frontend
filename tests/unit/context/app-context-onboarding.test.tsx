@@ -373,6 +373,149 @@ describe('AppProvider onboarding and session end', () => {
     expect(app.isOnboarding).toBe(true);
   });
 
+  it('asks a returning member to accept changed guidelines and updates shared state', async () => {
+    stubMemberBoundary({
+      user: { ...member, guidelinesVersion: '2026-01' },
+    });
+    await renderApp();
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Community guidelines have changed',
+    });
+    expect(app.currentUser.guidelinesVersion).toBe('2026-01');
+
+    const accept = vi.spyOn(api, 'acceptGuidelines').mockResolvedValueOnce({
+      success: true,
+      user: member,
+    });
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Accept and continue' }));
+
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    expect(accept).toHaveBeenCalledWith(member.guidelinesVersion);
+    expect(app.currentUser.guidelinesVersion).toBe(member.guidelinesVersion);
+    expect(await screen.findAllByText('Community guidelines accepted.')).not.toHaveLength(0);
+  });
+
+  it('keeps a stale member signed in when guideline acceptance fails', async () => {
+    stubMemberBoundary({
+      user: { ...member, guidelinesVersion: '2026-01' },
+    });
+    await renderApp();
+    vi.spyOn(api, 'acceptGuidelines').mockResolvedValueOnce({
+      success: false,
+      code: 'unavailable',
+    });
+
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Accept and continue' }));
+
+    expect(
+      await screen.findByText(
+        'Could not save your acceptance. Check your connection and try again.'
+      )
+    ).toBeInTheDocument();
+    expect(app.isAuthenticated).toBe(true);
+    expect(app.currentUser.guidelinesVersion).toBe('2026-01');
+    expect(
+      screen.getByRole('dialog', { name: 'Community guidelines have changed' })
+    ).toBeInTheDocument();
+  });
+
+  it('keeps a failed consent sign-out inside the blocking dialog', async () => {
+    stubMemberBoundary({
+      user: { ...member, guidelinesVersion: '2026-01' },
+    });
+    await renderApp();
+    const logout = vi.spyOn(api, 'logout').mockResolvedValueOnce(false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out instead' }));
+
+    expect(
+      await screen.findByText('Sign out failed. Check your connection and try again.')
+    ).toBeInTheDocument();
+    expect(logout).toHaveBeenCalledTimes(1);
+    expect(app.isAuthenticated).toBe(true);
+    expect(
+      screen.queryByText('Could not sign out. Check your connection and try again.')
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('dialog', { name: 'Community guidelines have changed' })
+    ).toBeInTheDocument();
+  });
+
+  it('reports an outdated acceptance without replacing the member', async () => {
+    stubMemberBoundary({
+      user: { ...member, guidelinesVersion: '2026-01' },
+    });
+    await renderApp();
+    vi.spyOn(api, 'acceptGuidelines').mockResolvedValueOnce({
+      success: false,
+      code: 'outdated',
+    });
+
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Accept and continue' }));
+
+    expect(
+      await screen.findByText(
+        'The guidelines changed again. Reload the page and read the newest version.'
+      )
+    ).toBeInTheDocument();
+    expect(app.currentUser.guidelinesVersion).toBe('2026-01');
+  });
+
+  it('drops a guideline response that belongs to a previous session', async () => {
+    stubMemberBoundary({
+      user: { ...member, guidelinesVersion: '2026-01' },
+    });
+    await renderApp();
+    let resolveAccept!: (value: {
+      success: true;
+      user: typeof member;
+    }) => void;
+    vi.spyOn(api, 'acceptGuidelines').mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveAccept = resolve;
+      })
+    );
+
+    let acceptance!: Promise<string>;
+    act(() => {
+      acceptance = app.handleAcceptGuidelines(member.guidelinesVersion!);
+    });
+    act(() => {
+      app.handleSessionEnded();
+    });
+    await act(async () => {
+      resolveAccept({ success: true, user: member });
+      await expect(acceptance).resolves.toBe('failed');
+    });
+
+    expect(app.isAuthenticated).toBe(false);
+    expect(app.currentUser.id).toBe('guest');
+  });
+
+  it('resets the session when guideline acceptance finds the session expired', async () => {
+    stubMemberBoundary({
+      user: { ...member, guidelinesVersion: '2026-01' },
+    });
+    await renderApp();
+    vi.spyOn(api, 'acceptGuidelines').mockResolvedValueOnce({
+      success: false,
+      code: 'expired',
+    });
+
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Accept and continue' }));
+
+    await waitFor(() => expect(app.isAuthenticated).toBe(false));
+    expect(app.currentUser.id).toBe('guest');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(
+      (await screen.findAllByText(/Your session ended/)).length
+    ).toBeGreaterThan(0);
+  });
+
   it('refreshes nearby after a city change in the profile', async () => {
     await renderApp();
     await signIn();
@@ -479,6 +622,43 @@ describe('AppProvider onboarding and session end', () => {
     expect(app.isAuthenticated).toBe(true);
     expect(app.currentUser.id).not.toBe('guest');
     expect(screen.getAllByText(/Could not sign out|خروج انجام نشد/).length).toBeGreaterThan(0);
+  });
+
+  it('signs out every device only after the server confirms it', async () => {
+    await renderApp();
+    await signIn();
+    const logoutAll = vi.spyOn(api, 'logoutAll').mockResolvedValueOnce('failed');
+
+    await act(async () => {
+      await expect(app.handleLogoutAll()).resolves.toBe('failed');
+    });
+    expect(app.isAuthenticated).toBe(true);
+    expect(app.currentUser.id).not.toBe('guest');
+    expect(screen.queryByText('All devices were signed out.')).not.toBeInTheDocument();
+
+    logoutAll.mockResolvedValueOnce('success');
+    await act(async () => {
+      await expect(app.handleLogoutAll()).resolves.toBe('success');
+    });
+    expect(app.isAuthenticated).toBe(false);
+    expect(app.currentUser.id).toBe('guest');
+    expect(await screen.findAllByText('All devices were signed out.')).not.toHaveLength(0);
+  });
+
+  it('never claims all devices signed out when the current session already expired', async () => {
+    await renderApp();
+    await signIn();
+    vi.spyOn(api, 'logoutAll').mockResolvedValueOnce('expired');
+
+    await act(async () => {
+      await expect(app.handleLogoutAll()).resolves.toBe('expired');
+    });
+    expect(app.isAuthenticated).toBe(false);
+    expect(app.currentUser.id).toBe('guest');
+    expect(screen.queryByText('All devices were signed out.')).not.toBeInTheDocument();
+    expect(
+      (await screen.findAllByText(/Your session already ended/)).length
+    ).toBeGreaterThan(0);
   });
 
   it.each(['fa', 'sv'] as const)('localizes guest gating and host verification in %s', async (lang) => {

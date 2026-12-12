@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import Image from 'next/image';
 import {
   AlertTriangle,
@@ -24,7 +24,9 @@ import { api } from '@/lib/api';
 import { COUNTRY_LABEL, DICTIONARY, Language, interestLabel } from '@/lib/i18n';
 import { BrandMark } from '@/components/ui/BrandMark';
 import { EmailChangeModal } from '@/components/app/modals/EmailChangeModal';
+import { ChangePasswordModal } from '@/components/app/modals/ChangePasswordModal';
 import { SessionManager } from '@/components/app/SessionManager';
+import { BlockedMembers } from '@/components/app/BlockedMembers';
 import { Modal } from '@/components/ui/Modal';
 
 interface ProfileTabProps {
@@ -36,8 +38,12 @@ interface ProfileTabProps {
   onUpdateProfile?: (partial: Partial<User>) => void;
   onOpenAuthModal?: (mode?: 'login' | 'register') => void;
   onLogout?: () => void;
+  /** Revoke every session, including this one, after server confirmation. */
+  onLogoutAll: () => Promise<'success' | 'expired' | 'failed'>;
   /** Reset this tab after the API revoked its current session. */
   onSessionEnded: () => void;
+  /** Shared safety action; refreshes discovery when a block is reversed. */
+  onBlockChange?: (userId: string, blocked: boolean) => Promise<boolean>;
   /** The account is gone; reset the session without a second network call. */
   onAccountDeleted?: () => void;
   lang: Language;
@@ -52,7 +58,9 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   onUpdateProfile,
   onOpenAuthModal,
   onLogout,
+  onLogoutAll,
   onSessionEnded,
+  onBlockChange,
   onAccountDeleted,
   lang,
 }) => {
@@ -60,6 +68,13 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   const cityLabel = user.city || (lang === 'fa' ? 'نامعلوم' : lang === 'sv' ? 'Okänd' : 'Unknown');
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [emailChangeOpen, setEmailChangeOpen] = useState(false);
+  const [passwordChangeOpen, setPasswordChangeOpen] = useState(false);
+  const settingsTriggerRef = useRef<HTMLButtonElement>(null);
+
+  const closePasswordChange = () => {
+    setPasswordChangeOpen(false);
+    window.requestAnimationFrame(() => settingsTriggerRef.current?.focus());
+  };
   const [verificationSent, setVerificationSent] = useState(false);
   const [verificationError, setVerificationError] = useState(false);
   const [resending, setResending] = useState(false);
@@ -292,7 +307,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
     : ['FA', 'SV', 'EN'];
 
   const toggleTrack = (checked: boolean, onChange: (v: boolean) => void, label: string) => (
-    <label className="relative inline-flex cursor-pointer items-center">
+    <label className="relative inline-flex min-h-11 cursor-pointer items-center">
       <input
         type="checkbox"
         checked={checked}
@@ -310,7 +325,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
       <div className="flex items-center justify-between px-1 pb-2 pt-1">
         <div className="flex items-center gap-2.5">
           <BrandMark className="h-8 w-8" />
-          <h2 className="display text-xl text-ink">{t.profileTitle}</h2>
+          <h1 className="display text-xl text-ink">{t.profileTitle}</h1>
         </div>
 
         <div className="flex items-center gap-2">
@@ -325,8 +340,9 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
           )}
 
           <button
+            ref={settingsTriggerRef}
             onClick={() => setShowSettingsModal(true)}
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface text-ink/70 transition hover:border-ink/25 hover:text-ink"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-ink/70 transition hover:border-ink/25 hover:text-ink"
             aria-label={accountCopy.settingsTitle}
             title={accountCopy.settingsTitle}
           >
@@ -359,10 +375,10 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
           </div>
 
           <div className="mb-1 flex items-center gap-1.5">
-            <h3 className="display text-xl text-ink">
+            <h2 className="display text-xl text-ink">
               {user.name}
               {user.age ? `, ${user.age}` : ''}
-            </h3>
+            </h2>
             {user.isVerified && (
               <span className="stamp border-lapis/30 bg-lapis/10 text-lapis">{t.verified}</span>
             )}
@@ -373,7 +389,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
             <span>{user.city ? `${user.city}, ${COUNTRY_LABEL[lang]}` : cityLabel}</span>
           </p>
 
-          <button onClick={onEditProfile} className="btn-ghost mb-5 px-5 py-2 text-xs">
+          <button onClick={onEditProfile} className="btn-ghost mb-5 min-h-11 px-5 py-2 text-xs">
             <Edit3 className="h-3.5 w-3.5 text-brand" />
             <span>{accountCopy.editProfile}</span>
           </button>
@@ -412,7 +428,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
             <ShieldCheck className="h-6 w-6" />
           </div>
           <div>
-            <h4 className="mb-0.5 text-xs font-bold text-ink">{t.identityVerifiedBannerTitle}</h4>
+            <h3 className="mb-0.5 text-xs font-bold text-ink">{t.identityVerifiedBannerTitle}</h3>
             <p className="text-[11px] leading-5 text-ink/70">{t.identityVerifiedBannerDesc}</p>
           </div>
         </div>
@@ -423,13 +439,13 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
               <Mail className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <h4 className="mb-0.5 text-xs font-bold text-ink">{accountCopy.unverifiedTitle}</h4>
+              <h3 className="mb-0.5 text-xs font-bold text-ink">{accountCopy.unverifiedTitle}</h3>
               <p className="text-[11px] leading-5 text-ink/70">{accountCopy.unverifiedBody}</p>
               <button
                 type="button"
                 onClick={handleResendVerification}
                 disabled={resending}
-                className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-bold text-brand hover:underline disabled:opacity-50"
+                className="mt-2 inline-flex min-h-11 items-center gap-1.5 text-[11px] font-bold text-brand hover:underline disabled:opacity-50"
               >
                 {resending && <RefreshCw className="h-3 w-3 animate-spin" aria-hidden="true" />}
                 {accountCopy.resend}
@@ -450,7 +466,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
                     type="button"
                     onClick={handleHostReview}
                     disabled={reviewing}
-                    className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-bold text-ink/70 hover:text-ink hover:underline disabled:opacity-50"
+                    className="mt-2 inline-flex min-h-11 items-center gap-1.5 text-[11px] font-bold text-ink/70 hover:text-ink hover:underline disabled:opacity-50"
                   >
                     {reviewing && <RefreshCw className="h-3 w-3 animate-spin" aria-hidden="true" />}
                     {accountCopy.requestReview}
@@ -502,7 +518,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
               <Shield className="h-4 w-4" />
             </div>
             <div>
-              <h4 className="text-xs font-bold text-ink">{t.privateMode}</h4>
+              <h3 className="text-xs font-bold text-ink">{t.privateMode}</h3>
               <p className="text-[11px] leading-5 text-ink/65">{accountCopy.privateHint}</p>
             </div>
           </div>
@@ -515,7 +531,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
               <Users className="h-4 w-4" />
             </div>
             <div>
-              <h4 className="text-xs font-bold text-ink">{t.hostingMode}</h4>
+              <h3 className="text-xs font-bold text-ink">{t.hostingMode}</h3>
               <p className="text-[11px] leading-5 text-ink/65">{accountCopy.hostingHint}</p>
             </div>
           </div>
@@ -531,7 +547,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
             <Mail className="h-3.5 w-3.5 text-brand" />
             <span>{t.email}</span>
           </span>
-          <span className="font-mono font-bold text-ink" dir="ltr">
+          <span className="break-all font-mono font-bold text-ink" dir="ltr">
             {user.email || '—'}
           </span>
         </div>
@@ -552,13 +568,13 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
 
         <div className="grid gap-2 sm:grid-cols-2">
           <div className="rounded-xl border border-line bg-raised p-3">
-            <h4 className="text-xs font-bold text-ink">{accountCopy.exportTitle}</h4>
+            <h3 className="text-xs font-bold text-ink">{accountCopy.exportTitle}</h3>
             <p className="mt-1 text-[10px] leading-5 text-ink/65">{accountCopy.exportBody}</p>
             <button
               type="button"
               onClick={handleExport}
               disabled={exporting}
-              className="btn-ghost mt-2 w-full justify-center py-2 text-[11px] disabled:opacity-50"
+              className="btn-ghost mt-2 min-h-11 w-full justify-center py-2 text-[11px] disabled:opacity-50"
             >
               {exporting ? (
                 <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -569,7 +585,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
             </button>
           </div>
           <div className="rounded-xl border border-berry/20 bg-berry/[0.04] p-3">
-            <h4 className="text-xs font-bold text-berry">{accountCopy.deleteTitle}</h4>
+            <h3 className="text-xs font-bold text-berry">{accountCopy.deleteTitle}</h3>
             <p className="mt-1 text-[10px] leading-5 text-ink/65">{accountCopy.deleteBody}</p>
             <button
               type="button"
@@ -578,7 +594,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
                 setDeletePassword('');
                 setDeleteOpen(true);
               }}
-              className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-[10px] border border-berry/25 bg-berry/10 py-2 text-[11px] font-bold text-berry transition hover:bg-berry/15"
+              className="mt-2 inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-[10px] border border-berry/25 bg-berry/10 py-2 text-[11px] font-bold text-berry transition hover:bg-berry/15"
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
               {accountCopy.delete}
@@ -594,7 +610,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
 
         <div className="flex flex-wrap gap-2 pt-1">
           {onOpenAuthModal && (
-            <button onClick={() => onOpenAuthModal('login')} className="btn-ghost flex-1 py-2.5 text-xs">
+            <button onClick={() => onOpenAuthModal('login')} className="btn-ghost min-h-11 flex-1 py-2.5 text-xs">
               <UserPlus className="h-3.5 w-3.5 text-brand" />
               <span>{accountCopy.switchAccount}</span>
             </button>
@@ -603,7 +619,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
           {onLogout && (
             <button
               onClick={onLogout}
-              className="flex items-center justify-center gap-1.5 rounded-[10px] border border-berry/25 bg-berry/10 px-4 py-2.5 text-xs font-bold text-berry transition hover:bg-berry/15"
+              className="flex min-h-11 items-center justify-center gap-1.5 rounded-[10px] border border-berry/25 bg-berry/10 px-4 py-2.5 text-xs font-bold text-berry transition hover:bg-berry/15"
             >
               <LogOut className="h-3.5 w-3.5" />
               <span>{t.logout}</span>
@@ -618,13 +634,13 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
         onClose={() => setShowSettingsModal(false)}
         label={accountCopy.settingsTitle}
         overlayClassName="animate-fade-in"
-        panelClassName="max-w-sm p-5"
+        panelClassName="max-h-[calc(100dvh-2rem)] max-w-sm overflow-y-auto p-5"
       >
             <div className="mb-4 flex items-center justify-between border-b border-line pb-3">
               <h3 className="text-sm font-bold text-ink">{accountCopy.settingsTitle}</h3>
               <button
                 onClick={() => setShowSettingsModal(false)}
-                className="flex h-7 w-7 items-center justify-center rounded-full bg-raised text-ink/70 hover:text-ink"
+                className="flex h-11 w-11 items-center justify-center rounded-full bg-raised text-ink/70 hover:text-ink"
                 aria-label={accountCopy.settingsClose}
               >
                 <X className="h-4 w-4" />
@@ -639,13 +655,15 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
                     {accountCopy.settingsPrivateHint}
                   </span>
                 </div>
-                <input
-                  type="checkbox"
-                  checked={!!user.isPrivateMode}
-                  onChange={(e) => onTogglePrivateMode(e.target.checked)}
-                  aria-label={accountCopy.settingsPrivate}
-                  className="h-4 w-4 accent-brand"
-                />
+                <label className="flex min-h-11 min-w-11 cursor-pointer items-center justify-end">
+                  <input
+                    type="checkbox"
+                    checked={!!user.isPrivateMode}
+                    onChange={(e) => onTogglePrivateMode(e.target.checked)}
+                    aria-label={accountCopy.settingsPrivate}
+                    className="h-4 w-4 accent-brand"
+                  />
+                </label>
               </div>
 
               {onUpdateProfile && (
@@ -659,13 +677,15 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
                         {accountCopy.settingsEmailHint}
                       </span>
                     </div>
-                    <input
-                      type="checkbox"
-                      checked={user.emailNotifications !== false}
-                      onChange={(e) => onUpdateProfile({ emailNotifications: e.target.checked })}
-                      aria-label={accountCopy.settingsEmail}
-                      className="h-4 w-4 accent-brand"
-                    />
+                    <label className="flex min-h-11 min-w-11 cursor-pointer items-center justify-end">
+                      <input
+                        type="checkbox"
+                        checked={user.emailNotifications !== false}
+                        onChange={(e) => onUpdateProfile({ emailNotifications: e.target.checked })}
+                        aria-label={accountCopy.settingsEmail}
+                        className="h-4 w-4 accent-brand"
+                      />
+                    </label>
                   </div>
 
                   <div className="flex items-center justify-between gap-3">
@@ -677,13 +697,15 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
                         {accountCopy.settingsRemindersHint}
                       </span>
                     </div>
-                    <input
-                      type="checkbox"
-                      checked={user.eventReminders !== false}
-                      onChange={(e) => onUpdateProfile({ eventReminders: e.target.checked })}
-                      aria-label={accountCopy.settingsReminders}
-                      className="h-4 w-4 accent-brand"
-                    />
+                    <label className="flex min-h-11 min-w-11 cursor-pointer items-center justify-end">
+                      <input
+                        type="checkbox"
+                        checked={user.eventReminders !== false}
+                        onChange={(e) => onUpdateProfile({ eventReminders: e.target.checked })}
+                        aria-label={accountCopy.settingsReminders}
+                        className="h-4 w-4 accent-brand"
+                      />
+                    </label>
                   </div>
                 </>
               )}
@@ -703,13 +725,42 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
                     setShowSettingsModal(false);
                     setEmailChangeOpen(true);
                   }}
-                  className="btn-ghost shrink-0 px-3 py-2 text-xs"
+                  className="btn-ghost min-h-11 shrink-0 px-3 py-2 text-xs"
                 >
                   {t.emailChange.action}
                 </button>
               </div>
 
-              <SessionManager lang={lang} onSessionEnded={onSessionEnded} />
+              <div className="flex items-center justify-between gap-3 border-t border-line pt-3">
+                <div className="min-w-0">
+                  <span className="block font-bold text-ink">
+                    {t.changePassword.settingsLabel}
+                  </span>
+                  <span className="block text-[11px] leading-5 text-ink/65">
+                    {t.changePassword.settingsHint}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowSettingsModal(false);
+                    setPasswordChangeOpen(true);
+                  }}
+                  className="btn-ghost min-h-11 shrink-0 px-3 py-2 text-xs"
+                >
+                  {t.changePassword.action}
+                </button>
+              </div>
+
+              <SessionManager
+                lang={lang}
+                onLogoutAll={onLogoutAll}
+                onSessionEnded={onSessionEnded}
+              />
+
+              {onBlockChange && (
+                <BlockedMembers lang={lang} onBlockChange={onBlockChange} />
+              )}
 
               <div className="flex items-center justify-between gap-3">
                 <div>
@@ -725,19 +776,25 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
                     setShowSettingsModal(false);
                     onEditProfile();
                   }}
-                  className="btn-ghost flex-1 py-2 text-xs"
+                  className="btn-ghost min-h-11 flex-1 py-2 text-xs"
                 >
                   {accountCopy.settingsEditDetails}
                 </button>
                 <button
                   onClick={() => setShowSettingsModal(false)}
-                  className="btn-primary flex-1 py-2 text-xs"
+                  className="btn-primary min-h-11 flex-1 py-2 text-xs"
                 >
                   {accountCopy.settingsCloseButton}
                 </button>
               </div>
             </div>
       </Modal>
+
+      <ChangePasswordModal
+        open={passwordChangeOpen}
+        lang={lang}
+        onClose={closePasswordChange}
+      />
 
       {/* Email changes need both inboxes; the settings row opens this form. */}
       <EmailChangeModal
@@ -788,14 +845,14 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
             <button
               type="button"
               onClick={() => setDeleteOpen(false)}
-              className="btn-ghost flex-1 py-2 text-xs"
+              className="btn-ghost min-h-11 flex-1 py-2 text-xs"
             >
               {accountCopy.cancel}
             </button>
             <button
               type="submit"
               disabled={deleting || !deletePassword}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-berry px-3 py-2 text-xs font-bold text-white transition hover:bg-berry/90 disabled:opacity-50"
+              className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-berry px-3 py-2 text-xs font-bold text-white transition hover:bg-berry/90 disabled:opacity-50"
             >
               {deleting && <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
               {accountCopy.confirm}

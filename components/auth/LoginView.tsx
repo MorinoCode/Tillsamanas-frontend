@@ -27,7 +27,8 @@ const COPY: Record<Language, {
     emailRequired: 'پست الکترونیک وارد کنید.',
     passwordRequired: 'رمز عبور وارد کنید.',
     invalid: 'ایمیل یا رمز عبور نادرست است.',
-    accountSuspended: 'این حساب تعلیق شده است. با پشتیبانی تماس بگیرید.',
+    accountSuspended:
+      'این حساب تعلیق شده است. ایمیل این حساب را برای لینک درخواست بازبینی بررسی کنید.',
     rateLimited: 'تلاش‌های زیادی انجام شد. کمی بعد دوباره تلاش کنید.',
     network: 'اتصال به سرور برقرار نشد. اتصال اینترنت را بررسی کنید.',
     noAccount: 'حساب کاربری ندارید؟',
@@ -39,7 +40,8 @@ const COPY: Record<Language, {
     emailRequired: 'Ange din e-postadress.',
     passwordRequired: 'Ange ditt lösenord.',
     invalid: 'Fel e-postadress eller lösenord.',
-    accountSuspended: 'Kontot är avstängt. Kontakta supporten.',
+    accountSuspended:
+      'Kontot är avstängt. Kontrollera kontots e-post för en länk till omprövning.',
     rateLimited: 'För många försök. Försök igen om en stund.',
     network: 'Kunde inte nå servern. Kontrollera din anslutning.',
     noAccount: 'Har du inget konto?',
@@ -51,7 +53,8 @@ const COPY: Record<Language, {
     emailRequired: 'Please enter your email.',
     passwordRequired: 'Please enter your password.',
     invalid: 'Invalid email or password.',
-    accountSuspended: 'This account is suspended. Contact support.',
+    accountSuspended:
+      'This account is suspended. Check the account email for a review link.',
     rateLimited: 'Too many attempts. Try again in a moment.',
     network: 'Could not reach the server. Check your connection and try again.',
     noAccount: 'New to Tillsamanas?',
@@ -189,7 +192,7 @@ export function LoginView() {
           <div className="text-end">
             <Link
               href={authHref(lang, 'forgot')}
-              className="text-[11px] font-semibold text-brand hover:underline"
+              className="inline-flex min-h-11 items-center text-[11px] font-semibold text-brand hover:underline"
             >
               {copy.forgot}
             </Link>
@@ -198,7 +201,7 @@ export function LoginView() {
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full py-3 rounded-xl btn-primary text-ink text-xs font-bold shadow-md shadow-ink/10 transition flex items-center justify-center gap-2 disabled:opacity-50"
+            className="w-full min-h-11 py-3 rounded-xl btn-primary text-ink text-xs font-bold shadow-md shadow-ink/10 transition flex items-center justify-center gap-2 disabled:opacity-50"
           >
             {isLoading ? (
               <RefreshCw className="w-4 h-4 animate-spin" aria-hidden="true" />

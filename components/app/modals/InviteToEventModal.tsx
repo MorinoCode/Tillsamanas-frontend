@@ -91,7 +91,7 @@ export const InviteToEventModal: React.FC<InviteToEventModalProps> = ({
         <button
           onClick={onClose}
           aria-label={copy.close}
-          className="w-8 h-8 rounded-full bg-ink/5 hover:bg-ink/10 text-ink/75 hover:text-ink flex items-center justify-center transition"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ink/5 text-ink/75 transition hover:bg-ink/10 hover:text-ink"
         >
           <X className="w-4 h-4" />
         </button>
@@ -148,7 +148,7 @@ export const InviteToEventModal: React.FC<InviteToEventModalProps> = ({
                   onSendInvite(user.id, ev.id);
                   onClose();
                 }}
-                className="px-3.5 py-2 bg-saffron hover:bg-saffron-light text-ink text-xs font-bold rounded-lg shrink-0 flex items-center gap-1.5 transition"
+                className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg bg-saffron px-3.5 py-2 text-xs font-bold text-ink transition hover:bg-saffron-light"
               >
                 <Send className="w-3.5 h-3.5" />
                 <span>{copy.invite}</span>

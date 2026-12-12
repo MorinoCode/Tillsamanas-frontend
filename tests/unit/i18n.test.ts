@@ -17,21 +17,20 @@ describe('dictionary', () => {
     const reference = Object.keys(DICTIONARY.fa).sort();
     for (const lang of LANGUAGES) {
       expect(Object.keys(DICTIONARY[lang]).sort()).toEqual(reference);
-      expect(Object.keys(DICTIONARY[lang].chatUi).sort()).toEqual(
-        Object.keys(DICTIONARY.fa.chatUi).sort()
-      );
-      expect(Object.keys(DICTIONARY[lang].emailChange).sort()).toEqual(
-        Object.keys(DICTIONARY.fa.emailChange).sort()
-      );
+      for (const group of ['chatUi', 'emailChange', 'changePassword'] as const) {
+        expect(Object.keys(DICTIONARY[lang][group]).sort()).toEqual(
+          Object.keys(DICTIONARY.fa[group]).sort()
+        );
+      }
       for (const [key, value] of Object.entries(DICTIONARY[lang])) {
         if (key === 'heroVerbs') {
           expect(Array.isArray(value)).toBe(true);
           expect(value).toHaveLength(3);
           for (const verb of value as string[]) expect(verb.length).toBeGreaterThan(0);
-        } else if (key === 'chatUi' || key === 'emailChange') {
+        } else if (key === 'chatUi' || key === 'emailChange' || key === 'changePassword') {
           for (const [field, text] of Object.entries(value)) {
-            expect(typeof text, `${lang}/chatUi/${field}`).toBe('string');
-            expect(text.trim().length, `${lang}/chatUi/${field}`).toBeGreaterThan(0);
+            expect(typeof text, `${lang}/${key}/${field}`).toBe('string');
+            expect(text.trim().length, `${lang}/${key}/${field}`).toBeGreaterThan(0);
           }
         } else {
           expect(typeof value).toBe('string');

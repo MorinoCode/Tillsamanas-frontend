@@ -2,7 +2,8 @@
 
 import React from 'react';
 import Image from 'next/image';
-import { CheckCircle, Coffee, MapPin, Ticket, Users } from 'lucide-react';
+import { CheckCircle, Coffee, MapPin, Ticket, Users, WifiOff } from 'lucide-react';
+import { RefreshButton } from '@/components/app/RefreshButton';
 import { User } from '@/lib/types';
 import { DICTIONARY, Language, interestLabel } from '@/lib/i18n';
 import { formatDistance, formatLocation } from '@/lib/location';
@@ -13,6 +14,8 @@ interface NearbyTabProps {
   onInviteToEvent: (user: User) => void;
   onSuggestPlan: (user: User) => void;
   locationUnknown?: boolean;
+  loadError?: boolean;
+  onRefresh?: () => Promise<void> | void;
   lang: Language;
 }
 
@@ -22,28 +25,21 @@ export const NearbyTab: React.FC<NearbyTabProps> = ({
   onInviteToEvent,
   onSuggestPlan,
   locationUnknown = false,
+  loadError = false,
+  onRefresh,
   lang,
 }) => {
   const t = DICTIONARY[lang];
 
   return (
     <div className="pb-16">
-      <div className="mb-5">
-        <span className="eyebrow">
-          <span className="h-1.5 w-1.5 rotate-45 bg-saffron" />
-          <span>
-            {lang === 'fa' ? 'رادار ۵۰ کیلومتری' : lang === 'sv' ? '50 km-radar' : '50 km radar'}
-          </span>
-        </span>
-        <h3 className="display mt-2 text-xl text-ink">{t.nearby}</h3>
-        <p className="mt-1 max-w-lg text-xs leading-6 text-ink/70">
-          {lang === 'fa'
-            ? 'افراد حاضر در شهر شما و شهرهای سوئد در شعاع ۵۰ کیلومتر'
-            : lang === 'sv'
-              ? 'Personer i din stad och svenska städer inom 50 km'
-              : 'People in your city and Swedish cities within 50 km'}
-        </p>
-      </div>
+      <h2 className="sr-only">
+        {lang === 'fa'
+          ? 'نتایج افراد نزدیک'
+          : lang === 'sv'
+            ? 'Resultat för personer i närheten'
+            : 'Nearby people results'}
+      </h2>
 
       {locationUnknown ? (
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-saffron/40 bg-saffron-wash/60 px-6 py-14 text-center">
@@ -56,6 +52,21 @@ export const NearbyTab: React.FC<NearbyTabProps> = ({
                 : 'Your city is not set yet. Choose it in your profile to see people nearby.'}
           </p>
         </div>
+      ) : loadError ? (
+        <div
+          role="alert"
+          className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-berry/35 bg-berry/5 px-6 py-14 text-center"
+        >
+          <WifiOff className="h-8 w-8 text-berry/70" />
+          <p className="text-xs font-semibold text-ink/75">
+            {lang === 'fa'
+              ? 'فهرست افراد نزدیک بارگذاری نشد. دوباره تلاش کنید.'
+              : lang === 'sv'
+                ? 'Kunde inte läsa in personer i närheten. Försök igen.'
+                : 'Could not load people nearby. Please try again.'}
+          </p>
+          {onRefresh && <RefreshButton onRefresh={onRefresh} lang={lang} kind="retry" />}
+        </div>
       ) : users.length === 0 ? (
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-ink/20 bg-surface/60 px-6 py-14 text-center">
           <Users className="h-8 w-8 text-ink/25" />
@@ -66,6 +77,7 @@ export const NearbyTab: React.FC<NearbyTabProps> = ({
                 ? 'Ingen i närheten just nu.'
                 : 'Nobody nearby right now.'}
           </p>
+          {onRefresh && <RefreshButton onRefresh={onRefresh} lang={lang} />}
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -102,10 +114,10 @@ export const NearbyTab: React.FC<NearbyTabProps> = ({
                 </div>
 
                 <div className="absolute inset-x-3.5 bottom-3">
-                  <h4 className="text-lg font-extrabold text-paper">
+                  <h3 className="text-lg font-extrabold text-paper">
                     {user.name}
                     {user.age ? `, ${user.age}` : ''}
-                  </h4>
+                  </h3>
                   <p className="mt-0.5 flex items-center gap-1 text-[11px] text-paper/75">
                     <MapPin className="h-3 w-3" />
                     <span>{formatLocation(undefined, user.city, lang)}</span>
@@ -143,7 +155,7 @@ export const NearbyTab: React.FC<NearbyTabProps> = ({
                   <button
                     type="button"
                     onClick={() => onInviteToEvent(user)}
-                    className="btn-ghost flex-1 px-2 py-2 text-[11px]"
+                    className="btn-ghost min-h-11 flex-1 px-2 py-2 text-[11px]"
                   >
                     <Ticket className="h-3.5 w-3.5 text-brand" />
                     <span>{t.inviteToEvent}</span>
@@ -151,7 +163,7 @@ export const NearbyTab: React.FC<NearbyTabProps> = ({
                   <button
                     type="button"
                     onClick={() => onSuggestPlan(user)}
-                    className="btn-primary flex-1 px-2 py-2 text-[11px]"
+                    className="btn-primary min-h-11 flex-1 px-2 py-2 text-[11px]"
                   >
                     <Coffee className="h-3.5 w-3.5" />
                     <span>{t.suggestPlan}</span>

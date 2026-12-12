@@ -135,7 +135,7 @@ export const SuggestPlanModal: React.FC<SuggestPlanModalProps> = ({
         <button
           onClick={onClose}
           aria-label={copy.close}
-          className="w-8 h-8 rounded-full bg-ink/5 hover:bg-ink/10 text-ink/75 hover:text-ink flex items-center justify-center transition"
+          className="flex h-11 w-11 items-center justify-center rounded-full bg-ink/5 text-ink/75 transition hover:bg-ink/10 hover:text-ink"
         >
           <X className="w-4 h-4" />
         </button>
@@ -143,14 +143,20 @@ export const SuggestPlanModal: React.FC<SuggestPlanModalProps> = ({
 
       <form onSubmit={handleSubmit} className="p-5 flex flex-col gap-4">
         <div>
-          <label className="text-xs font-semibold text-ink/75 block mb-1.5">{copy.planType}</label>
-          <div className="grid grid-cols-2 gap-2">
+          <p id="suggest-plan-type-label" className="mb-1.5 block text-xs font-semibold text-ink/75">
+            {copy.planType}
+          </p>
+          <div
+            role="group"
+            aria-labelledby="suggest-plan-type-label"
+            className="grid grid-cols-2 gap-2"
+          >
             {PLAN_TYPES.map((item) => (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => setPlanType(item.id)}
-                className={`p-2.5 rounded-xl border text-xs font-medium text-start transition ${
+                className={`min-h-11 rounded-xl border p-2.5 text-start text-xs font-medium transition ${
                   planType === item.id
                     ? 'bg-saffron/15 border-saffron text-ink'
                     : 'bg-raised border-line text-ink/75 hover:border-ink/25'
@@ -163,14 +169,20 @@ export const SuggestPlanModal: React.FC<SuggestPlanModalProps> = ({
         </div>
 
         <div>
-          <label className="text-xs font-semibold text-ink/75 block mb-1.5">{copy.when}</label>
-          <div className="grid grid-cols-3 gap-2">
+          <p id="suggest-plan-when-label" className="mb-1.5 block text-xs font-semibold text-ink/75">
+            {copy.when}
+          </p>
+          <div
+            role="group"
+            aria-labelledby="suggest-plan-when-label"
+            className="grid grid-cols-3 gap-2"
+          >
             {PLAN_WHENS.map((item) => (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => setPlanWhen(item.id)}
-                className={`p-2 rounded-xl border text-[11px] font-medium text-center transition ${
+                className={`min-h-11 rounded-xl border p-2 text-center text-[11px] font-medium transition ${
                   planWhen === item.id
                     ? 'bg-saffron/15 border-saffron text-ink'
                     : 'bg-raised border-line text-ink/75 hover:border-ink/25'
@@ -183,8 +195,11 @@ export const SuggestPlanModal: React.FC<SuggestPlanModalProps> = ({
         </div>
 
         <div>
-          <label className="text-xs font-semibold text-ink/75 block mb-1.5">{copy.location}</label>
+          <label htmlFor="suggest-plan-location" className="text-xs font-semibold text-ink/75 block mb-1.5">
+            {copy.location}
+          </label>
           <input
+            id="suggest-plan-location"
             type="text"
             required
             maxLength={160}
@@ -196,8 +211,11 @@ export const SuggestPlanModal: React.FC<SuggestPlanModalProps> = ({
         </div>
 
         <div>
-          <label className="text-xs font-semibold text-ink/75 block mb-1.5">{copy.note}</label>
+          <label htmlFor="suggest-plan-note" className="text-xs font-semibold text-ink/75 block mb-1.5">
+            {copy.note}
+          </label>
           <textarea
+            id="suggest-plan-note"
             rows={2}
             maxLength={1000}
             value={planNote}
@@ -209,7 +227,7 @@ export const SuggestPlanModal: React.FC<SuggestPlanModalProps> = ({
 
         <button
           type="submit"
-          className="w-full mt-2 py-3 btn-primary text-ink font-bold text-xs rounded-xl shadow-md shadow-ink/10 flex items-center justify-center gap-1.5 transition"
+          className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl btn-primary py-3 text-xs font-bold text-ink shadow-md shadow-ink/10 transition"
         >
           <Send className="w-3.5 h-3.5" />
           <span>{copy.send}</span>

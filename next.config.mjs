@@ -19,11 +19,18 @@ const API_ORIGIN = originOf(process.env.NEXT_PUBLIC_API_ORIGIN, 'http://localhos
 const SOCKET_ORIGIN = API_ORIGIN.replace(/^http/, 'ws');
 const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 // A production build served on loopback for the browser suite is still HTTP.
-// `upgrade-insecure-requests` makes WebKit rewrite every asset to https://
-// localhost, where no TLS listener exists, so the page never hydrates. This is
-// a separate opt-in from ALLOW_LOCALHOST_SITE_URL so a deployment that allows
-// a loopback canonical URL does not silently lose the upgrade directive.
-const ALLOW_HTTP_LOCALHOST = process.env.ALLOW_HTTP_LOCALHOST === '1';
+// `upgrade-insecure-requests` makes WebKit rewrite every asset and API call to
+// https://localhost, where no TLS listener exists, so the page never hydrates.
+// Only an actual loopback site URL may drop the directive: setting the local
+// flag next to an HTTPS URL must not weaken a real deployment. The exception is
+// resolved at build time, because Next bakes headers into the route manifest.
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || '';
+const SITE_IS_LOOPBACK = /^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:\/|$)/i.test(
+  SITE_URL
+);
+const ALLOW_HTTP_LOCALHOST =
+  (process.env.ALLOW_HTTP_LOCALHOST === '1' || process.env.ALLOW_LOCALHOST_SITE_URL === '1') &&
+  SITE_IS_LOOPBACK;
 
 // Browser error tracking is optional. With no DSN the CSP stays same-origin
 // and lib/sentry.ts never imports the SDK. With a DSN, only its exact ingest

@@ -1,9 +1,16 @@
 import React from 'react';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { Navbar } from '@/components/Navbar';
+import { AppProvider } from '@/context/AppContext';
 import { api } from '@/lib/api';
-import { member, renderWithApp } from './support/harness';
+import {
+  invokeReactHandler,
+  member,
+  renderWithApp,
+  routerMock,
+  setPathname,
+} from './support/harness';
 import { stubGuestBoundary, stubMemberBoundary } from './support/boundaries';
 import type { NotificationItem } from '@/lib/types';
 
@@ -119,8 +126,12 @@ describe('Navbar', () => {
     expect(screen.getByText('Nima invited you')).toBeInTheDocument();
     expect(screen.getByText('Your request for “Fika” was approved')).toBeInTheDocument();
     expect(screen.getByText('Host’s reason: Bring a book')).toBeInTheDocument();
+    // Opening the bell must not clear unseen rows.
+    expect(api.markAllNotificationsRead).not.toHaveBeenCalled();
+    expect(api.markNotificationRead).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: /mark all read/i }));
     await waitFor(() => expect(api.markAllNotificationsRead).toHaveBeenCalled());
+    expect(api.markNotificationRead).not.toHaveBeenCalled();
 
     fireEvent.click(profile);
     const dropdown = document.getElementById('profile-disclosure') as HTMLElement;
@@ -219,7 +230,8 @@ describe('Navbar', () => {
       '/sv/chat'
     );
     fireEvent.click(within(panel).getByText('Ali accepterade din inbjudan'));
-    expect(document.querySelector('.max-h-80')).toBeNull();
+    await waitFor(() => expect(document.querySelector('.max-h-80')).toBeNull());
+    expect(api.markNotificationRead).toHaveBeenCalledWith('n7');
 
     fireEvent.click(screen.getByRole('button', { name: /öppna menyn|open menu/i }));
     const menu = document.getElementById('mobile-menu') as HTMLElement;
@@ -506,6 +518,191 @@ describe('Navbar', () => {
     await renderWithApp(<Navbar />, { pathname: '/en/events' });
     await screen.findByRole('button', { name: /Sara/i });
     expect(screen.getByText('9+')).toBeInTheDocument();
+  });
+
+  it('marks one unread row read, decrements the count and opens its target', async () => {
+    await stubMember();
+    routerMock.push.mockClear();
+    await renderWithApp(<Navbar />, { pathname: '/en/events' });
+    const bell = await screen.findByRole('button', { name: 'Notifications' });
+    expect(bell).toHaveAccessibleDescription('2 unread notifications');
+
+    fireEvent.click(bell);
+    expect(api.markNotificationRead).not.toHaveBeenCalled();
+    expect(api.markAllNotificationsRead).not.toHaveBeenCalled();
+
+    const row = screen.getByText('“Poetry” was cancelled').closest('a') as HTMLElement;
+    expect(row).toHaveAccessibleName(/Unread: “Poetry” was cancelled/);
+    fireEvent.click(row);
+
+    await waitFor(() => expect(api.markNotificationRead).toHaveBeenCalledWith('n1'));
+    expect(routerMock.push).toHaveBeenCalledWith('/en/events');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Notifications' })).toHaveAccessibleDescription(
+        '1 unread notification'
+      )
+    );
+  });
+
+  it('shows one inline alert and restores the unread row when the read fails', async () => {
+    await stubMember();
+    routerMock.push.mockClear();
+    vi.mocked(api.markNotificationRead).mockResolvedValueOnce(false);
+    await renderWithApp(<Navbar />, { pathname: '/en/events' });
+    const bell = await screen.findByRole('button', { name: 'Notifications' });
+    fireEvent.click(bell);
+
+    fireEvent.click(screen.getByText('“Poetry” was cancelled'));
+
+    const panel = document.getElementById('notifications-panel') as HTMLElement;
+    const alert = await within(panel).findByRole('alert');
+    expect(alert).toHaveTextContent(
+      'Could not update the notification. Check your connection and try again.'
+    );
+    expect(alert).toHaveFocus();
+    expect(within(panel).getAllByRole('alert')).toHaveLength(1);
+    expect(routerMock.push).not.toHaveBeenCalled();
+    expect(panel).toBeInTheDocument();
+    expect(bell).toHaveAccessibleDescription('2 unread notifications');
+    expect(screen.getByText('“Poetry” was cancelled').closest('a')).toHaveAccessibleName(
+      /Unread: “Poetry” was cancelled/
+    );
+  });
+
+  it('does not rewrite a row that is already read', async () => {
+    await stubMember();
+    vi.mocked(api.markNotificationRead).mockClear();
+    await renderWithApp(<Navbar />, { pathname: '/en/events' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications' }));
+
+    fireEvent.click(screen.getByText('Nima invited you'));
+
+    await waitFor(() =>
+      expect(document.getElementById('notifications-panel')).not.toBeInTheDocument()
+    );
+    expect(api.markNotificationRead).not.toHaveBeenCalled();
+    expect(routerMock.push).toHaveBeenCalledWith('/en/invites');
+  });
+
+  it('focuses the destination heading after a cross-page notification', async () => {
+    await stubMember();
+    routerMock.push.mockClear();
+    const view = await renderWithApp(
+      <>
+        <main>
+          <h1>Events</h1>
+        </main>
+        <Navbar />
+      </>,
+      { pathname: '/en/events' }
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications' }));
+    fireEvent.click(screen.getByText('Nima invited you'));
+    await waitFor(() => expect(routerMock.push).toHaveBeenCalledWith('/en/invites'));
+
+    setPathname('/en/invites');
+    view.rerender(
+      <AppProvider>
+        <main>
+          <h1>Invites</h1>
+        </main>
+        <Navbar />
+      </AppProvider>
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'Invites' })).toHaveFocus()
+    );
+  });
+
+  it('sends one request and keeps a late failure visible after the panel closes', async () => {
+    await stubMember();
+    routerMock.push.mockClear();
+    let resolveRead!: (value: boolean) => void;
+    vi.mocked(api.markNotificationRead).mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveRead = resolve;
+      })
+    );
+    await renderWithApp(<Navbar />, { pathname: '/en/events' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications' }));
+    const row = screen.getByText('“Poetry” was cancelled').closest('a') as HTMLElement;
+
+    fireEvent.click(row);
+    fireEvent.click(row);
+    expect(api.markNotificationRead).toHaveBeenCalledTimes(1);
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() =>
+      expect(document.getElementById('notifications-panel')).not.toBeInTheDocument()
+    );
+    await act(async () => {
+      resolveRead(false);
+    });
+    expect(routerMock.push).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole('button', { name: 'Notifications' })
+    ).toHaveAccessibleDescription('2 unread notifications');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
+    const panel = document.getElementById('notifications-panel') as HTMLElement;
+    expect(await within(panel).findByRole('alert')).toHaveFocus();
+  });
+
+  it('does not navigate when a successful read resolves after the panel closes', async () => {
+    await stubMember();
+    routerMock.push.mockClear();
+    let resolveRead!: (value: boolean) => void;
+    vi.mocked(api.markNotificationRead).mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveRead = resolve;
+      })
+    );
+    await renderWithApp(<Navbar />, { pathname: '/en/events' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications' }));
+    fireEvent.click(screen.getByText('“Poetry” was cancelled'));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() =>
+      expect(document.getElementById('notifications-panel')).not.toBeInTheDocument()
+    );
+
+    await act(async () => {
+      resolveRead(true);
+    });
+    expect(routerMock.push).not.toHaveBeenCalled();
+  });
+
+  it('keeps bulk read explicit, single-shot and recoverable', async () => {
+    await stubMember();
+    let resolveAll!: (value: boolean) => void;
+    vi.mocked(api.markAllNotificationsRead).mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveAll = resolve;
+      })
+    );
+    await renderWithApp(<Navbar />, { pathname: '/en/events' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications' }));
+    const markAll = screen.getByRole('button', { name: 'Mark all read' });
+
+    invokeReactHandler(markAll, 'onClick');
+    invokeReactHandler(markAll, 'onClick');
+    expect(api.markAllNotificationsRead).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveAll(false);
+    });
+    const panel = document.getElementById('notifications-panel') as HTMLElement;
+    expect(await within(panel).findByRole('alert')).toHaveTextContent(
+      'Could not update the notification. Check your connection and try again.'
+    );
+
+    vi.mocked(api.markAllNotificationsRead).mockResolvedValueOnce(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Mark all read' }));
+    await waitFor(() =>
+      expect(within(panel).queryByRole('alert')).not.toBeInTheDocument()
+    );
+    expect(
+      screen.getByRole('button', { name: 'Notifications' })
+    ).not.toHaveAccessibleDescription();
   });
 
   it('closes the notification bell on Escape and outside pointers', async () => {

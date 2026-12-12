@@ -103,7 +103,9 @@ export const OnboardingSteps: React.FC<OnboardingStepsProps> = ({
           <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center">
             <BrandMark className="h-10 w-10" />
           </div>
-          <h2 className="text-lg font-bold text-ink mb-1">{t.onboardingTitle}</h2>
+          <h2 id="onboarding-title" className="text-lg font-bold text-ink mb-1">
+            {t.onboardingTitle}
+          </h2>
           <p className="text-xs text-ink/70">{stepLabel()}</p>
         </div>
 
@@ -138,10 +140,14 @@ export const OnboardingSteps: React.FC<OnboardingStepsProps> = ({
             {step === 1 && (
               <div className="space-y-5">
                 <div>
-                  <label className="block text-xs font-medium text-ink/75 mb-1.5">
+                  <label
+                    htmlFor="onboarding-city"
+                    className="block text-xs font-medium text-ink/75 mb-1.5"
+                  >
                     {t.pickYourCity}
                   </label>
                   <select
+                    id="onboarding-city"
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
                     className="w-full px-3.5 py-2.5 bg-raised border border-line rounded-xl text-sm text-ink focus:border-saffron outline-none"
@@ -162,14 +168,22 @@ export const OnboardingSteps: React.FC<OnboardingStepsProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-ink/75 mb-1.5 flex items-center gap-1.5">
-                    <Users className="w-3.5 h-3.5 text-brand" />
+                  <p
+                    id="onboarding-interests-label"
+                    className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-ink/75"
+                  >
+                    <Users className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
                     {t.pickInterests}
-                  </label>
-                  <p className="text-[10px] text-ink/70 mb-3">
+                  </p>
+                  <p id="onboarding-interests-hint" className="mb-3 text-[10px] text-ink/70">
                     {t.interestRequired}
                   </p>
-                  <div className="flex flex-wrap gap-1.5">
+                  <div
+                    role="group"
+                    aria-labelledby="onboarding-interests-label"
+                    aria-describedby="onboarding-interests-hint"
+                    className="flex flex-wrap gap-1.5"
+                  >
                     {PRESET_INTERESTS.map((tag) => {
                       const isSelected = selectedInterests.includes(tag);
                       return (
@@ -177,7 +191,7 @@ export const OnboardingSteps: React.FC<OnboardingStepsProps> = ({
                           key={tag}
                           type="button"
                           onClick={() => toggleInterest(tag)}
-                          className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition border ${
+                          className={`min-h-11 rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
                             isSelected
                               ? 'bg-saffron/20 border-saffron text-brand'
                               : 'bg-raised border-line text-ink/70 hover:border-ink/25'
@@ -195,7 +209,7 @@ export const OnboardingSteps: React.FC<OnboardingStepsProps> = ({
                     type="button"
                     disabled={!selectedInterests.length || !city}
                     onClick={goNext}
-                    className="w-full py-3 rounded-xl btn-primary text-ink text-xs font-bold shadow-md shadow-ink/10 transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                    className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl btn-primary py-3 text-xs font-bold text-ink shadow-md shadow-ink/10 transition disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {isRtl ? <ArrowLeft className="w-4 h-4" /> : <ArrowRight className="w-4 h-4" />}
                     {nextLabel}
@@ -208,10 +222,10 @@ export const OnboardingSteps: React.FC<OnboardingStepsProps> = ({
             {step === 2 && (
               <div className="space-y-5">
                 <div>
-                  <label className="block text-xs font-medium text-ink/75 mb-1.5 flex items-center gap-1.5">
-                    <Users className="w-3.5 h-3.5 text-brand" />
+                  <p className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-ink/75">
+                    <Users className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
                     {t.pickAvatar}
-                  </label>
+                  </p>
                 </div>
 
                 <div className="flex items-center gap-4">
@@ -273,14 +287,14 @@ export const OnboardingSteps: React.FC<OnboardingStepsProps> = ({
                   <button
                     type="button"
                     onClick={goBack}
-                    className="w-full py-3 rounded-xl bg-raised border border-line text-ink/75 text-xs font-bold hover:bg-raised transition flex items-center justify-center gap-2"
+                    className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-line bg-raised py-3 text-xs font-bold text-ink/75 transition hover:bg-raised"
                   >
                     {isRtl ? <ArrowRight className="w-4 h-4" /> : <ArrowLeft className="w-4 h-4" />} {backLabel}
                   </button>
                   <button
                     type="button"
                     onClick={goNext}
-                    className="w-full py-3 rounded-xl btn-primary text-ink text-xs font-bold shadow-md shadow-ink/10 transition flex items-center justify-center gap-2"
+                    className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl btn-primary py-3 text-xs font-bold text-ink shadow-md shadow-ink/10 transition"
                   >
                     {isRtl ? <ArrowLeft className="w-4 h-4" /> : <ArrowRight className="w-4 h-4" />}{' '}
                     {nextLabel}
@@ -293,10 +307,14 @@ export const OnboardingSteps: React.FC<OnboardingStepsProps> = ({
             {step === 3 && (
               <form onSubmit={handleFinish} className="space-y-4">
                 <div>
-                  <label className="block text-xs font-medium text-ink/75 mb-1.5">
+                  <label
+                    htmlFor="onboarding-bio"
+                    className="block text-xs font-medium text-ink/75 mb-1.5"
+                  >
                     {t.aboutYou}
                   </label>
                   <textarea
+                    id="onboarding-bio"
                     rows={4}
                     value={bio}
                     onChange={(e) => setBio(e.target.value)}
@@ -309,7 +327,7 @@ export const OnboardingSteps: React.FC<OnboardingStepsProps> = ({
                   <button
                     type="button"
                     onClick={goBack}
-                    className="w-full py-3 rounded-xl bg-raised border border-line text-ink/75 text-xs font-bold hover:bg-raised transition flex items-center justify-center gap-2"
+                    className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-line bg-raised py-3 text-xs font-bold text-ink/75 transition hover:bg-raised"
                   >
                     {isRtl ? <ArrowRight className="w-4 h-4" /> : <ArrowLeft className="w-4 h-4" />} {backLabel}
                   </button>

@@ -62,7 +62,7 @@ describe('AuthModal', () => {
     submit();
     await waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent(
-        'This account is suspended. Contact support.'
+        'This account is suspended. Check the account email for a review link.'
       )
     );
 

@@ -56,7 +56,7 @@ export function useSafetyActions({
     const ok = shouldBlock ? await api.blockUser(userId) : await api.unblockUser(userId);
     if (!ok) {
       addToast(DICTIONARY[lang].blockFailedToast, 'error');
-      return;
+      return false;
     }
 
     if (shouldBlock) {
@@ -101,6 +101,7 @@ export function useSafetyActions({
         ? toastText('این کاربر بلاک شد.', 'Användaren blockerades.', 'Member blocked.')
         : toastText('بلاک برداشته شد.', 'Blockeringen togs bort.', 'Member unblocked.')
     );
+    return true;
   };
 
   const handleReport = async (input: {

@@ -56,6 +56,12 @@ export const MODERATOR_SLOTS = [
   'console-signin',
   'console-host-review',
   'console-appeal',
+  'appeal-journey',
+  'console-responsive',
+  'console-connection',
+  'console-locale',
+  'console-signout',
+  'console-empty',
   'hidden-rsvp',
 ] as const;
 
@@ -248,7 +254,7 @@ export async function signInToConsole(
   await page.goto(CONSOLE_URL);
   await expect(page.locator('#login')).toBeVisible();
   await page.getByLabel('Email').fill(fixture.email);
-  await page.getByLabel('Password').fill(fixture.password);
+  await page.getByLabel('Password', { exact: true }).fill(fixture.password);
   await page.getByRole('button', { name: 'Continue' }).click();
 
   await expect(page.locator('#mfa-step')).toBeVisible();

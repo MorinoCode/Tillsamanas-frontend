@@ -31,7 +31,10 @@ test('a private calendar downloads in the browser with private cache headers', a
     await card.getByRole('button', { name: title, exact: true }).click();
     const detail = page.getByRole('dialog');
     await expect(detail).toBeVisible();
-    await expect(detail.getByText(privateVenue)).toBeVisible();
+    // The private fields arriving proves the authenticated detail response was
+    // applied, without coupling the test to a request that may already be in
+    // flight (or served from the open dialog) under parallel workers.
+    await expect(detail.getByText(privateVenue)).toBeVisible({ timeout: 15_000 });
     await expect(detail.getByText(privateDetails)).toBeVisible();
 
     const calendar = page.waitForResponse(

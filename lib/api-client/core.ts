@@ -18,8 +18,23 @@ const AUTH_CHANNEL = 'tills:auth';
 // until the network stack gives up. Abort it and let the next request retry.
 const REFRESH_TIMEOUT_MS = 10_000;
 const TRANSPORT_CAPABILITY_PATH = '/auth/capabilities';
+// A 429 without a usable Retry-After still means "wait"; this is the shortest
+// honest default. The server may cap its own window higher.
+const DEFAULT_RETRY_AFTER_SECONDS = 30;
+const MAX_RETRY_AFTER_SECONDS = 300;
 
 type RefreshOutcome = 'success' | 'rejected' | 'temporary' | null;
+
+/** The short wait the server asked for after a 429. */
+export interface ApiRateLimit {
+  retryAfterSeconds: number;
+}
+
+/** A recovered connection can still show pre-outage data until a refetch. */
+export interface ApiConnectionState {
+  online: boolean;
+  stale: boolean;
+}
 
 /** The refresh transport the running API actually enforces. */
 export type RefreshTransport = 'cookie' | 'body';
@@ -79,7 +94,21 @@ export class ApiTransport implements AuthSessionPort {
   private transportPromise: Promise<RefreshTransport> | null = null;
   private transportSetupApplied = false;
   private transportError: string | null = null;
-  public isOnline: boolean = false;
+  // Connectivity is a live fact, not a one-time probe: the browser's events
+  // and every failed fetch can each change it after the first success.
+  private onlineState =
+    typeof navigator === 'undefined' ? true : navigator.onLine !== false;
+  // The browser can be online again while the page still holds old data. Keep
+  // those two facts separate so the notice can say "back online, refresh".
+  private staleState = false;
+  private readonly onlineListeners = new Set<(online: boolean) => void>();
+  private readonly connectionListeners = new Set<
+    (state: ApiConnectionState) => void
+  >();
+  private readonly rateLimitListeners = new Set<(limit: ApiRateLimit | null) => void>();
+  private rateLimit: ApiRateLimit | null = null;
+  private rateLimitPath: string | null = null;
+  private rateLimitExpiry: ReturnType<typeof setTimeout> | null = null;
   // One in-flight refresh for every parallel 401: ten requests must not rotate
   // the same refresh token ten times (the second rotation would fail and log the
   // user out).
@@ -98,7 +127,117 @@ export class ApiTransport implements AuthSessionPort {
   constructor(cookieMode?: boolean) {
     this.fixedTransport = typeof cookieMode === 'boolean' ? (cookieMode ? 'cookie' : 'body') : null;
     this.transport = this.fixedTransport;
+    if (typeof window !== 'undefined') {
+      window.addEventListener('offline', this.handleBrowserOffline);
+      window.addEventListener('online', this.handleBrowserOnline);
+    }
     if (this.fixedTransport) this.applyTransportSetup(this.fixedTransport);
+  }
+
+  /**
+   * A page can show stale data after a connection drop. Components subscribe
+   * here so the notice changes at the same instant the browser or a failed
+   * request does, instead of waiting for the next successful API call.
+   */
+  public get isOnline(): boolean {
+    return this.onlineState;
+  }
+
+  public set isOnline(value: boolean) {
+    // Callers assign true after a successful parse, so that is fresh data.
+    this.updateConnection(value, value);
+  }
+
+  /** True after a drop until a request actually succeeds again. */
+  public get isStale(): boolean {
+    return this.staleState;
+  }
+
+  public onOnlineChange(listener: ((online: boolean) => void) | null): () => void {
+    if (!listener) {
+      this.onlineListeners.clear();
+      return () => undefined;
+    }
+    this.onlineListeners.add(listener);
+    listener(this.onlineState);
+    return () => this.onlineListeners.delete(listener);
+  }
+
+  public onConnectionChange(
+    listener: ((state: ApiConnectionState) => void) | null
+  ): () => void {
+    if (!listener) {
+      this.connectionListeners.clear();
+      return () => undefined;
+    }
+    this.connectionListeners.add(listener);
+    listener({ online: this.onlineState, stale: this.staleState });
+    return () => this.connectionListeners.delete(listener);
+  }
+
+  /** True while the exact API path is inside its server rate window. */
+  public isRateLimited(path: string): boolean {
+    return this.rateLimit !== null && this.rateLimitPath === path.split('?')[0];
+  }
+
+  /**
+   * Rate limits are page-scoped: the same request must succeed before the
+   * notice goes away, so a healthy background request cannot hide a blocked
+   * list. The server's window ends it even when the member does not retry.
+   */
+  public onRateLimit(listener: ((limit: ApiRateLimit | null) => void) | null): () => void {
+    if (!listener) {
+      this.rateLimitListeners.clear();
+      return () => undefined;
+    }
+    this.rateLimitListeners.add(listener);
+    listener(this.rateLimit);
+    return () => this.rateLimitListeners.delete(listener);
+  }
+
+  /** `fresh` is true only when an API response actually succeeded. */
+  private updateConnection(online: boolean, fresh: boolean): void {
+    const stale = fresh ? false : this.staleState || !online;
+    if (this.onlineState === online && this.staleState === stale) return;
+    this.onlineState = online;
+    this.staleState = stale;
+    const connection = { online, stale };
+    for (const listener of [...this.onlineListeners]) listener(online);
+    for (const listener of [...this.connectionListeners]) listener(connection);
+  }
+
+  private readonly handleBrowserOffline = (): void =>
+    this.updateConnection(false, false);
+  private readonly handleBrowserOnline = (): void =>
+    // A browser event says the link is back, not that the page's data is.
+    this.updateConnection(true, false);
+
+  private notifyRateLimit(): void {
+    for (const listener of [...this.rateLimitListeners]) listener(this.rateLimit);
+  }
+
+  private reportRateLimit(path: string, retryAfter: string | null): void {
+    const retryAfterSeconds = parseRetryAfter(retryAfter);
+    this.rateLimit = { retryAfterSeconds };
+    this.rateLimitPath = path.split('?')[0];
+    if (this.rateLimitExpiry) clearTimeout(this.rateLimitExpiry);
+    this.rateLimitExpiry = setTimeout(() => {
+      this.rateLimitExpiry = null;
+      this.rateLimit = null;
+      this.rateLimitPath = null;
+      this.notifyRateLimit();
+    }, retryAfterSeconds * 1000);
+    this.notifyRateLimit();
+  }
+
+  /** A successful request to the blocked endpoint proves the wait is over. */
+  private clearRateLimit(path: string): void {
+    if (!this.rateLimit || this.rateLimitPath !== path.split('?')[0]) return;
+    clearTimeout(this.rateLimitExpiry as ReturnType<typeof setTimeout>);
+    this.rateLimitExpiry = null;
+    this.rateLimit = null;
+    this.rateLimitPath = null;
+    this.notifyRateLimit();
   }
 
   /** Why the last capability resolution failed, for an explicit UI error. */
@@ -423,8 +562,22 @@ export class ApiTransport implements AuthSessionPort {
 
   private async fetchApi(path: string, init: RequestInit): Promise<Response> {
     try {
-      return await fetch(`${API_BASE}${path}`, init);
+      const response = await fetch(`${API_BASE}${path}`, init);
+      // Any HTTP answer proves the network is up, but only a 2xx is fresh data.
+      // A 500 or 429 must not hide a "may be out of date" notice while the page
+      // still holds pre-outage rows.
+      this.updateConnection(true, response.ok);
+      // Every API call, including auth calls that bypass `request`, reports
+      // its own rate window here. Otherwise a 429 on forgot/reset would still
+      // render as a generic send failure.
+      if (response.status === 429) {
+        this.reportRateLimit(path, response.headers.get('retry-after'));
+      } else if (response.ok) {
+        this.clearRateLimit(path);
+      }
+      return response;
     } catch (error) {
+      this.updateConnection(false, false);
       throw new ApiNetworkError(`The API request failed: ${String(error)}`);
     }
   }
@@ -486,6 +639,17 @@ export class ApiTransport implements AuthSessionPort {
       getRefreshToken: () => this.refreshToken,
     };
   }
+}
+
+function parseRetryAfter(value: string | null, now = Date.now()): number {
+  const clamp = (seconds: number) =>
+    Math.min(MAX_RETRY_AFTER_SECONDS, Math.max(1, Math.ceil(seconds)));
+  if (!value) return DEFAULT_RETRY_AFTER_SECONDS;
+  const seconds = Number(value);
+  if (Number.isFinite(seconds) && seconds >= 0) return clamp(seconds);
+  const at = Date.parse(value);
+  if (Number.isFinite(at)) return clamp((at - now) / 1000);
+  return DEFAULT_RETRY_AFTER_SECONDS;
 }
 
 function parsedTransport(value: string | undefined): RefreshTransport | null {

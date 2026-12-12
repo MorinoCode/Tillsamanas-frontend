@@ -14,7 +14,9 @@ export function ProfilePageView() {
     handleToggleHosting,
     handleUpdateProfile,
     handleLogout,
+    handleLogoutAll,
     handleSessionEnded,
+    handleBlockUser,
     lang,
   } = useApp();
 
@@ -29,7 +31,9 @@ export function ProfilePageView() {
           onToggleHosting={handleToggleHosting}
           onUpdateProfile={handleUpdateProfile}
           onLogout={handleLogout}
+          onLogoutAll={handleLogoutAll}
           onSessionEnded={handleSessionEnded}
+          onBlockChange={handleBlockUser}
           onAccountDeleted={handleSessionEnded}
           lang={lang}
         />

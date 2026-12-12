@@ -106,8 +106,34 @@ test('an event detail closes with Escape and the RSVP success is announced once'
     accounts.push(guest);
 
     await useSession(page, guest);
+    const initialFeed = page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return (
+        response.request().method() === 'GET' &&
+        url.pathname.replace(/\/$/, '') === '/api/v1/events' &&
+        !url.searchParams.has('q')
+      );
+    });
     await page.goto('/en/events');
+    // A late member snapshot can replace the server-rendered list while the
+    // keyboard focus is being applied. Let it land before searching, or Enter
+    // lands on a detached Join button and no request is ever sent.
+    await initialFeed;
+    await expect(page.getByRole('button', { name: /Account menu/ })).toBeVisible({
+      timeout: 15_000,
+    });
+    const searched = page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return (
+        response.request().method() === 'GET' &&
+        url.pathname.replace(/\/$/, '') === '/api/v1/events' &&
+        url.searchParams.get('q') === title
+      );
+    });
     const card = await searchEventCard(page, title);
+    // The filtered response replaces the first feed's rows. Interacting before
+    // it lands can detach the focused button between focus() and Enter.
+    await searched;
     const open = card.getByRole('button', { name: title, exact: true });
     await open.focus();
     await page.keyboard.press('Enter');

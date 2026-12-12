@@ -22,7 +22,10 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  workers: process.env.CI ? 2 : undefined,
+  // One API process and one PostgreSQL database serve the whole run. Ten
+  // local workers reset connections and starve session hydration; four keeps
+  // the suite parallel without making unrelated tests fail together.
+  workers: process.env.CI ? 2 : 4,
   reporter: [['list']],
   globalTeardown: './tests/e2e/global-teardown.ts',
   use: {
@@ -64,6 +67,9 @@ export default defineConfig({
     command: 'npx next start -H 127.0.0.1 -p 3344',
     url: 'http://127.0.0.1:3344',
     reuseExistingServer: true,
+    // Headers are baked at build time. A loopback NEXT_PUBLIC_SITE_URL plus
+    // ALLOW_LOCALHOST_SITE_URL=1 (see .env.local) makes the build drop
+    // `upgrade-insecure-requests`; a real HTTPS deployment keeps it.
     env: { USERFLOW_DOC: '1' },
     timeout: 120_000,
   },

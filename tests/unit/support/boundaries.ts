@@ -59,6 +59,7 @@ export function stubAppBoundary(options: BoundaryOptions = {}) {
     items: notifications,
     unreadCount: notifications.filter((item) => !item.readAt).length,
   });
+  vi.spyOn(api, 'markNotificationRead').mockResolvedValue(true);
   vi.spyOn(api, 'markAllNotificationsRead').mockResolvedValue(true);
   vi.spyOn(api, 'toggleRsvp').mockResolvedValue({
     success: true,

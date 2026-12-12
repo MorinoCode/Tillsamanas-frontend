@@ -14,7 +14,10 @@ interface MemberDataSink {
   isCurrent?: () => boolean;
   setEvents: (events: EventItem[]) => void;
   applyNearby: (nearby: NearbyResult | null) => void;
+  setNearbyError: (failed: boolean) => void;
   setInvites: (invites: { received: InviteItem[]; sent: InviteItem[] }) => void;
+  setInvitesError: (failed: boolean) => void;
+  setConversationsError: (failed: boolean) => void;
   setNotifications: (notifications: NotificationItem[]) => void;
   setUnreadNotifications: (count: number) => void;
   openConversations: (conversations: ChatConversation[]) => Promise<void>;
@@ -43,13 +46,26 @@ export async function loadMemberSnapshot(sink: MemberDataSink): Promise<void> {
     sink.setEvents(events.value);
   }
   if (nearby.status === 'fulfilled') sink.applyNearby(nearby.value);
-  if (invites.status === 'fulfilled' && invites.value) sink.setInvites(invites.value);
+  else sink.setNearbyError(true);
+
+  if (invites.status === 'fulfilled' && invites.value) {
+    sink.setInvites(invites.value);
+    sink.setInvitesError(false);
+  } else {
+    // Keep a failed list distinguishable from a genuinely empty inbox.
+    sink.setInvitesError(true);
+  }
+
   if (notifications.status === 'fulfilled' && notifications.value) {
     sink.setNotifications(notifications.value.items);
     // The list is capped; the server count is the only correct badge value.
     sink.setUnreadNotifications(notifications.value.unreadCount);
   }
+
   if (conversations.status === 'fulfilled' && conversations.value) {
     await sink.openConversations(conversations.value);
+    sink.setConversationsError(false);
+  } else {
+    sink.setConversationsError(true);
   }
 }

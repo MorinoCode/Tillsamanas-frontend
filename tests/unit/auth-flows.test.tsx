@@ -60,6 +60,13 @@ describe('ForgotPasswordView', () => {
     expect(
       await screen.findByText('Could not send the request. Please try again.')
     ).toBeInTheDocument();
+
+    forgot.mockResolvedValueOnce(false);
+    vi.spyOn(api, 'isRateLimited').mockReturnValueOnce(true);
+    submit();
+    expect(
+      await screen.findByText('Too many reset requests. Wait a moment, then try again.')
+    ).toBeInTheDocument();
   });
 
   it('renders the Persian and Swedish copy and their back links', async () => {

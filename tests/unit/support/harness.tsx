@@ -2,6 +2,7 @@ import React from 'react';
 import { render, type RenderResult } from '@testing-library/react';
 import type { Mock } from 'vitest';
 import { AppProvider } from '@/context/AppContext';
+import { COMMUNITY_GUIDELINES_VERSION } from '@/lib/guidelines';
 import type { EventItem, User } from '@/lib/types';
 
 export const routerMock = (
@@ -43,6 +44,7 @@ export async function renderWithApp(
 export const member: User = {
   id: 'u1',
   email: 'sara@example.test',
+  guidelinesVersion: COMMUNITY_GUIDELINES_VERSION,
   name: 'Sara',
   age: 31,
   city: 'Stockholm',

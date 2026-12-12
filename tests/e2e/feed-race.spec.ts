@@ -57,7 +57,22 @@ test('a slow result from an older feed filter cannot replace the newer filter', 
 
   try {
     await useSession(page, guest);
+    // The member snapshot replaces the server-rendered feed. Let it land before
+    // searching, or it can detach the filtered card mid-interaction under load.
+    const memberFeed = page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return (
+        response.request().method() === 'GET' &&
+        url.pathname.replace(/\/$/, '') === '/api/v1/events' &&
+        url.searchParams.get('limit') === '100' &&
+        !url.searchParams.has('q')
+      );
+    });
     await page.goto('/en/events');
+    await memberFeed;
+    await expect(page.getByRole('button', { name: /Account menu/ })).toBeVisible({
+      timeout: 15_000,
+    });
     const search = page.getByRole('searchbox', { name: /Search events/ });
     await expect(search).toBeVisible({ timeout: 15_000 });
 
@@ -160,7 +175,20 @@ test('cursor reset, load-more de-duplication and RSVP merge use the current filt
 
   try {
     await useSession(page, guest);
+    const memberFeed = page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return (
+        response.request().method() === 'GET' &&
+        url.pathname.replace(/\/$/, '') === '/api/v1/events' &&
+        url.searchParams.get('limit') === '100' &&
+        !url.searchParams.has('q')
+      );
+    });
     await page.goto('/en/events');
+    await memberFeed;
+    await expect(page.getByRole('button', { name: /Account menu/ })).toBeVisible({
+      timeout: 15_000,
+    });
     const search = page.getByRole('searchbox', { name: /Search events/ });
     await expect(search).toBeVisible({ timeout: 15_000 });
 

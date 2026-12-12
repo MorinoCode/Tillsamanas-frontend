@@ -42,7 +42,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
         <button
           onClick={onClose}
           aria-label={lang === 'fa' ? 'بستن' : lang === 'sv' ? 'Stäng' : 'Close'}
-          className="absolute top-4 end-4 z-10 w-8 h-8 rounded-full bg-ink/50 backdrop-blur-md text-paper/85 hover:text-paper flex items-center justify-center transition"
+          className="absolute top-4 end-4 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-ink/50 text-paper/85 backdrop-blur-md transition hover:text-paper"
         >
           <X className="w-4 h-4" />
         </button>

@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
-import { LogOut, MonitorSmartphone, RefreshCw } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AlertTriangle, LogOut, MonitorSmartphone, RefreshCw } from 'lucide-react';
 import { api } from '@/lib/api';
 import type { Language } from '@/lib/i18n';
 import type { ActiveSession } from '@/lib/types';
+import { Modal } from '@/components/ui/Modal';
 
 interface SessionCopy {
   active: string;
@@ -25,6 +26,13 @@ interface SessionCopy {
   revokedOthers: string;
   noOthers: string;
   unknownDevice: string;
+  signOutAll: string;
+  signOutAllTitle: string;
+  signOutAllBody: string;
+  signOutAllConfirm: string;
+  signingOutAll: string;
+  signOutAllFailed: string;
+  cancel: string;
 }
 
 const COPY: Record<Language, SessionCopy> = {
@@ -47,6 +55,15 @@ const COPY: Record<Language, SessionCopy> = {
     revokedOthers: 'همهٔ نشست‌های دیگر بسته شدند.',
     noOthers: 'دستگاه دیگری وارد نشده است.',
     unknownDevice: 'دستگاه ناشناس',
+    signOutAll: 'خروج از همهٔ دستگاه‌ها',
+    signOutAllTitle: 'از همهٔ دستگاه‌ها خارج شوی؟',
+    signOutAllBody:
+      'همین دستگاه و همهٔ دستگاه‌های دیگر از حساب خارج می‌شوند. برای ادامه باید دوباره وارد شوی.',
+    signOutAllConfirm: 'خروج از همه',
+    signingOutAll: 'در حال خروج…',
+    signOutAllFailed:
+      'خروج از همهٔ دستگاه‌ها انجام نشد. اتصال را بررسی کن و دوباره تلاش کن.',
+    cancel: 'انصراف',
   },
   sv: {
     active: 'Aktiva sessioner',
@@ -67,6 +84,15 @@ const COPY: Record<Language, SessionCopy> = {
     revokedOthers: 'Alla andra sessioner loggades ut.',
     noOthers: 'Ingen annan enhet är inloggad.',
     unknownDevice: 'Okänd enhet',
+    signOutAll: 'Logga ut från alla enheter',
+    signOutAllTitle: 'Logga ut från alla enheter?',
+    signOutAllBody:
+      'Den här enheten och alla andra enheter loggas ut. Du måste logga in igen för att fortsätta.',
+    signOutAllConfirm: 'Logga ut överallt',
+    signingOutAll: 'Loggar ut…',
+    signOutAllFailed:
+      'Det gick inte att logga ut från alla enheter. Kontrollera anslutningen och försök igen.',
+    cancel: 'Avbryt',
   },
   en: {
     active: 'Active sessions',
@@ -87,6 +113,15 @@ const COPY: Record<Language, SessionCopy> = {
     revokedOthers: 'All other sessions were signed out.',
     noOthers: 'No other device is signed in.',
     unknownDevice: 'Unknown device',
+    signOutAll: 'Sign out all devices',
+    signOutAllTitle: 'Sign out all devices?',
+    signOutAllBody:
+      'This device and every other device will be signed out. You must sign in again to continue.',
+    signOutAllConfirm: 'Sign out everywhere',
+    signingOutAll: 'Signing out…',
+    signOutAllFailed:
+      'Could not sign out all devices. Check your connection and try again.',
+    cancel: 'Cancel',
   },
 };
 
@@ -114,6 +149,8 @@ function lastUsedLabel(value: string, lang: Language): string {
 
 interface SessionManagerProps {
   lang: Language;
+  /** Revoke every session, including this one, after server confirmation. */
+  onLogoutAll: () => Promise<'success' | 'expired' | 'failed'>;
   /** Reset this tab after the API revoked its current session. */
   onSessionEnded: () => void;
 }
@@ -123,18 +160,30 @@ interface SessionManagerProps {
  * every action behind the authenticated API, and lets the transport broadcast
  * the sign-out to sibling tabs when the current session is revoked.
  */
-export const SessionManager: React.FC<SessionManagerProps> = ({ lang, onSessionEnded }) => {
+export const SessionManager: React.FC<SessionManagerProps> = ({
+  lang,
+  onLogoutAll,
+  onSessionEnded,
+}) => {
   const copy = COPY[lang];
   const [expanded, setExpanded] = useState(false);
   const [sessions, setSessions] = useState<ActiveSession[] | null>(null);
   const [error, setError] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [sendingAll, setSendingAll] = useState(false);
+  const [allError, setAllError] = useState(false);
+  const loadRef = useRef(0);
+  const allAlertRef = useRef<HTMLParagraphElement>(null);
 
   const loadSessions = useCallback(async () => {
+    // A slow response from an older open cannot replace the newer list.
+    const requestId = ++loadRef.current;
     setBusy('load');
     setError(false);
     const rows = await api.getSessions();
+    if (requestId !== loadRef.current) return;
     setBusy(null);
     if (rows === null) {
       setError(true);
@@ -145,12 +194,53 @@ export const SessionManager: React.FC<SessionManagerProps> = ({ lang, onSessionE
 
   useEffect(() => {
     if (expanded) void loadSessions();
+    return () => {
+      loadRef.current += 1;
+    };
   }, [expanded, loadSessions]);
+
+  useEffect(() => {
+    if (allError) allAlertRef.current?.focus();
+  }, [allError]);
 
   const open = () => {
     setError(false);
     setNotice(null);
     setExpanded(true);
+  };
+
+  const hide = () => {
+    // Invalidate an outstanding list request; a reopen starts a new one.
+    loadRef.current += 1;
+    setBusy(null);
+    setExpanded(false);
+  };
+
+  const openSignOutAll = () => {
+    setAllError(false);
+    setConfirmOpen(true);
+  };
+
+  const closeSignOutAll = () => {
+    if (sendingAll) return;
+    setAllError(false);
+    setConfirmOpen(false);
+  };
+
+  const confirmSignOutAll = async () => {
+    if (sendingAll) return;
+    setSendingAll(true);
+    setAllError(false);
+    const result = await onLogoutAll();
+    if (result === 'failed') {
+      setSendingAll(false);
+      setAllError(true);
+      return;
+    }
+    // The provider already reset the session and unmounted this surface. Keep
+    // the dialog closed for a parent that keeps it mounted in a test harness.
+    setSendingAll(false);
+    setConfirmOpen(false);
   };
 
   const revoke = async (session: ActiveSession) => {
@@ -205,8 +295,7 @@ export const SessionManager: React.FC<SessionManagerProps> = ({ lang, onSessionE
           type="button"
           onClick={open}
           aria-expanded={false}
-          aria-controls="active-sessions"
-          className="btn-ghost shrink-0 px-3 py-2 text-xs"
+          className="btn-ghost min-h-11 shrink-0 px-3 py-2 text-xs"
         >
           {copy.manage}
         </button>
@@ -215,6 +304,7 @@ export const SessionManager: React.FC<SessionManagerProps> = ({ lang, onSessionE
   }
 
   return (
+    <>
     <div id="active-sessions" className="space-y-3 border-t border-line pt-3">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
@@ -223,11 +313,11 @@ export const SessionManager: React.FC<SessionManagerProps> = ({ lang, onSessionE
         </div>
         <button
           type="button"
-          onClick={() => setExpanded(false)}
+          onClick={hide}
           aria-expanded
           aria-controls="active-sessions"
           autoFocus
-          className="text-[11px] font-bold text-ink/60 hover:text-ink"
+          className="inline-flex min-h-11 items-center text-[11px] font-bold text-ink/60 hover:text-ink"
         >
           {copy.hide}
         </button>
@@ -249,7 +339,7 @@ export const SessionManager: React.FC<SessionManagerProps> = ({ lang, onSessionE
             type="button"
             onClick={() => void loadSessions()}
             disabled={disabled}
-            className="mt-1 text-[11px] font-bold text-berry underline disabled:opacity-50"
+            className="mt-1 inline-flex min-h-11 items-center text-[11px] font-bold text-berry underline disabled:opacity-50"
           >
             {copy.retry}
           </button>
@@ -291,7 +381,7 @@ export const SessionManager: React.FC<SessionManagerProps> = ({ lang, onSessionE
                     onClick={() => void revoke(session)}
                     disabled={disabled}
                     aria-label={`${action}: ${device}`}
-                    className="shrink-0 text-[10px] font-bold text-berry hover:underline disabled:opacity-50"
+                    className="inline-flex min-h-11 shrink-0 items-center text-[10px] font-bold text-berry hover:underline disabled:opacity-50"
                   >
                     {busy === session.id ? copy.revoking : action}
                   </button>
@@ -304,7 +394,7 @@ export const SessionManager: React.FC<SessionManagerProps> = ({ lang, onSessionE
             type="button"
             onClick={() => void revokeOthers()}
             disabled={disabled || others.length === 0}
-            className="flex w-full items-center justify-center gap-1.5 rounded-[8px] border border-berry/20 bg-berry/[0.06] py-2 text-[11px] font-bold text-berry transition hover:bg-berry/10 disabled:opacity-50"
+            className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-[8px] border border-berry/20 bg-berry/[0.06] py-2 text-[11px] font-bold text-berry transition hover:bg-berry/10 disabled:opacity-50"
           >
             <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
             {busy === 'others' ? copy.revokingOthers : copy.revokeOthers}
@@ -313,8 +403,85 @@ export const SessionManager: React.FC<SessionManagerProps> = ({ lang, onSessionE
           {others.length === 0 && (
             <p className="text-[10px] text-ink/60">{copy.noOthers}</p>
           )}
+
+          <div className="border-t border-line pt-3">
+            <button
+              type="button"
+              onClick={openSignOutAll}
+              disabled={disabled}
+              aria-haspopup="dialog"
+              aria-expanded={confirmOpen}
+              className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-[8px] border border-berry/40 py-2 text-[11px] font-bold text-berry transition hover:bg-berry/10 disabled:opacity-50"
+            >
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              {copy.signOutAll}
+            </button>
+          </div>
         </>
       )}
     </div>
+
+    <Modal
+      open={confirmOpen}
+      onClose={closeSignOutAll}
+      labelledBy="sign-out-all-title"
+      describedBy="sign-out-all-description"
+      closeOnBackdrop={!sendingAll}
+      panelClassName="max-w-md p-5"
+    >
+      <div className="mb-4 flex items-start gap-3 border-b border-line pb-3">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-berry/10 text-berry">
+          <AlertTriangle className="h-4.5 w-4.5" aria-hidden="true" />
+        </div>
+        <div>
+          <h3 id="sign-out-all-title" className="text-sm font-bold text-ink">
+            {copy.signOutAllTitle}
+          </h3>
+          <p
+            id="sign-out-all-description"
+            className="mt-1 text-[11px] leading-5 text-ink/65"
+          >
+            {copy.signOutAllBody}
+          </p>
+        </div>
+      </div>
+
+      {allError && (
+        <p
+          ref={allAlertRef}
+          id="sign-out-all-error"
+          role="alert"
+          tabIndex={-1}
+          className="mb-3 rounded-lg border border-berry/20 bg-berry/10 p-2 text-[11px] text-berry outline-none"
+        >
+          {copy.signOutAllFailed}
+        </p>
+      )}
+
+      <div className="flex gap-2">
+        <button
+          type="button"
+          onClick={closeSignOutAll}
+          disabled={sendingAll}
+          className="btn-ghost min-h-11 flex-1 py-2 text-xs disabled:opacity-50"
+        >
+          {copy.cancel}
+        </button>
+        <button
+          type="button"
+          onClick={() => void confirmSignOutAll()}
+          aria-busy={sendingAll}
+          aria-disabled={sendingAll}
+          aria-describedby={allError ? 'sign-out-all-error' : undefined}
+          className="btn-primary flex min-h-11 flex-1 items-center justify-center gap-1.5 bg-berry py-2 text-xs hover:bg-berry/90"
+        >
+          {sendingAll && (
+            <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+          )}
+          {sendingAll ? copy.signingOutAll : copy.signOutAllConfirm}
+        </button>
+      </div>
+    </Modal>
+    </>
   );
 };

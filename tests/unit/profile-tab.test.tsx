@@ -12,6 +12,7 @@ function renderProfile(overrides: Partial<React.ComponentProps<typeof ProfileTab
   const onUpdateProfile = vi.fn();
   const onOpenAuthModal = vi.fn();
   const onLogout = vi.fn();
+  const onLogoutAll = vi.fn().mockResolvedValue('success');
   const onSessionEnded = vi.fn();
   const view = render(
     <ProfileTab
@@ -23,6 +24,7 @@ function renderProfile(overrides: Partial<React.ComponentProps<typeof ProfileTab
       onUpdateProfile={onUpdateProfile}
       onOpenAuthModal={onOpenAuthModal}
       onLogout={onLogout}
+      onLogoutAll={onLogoutAll}
       onSessionEnded={onSessionEnded}
       lang="en"
       {...overrides}
@@ -94,6 +96,32 @@ describe('ProfileTab', () => {
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('replaces settings with the password form and returns focus to its trigger', async () => {
+    renderProfile();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tillsamanas settings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Change password' });
+    expect(within(dialog).getByLabelText('Current password')).toHaveAttribute(
+      'autocomplete',
+      'current-password'
+    );
+    expect(within(dialog).getByLabelText('New password')).toHaveAttribute(
+      'autocomplete',
+      'new-password'
+    );
+    expect(
+      screen.queryByRole('dialog', { name: 'Tillsamanas settings' })
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Tillsamanas settings' })).toHaveFocus()
+    );
   });
 
   it('treats an already-verified resend as sent and reports a failed resend', async () => {

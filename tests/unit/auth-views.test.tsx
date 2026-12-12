@@ -57,7 +57,11 @@ describe('auth views', () => {
     failure.mockReturnValue({ status: 403, code: 'ACCOUNT_SUSPENDED', message: '' });
     submit();
     await waitFor(() =>
-      expect(screen.getByText('This account is suspended. Contact support.')).toBeInTheDocument()
+      expect(
+        screen.getByText(
+          'This account is suspended. Check the account email for a review link.'
+        )
+      ).toBeInTheDocument()
     );
 
     failure.mockReturnValue({ status: 429, code: 'RATE_LIMITED', message: '' });
@@ -80,7 +84,10 @@ describe('auth views', () => {
   });
 
   it.each([
-    [{ status: 403, code: 'ACCOUNT_SUSPENDED', message: '' }, 'This account is suspended. Contact support.'],
+    [
+      { status: 403, code: 'ACCOUNT_SUSPENDED', message: '' },
+      'This account is suspended. Check the account email for a review link.',
+    ],
     [{ status: 429, code: 'RATE_LIMITED', message: '' }, 'Too many attempts. Try again in a moment.'],
     [
       { status: 409, code: 'EMAIL_TAKEN', message: '' },
@@ -294,6 +301,15 @@ describe('auth views', () => {
     submit();
     await waitFor(() =>
       expect(screen.getByText(/Could not save the password/)).toBeInTheDocument()
+    );
+
+    reset.mockResolvedValueOnce({ success: false });
+    vi.spyOn(api, 'isRateLimited').mockReturnValueOnce(true);
+    submit();
+    await waitFor(() =>
+      expect(
+        screen.getByText('Too many requests. Wait a moment, then try again.')
+      ).toBeInTheDocument()
     );
 
     reset.mockResolvedValueOnce({ success: true });

@@ -2,6 +2,7 @@
 
 import {
   useCallback,
+  useEffect,
   useRef,
   useState,
   type Dispatch,
@@ -39,15 +40,18 @@ interface SessionChat {
   resetChat: () => void;
   openConversations: (conversations: ChatConversation[]) => Promise<void>;
   setMessagesMap: Dispatch<SetStateAction<Record<string, ChatMessage[]>>>;
+  setConversationsError: (failed: boolean) => void;
 }
 
 interface SessionInvites {
   setInvites: Dispatch<SetStateAction<{ received: InviteItem[]; sent: InviteItem[] }>>;
+  setInvitesError: (failed: boolean) => void;
   resetInvites: () => void;
 }
 
 interface SessionNearby {
   applyNearby: (nearby: NearbyResult | null) => void;
+  setNearbyError: (failed: boolean) => void;
   resetNearby: () => void;
 }
 
@@ -92,10 +96,14 @@ export function useSession({
   const [isAuthLoading, setIsAuthLoading] = useState(true);
   const [authTransportError, setAuthTransportError] = useState<string | null>(null);
   const [isOnboarding, setIsOnboarding] = useState(false);
-  const [isOnline, setIsOnline] = useState(false);
+  // Start from the live browser signal instead of a false default; the
+  // subscription below keeps it current after the first successful request.
+  const [isOnline, setIsOnline] = useState(api.isOnline);
   // Incremented on every sign-in and sign-out. A slow boot or snapshot from the
   // previous session must not write into the next one.
   const sessionEpochRef = useRef(0);
+
+  useEffect(() => api.onOnlineChange(setIsOnline), []);
 
   const completeOnboarding = useCallback(() => {
     setIsOnboarding(false);
@@ -112,6 +120,8 @@ export function useSession({
     setIsOnline,
     setEvents: eventState.setEvents,
     setInvites: invites.setInvites,
+    setInvitesError: invites.setInvitesError,
+    setConversationsError: chat.setConversationsError,
     setNotifications: notifications.setNotifications,
     setUnreadNotifications: notifications.setUnreadCount,
     setSelectedUser: modals.setSelectedUser,
@@ -120,6 +130,7 @@ export function useSession({
     setReportTarget: modals.setReportTarget,
     setIsEditProfileOpen: modals.setIsEditProfileOpen,
     applyNearby: nearby.applyNearby,
+    setNearbyError: nearby.setNearbyError,
     resetNearby: nearby.resetNearby,
     resetInvites: invites.resetInvites,
     resetNotifications: notifications.resetNotifications,
@@ -139,11 +150,13 @@ export function useSession({
     setIsOnline,
     setEvents: eventState.setEvents,
     setInvites: invites.setInvites,
+    setInvitesError: invites.setInvitesError,
     setSelectedEvent: eventState.setSelectedEvent,
     setMessagesMap: chat.setMessagesMap,
     setNotifications: notifications.setNotifications,
     setUnreadNotifications: notifications.setUnreadCount,
     applyNearby: nearby.applyNearby,
+    setNearbyError: nearby.setNearbyError,
     resetNearby: nearby.resetNearby,
     resetInvites: invites.resetInvites,
     resetNotifications: notifications.resetNotifications,
@@ -153,6 +166,7 @@ export function useSession({
     eventOpenRequest: eventState.eventOpenRequest,
     chatSession: chat.chatSession,
     openConversations: chat.openConversations,
+    setConversationsError: chat.setConversationsError,
     refreshNotifications: notifications.refreshNotifications,
     sessionEpochRef,
   });
@@ -177,6 +191,9 @@ export function useSession({
     completeOnboarding,
     handleAuthSuccess: actions.handleAuthSuccess,
     handleLogout: actions.handleLogout,
+    handleGuidelinesSignOut: actions.handleGuidelinesSignOut,
+    handleLogoutAll: actions.handleLogoutAll,
+    handleAcceptGuidelines: actions.handleAcceptGuidelines,
     handleSessionEnded: actions.handleSessionEnded,
   };
 }

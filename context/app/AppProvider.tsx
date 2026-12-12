@@ -14,6 +14,8 @@ import {
   countPendingInvites,
   countUnreadMessages,
   countUnreadNotifications,
+  focusMainHeading,
+  mergeSelectedEvent,
 } from './helpers';
 import type { AppContextType, AppProviderProps } from './types';
 import { useToasts } from './useToasts';
@@ -32,6 +34,9 @@ import { useSafetyActions } from './useSafetyActions';
 import { useSession } from './useSession';
 import { AuthTransportBanner } from './AuthTransportBanner';
 import { GlobalModals } from './GlobalModals';
+import { ConnectionNotice } from '@/components/app/ConnectionNotice';
+import { GuidelinesUpdateModal } from '@/components/legal/GuidelinesUpdateModal';
+import { COMMUNITY_GUIDELINES_VERSION } from '@/lib/guidelines';
 
 /**
  * Composition root. It wires focused feature hooks together, keeps refs for
@@ -81,6 +86,7 @@ export const AppProvider: FC<AppProviderProps> = ({ children, initialEvents }) =
     langRef,
     addToast,
     setInvites: inviteState.setInvites,
+    setInvitesError: inviteState.setInvitesError,
   });
   const nearby = useNearby();
   const notifications = useNotifications();
@@ -96,13 +102,16 @@ export const AppProvider: FC<AppProviderProps> = ({ children, initialEvents }) =
       resetChat: chat.resetChat,
       openConversations: chat.openConversations,
       setMessagesMap: chat.setMessagesMap,
+      setConversationsError: chat.setConversationsError,
     },
     invites: {
       setInvites: inviteState.setInvites,
+      setInvitesError: inviteState.setInvitesError,
       resetInvites: inviteState.resetInvites,
     },
     nearby: {
       applyNearby: nearby.applyNearby,
+      setNearbyError: nearby.setNearbyError,
       resetNearby: nearby.resetNearby,
     },
     notifications: {
@@ -171,6 +180,7 @@ export const AppProvider: FC<AppProviderProps> = ({ children, initialEvents }) =
   const invites = useInviteActions({
     invites: inviteState.invites,
     setInvites: inviteState.setInvites,
+    recordInviteDecision: inviteState.recordInviteDecision,
     currentUser: session.currentUser,
     nearbyUsers: nearby.nearbyUsers,
     knownUsers: [
@@ -205,16 +215,87 @@ export const AppProvider: FC<AppProviderProps> = ({ children, initialEvents }) =
   // selected while another page was open: a message that arrived meanwhile
   // left its badge set even though the thread is visible again. Re-selecting
   // persists the server read marker (and no-ops when the thread is read).
+  // A guest can open a public event card before the session finishes
+  // hydrating. That first open skips the private detail request; refetch it
+  // once authentication resolves so the same dialog gains the host data.
+  const wasAuthenticatedRef = useRef(session.isAuthenticated);
+  const selectedEventId = eventState.selectedEvent?.id;
+  const setSelectedEvent = eventState.setSelectedEvent;
+  useEffect(() => {
+    const becameAuthenticated = !wasAuthenticatedRef.current && session.isAuthenticated;
+    wasAuthenticatedRef.current = session.isAuthenticated;
+    if (!becameAuthenticated || !selectedEventId) return;
+    void api.getEventById(selectedEventId).then((fresh) => {
+      if (!fresh) {
+        addToast(
+          toastText(
+            'رویداد باز نشد. دوباره تلاش کنید.',
+            'Evenemanget kunde inte öppnas. Försök igen.',
+            'Could not open the event. Please try again.'
+          ),
+          'error'
+        );
+        return;
+      }
+      setSelectedEvent((current) => mergeSelectedEvent(current, fresh));
+    });
+  }, [session.isAuthenticated, selectedEventId, setSelectedEvent, addToast, toastText]);
+
+  const chatActiveConvId = chat.activeConvId;
+  const selectChatConversation = chat.selectConversation;
   const previousPathnameRef = useRef(pathname);
   useEffect(() => {
     const previousPathname = previousPathnameRef.current;
     previousPathnameRef.current = pathname;
-    const reopenId = activeThreadToReopen(previousPathname, pathname, chat.activeConvId);
-    if (reopenId) void chat.selectConversation(reopenId);
-  }, [pathname, chat.activeConvId, chat.selectConversation]);
+    const reopenId = activeThreadToReopen(previousPathname, pathname, chatActiveConvId);
+    if (reopenId) void selectChatConversation(reopenId);
+  }, [pathname, chatActiveConvId, selectChatConversation]);
 
   const handleSendMessage = async (conversationId: string, text: string) => {
     return chat.chatSession.handleSendMessage(conversationId, text);
+  };
+
+  /**
+   * Re-issue the request the current route depends on. A connectivity notice
+   * that only re-renders cached state would tell the member the outage is over
+   * while the page still shows pre-outage data.
+   */
+  const refreshCurrentView = async (): Promise<void> => {
+    const path = pathname.replace(/^\/(?:fa|sv|en)(?=\/|$)/, '') || '/';
+    const jobs: Promise<unknown>[] = [];
+    const openEvent = eventState.selectedEvent;
+
+    if (openEvent) {
+      const request = ++eventState.eventOpenRequest.current;
+      jobs.push(
+        api.getEventById(openEvent.id).then((fresh) => {
+          if (!fresh || request !== eventState.eventOpenRequest.current) return;
+          eventState.setSelectedEvent((current) => mergeSelectedEvent(current, fresh));
+        })
+      );
+    }
+
+    if (path.startsWith('/nearby')) {
+      jobs.push(nearby.refreshNearby());
+    } else if (path.startsWith('/invites')) {
+      jobs.push(chat.refreshInvites());
+    } else if (path.startsWith('/chat')) {
+      jobs.push(chat.refreshConversations());
+      jobs.push(chat.chatSession.reloadActiveConversationMessages());
+    } else if (path.startsWith('/profile')) {
+      jobs.push(session.refreshCurrentUser());
+    } else if (path === '/' || path.startsWith('/events') || jobs.length === 0) {
+      const request = ++eventState.feedRefreshIdRef.current;
+      jobs.push(
+        api.getEvents().then((fresh) => {
+          if (fresh && request === eventState.feedRefreshIdRef.current) {
+            eventState.setEvents(fresh);
+          }
+        })
+      );
+    }
+
+    await Promise.allSettled(jobs);
   };
 
   const pendingInvitesCount = session.isAuthenticated
@@ -226,6 +307,23 @@ export const AppProvider: FC<AppProviderProps> = ({ children, initialEvents }) =
   const unreadNotificationsCount = session.isAuthenticated
     ? Math.max(notifications.unreadCount, countUnreadNotifications(notifications.notifications))
     : 0;
+  // A returning member can have accepted a previous version. The prompt is
+  // global and blocking, but onboarding stays first so a new account chooses
+  // its city before it is asked about changed rules.
+  const needsGuidelines = Boolean(
+    session.isAuthenticated &&
+      !session.isOnboarding &&
+      session.currentUser.guidelinesVersion !== COMMUNITY_GUIDELINES_VERSION
+  );
+
+  // The dialog has no trigger to return focus to at boot. Once consent lands,
+  // move focus to the page heading instead of letting Modal restore it to
+  // `body`; the timeout runs after both the unmount and that restore.
+  const handleGuidelinesAccept = async (version: string) => {
+    const result = await session.handleAcceptGuidelines(version);
+    if (result === 'success') window.setTimeout(focusMainHeading, 0);
+    return result;
+  };
 
   const value: AppContextType = {
     lang,
@@ -238,8 +336,11 @@ export const AppProvider: FC<AppProviderProps> = ({ children, initialEvents }) =
     events: eventState.events,
     nearbyUsers: nearby.nearbyUsers,
     locationUnknown: nearby.locationUnknown,
+    nearbyError: nearby.nearbyError,
     invites: inviteState.invites,
+    invitesError: inviteState.invitesError,
     conversations: chat.conversations,
+    conversationsError: chat.conversationsError,
     activeConvId: chat.activeConvId,
     // Selecting a thread joins its room, clears its badge and loads history.
     setActiveConvId: chat.selectConversation,
@@ -249,6 +350,10 @@ export const AppProvider: FC<AppProviderProps> = ({ children, initialEvents }) =
     unreadMessagesCount,
     notifications: notifications.notifications,
     unreadNotificationsCount,
+    notificationsPanelOpen: notifications.notificationsOpen,
+    notificationsError: notifications.notificationsError,
+    setNotificationsPanelOpen: notifications.setNotificationsOpen,
+    setNotificationsError: notifications.setNotificationsError,
     toasts,
     addToast,
     handleToggleRsvp: events.handleToggleRsvp,
@@ -262,14 +367,22 @@ export const AppProvider: FC<AppProviderProps> = ({ children, initialEvents }) =
     handleDeclineInvite: invites.handleDeclineInvite,
     handleSendMessage,
     handleLoadOlderMessages: chat.loadOlderMessages,
+    refreshNearby: nearby.refreshNearby,
+    refreshCurrentView,
+    refreshInvites: chat.refreshInvites,
+    refreshConversations: chat.refreshConversations,
     handleUpdateProfile: profile.handleUpdateProfile,
     handleTogglePrivateMode: profile.handleTogglePrivateMode,
     handleToggleHosting: profile.handleToggleHosting,
     handleAuthSuccess: session.handleAuthSuccess,
     handleLogout: session.handleLogout,
+    handleGuidelinesSignOut: session.handleGuidelinesSignOut,
+    handleLogoutAll: session.handleLogoutAll,
+    handleAcceptGuidelines: session.handleAcceptGuidelines,
     handleSessionEnded: session.handleSessionEnded,
     handleBlockUser: safety.handleBlockUser,
     handleReport: safety.handleReport,
+    markNotificationRead: notifications.markNotificationRead,
     markAllNotificationsRead: notifications.markAllNotificationsRead,
     refreshCurrentUser: session.refreshCurrentUser,
     isOnboarding: session.isOnboarding,
@@ -293,6 +406,13 @@ export const AppProvider: FC<AppProviderProps> = ({ children, initialEvents }) =
       {session.authTransportError && (
         <AuthTransportBanner message={session.authTransportError} lang={lang} />
       )}
+
+      {/* The blocking consent dialog owns its one failure announcement. The
+          global notice would otherwise announce the same 500 behind it. */}
+      {!needsGuidelines &&
+        !(notifications.notificationsOpen && notifications.notificationsError) && (
+          <ConnectionNotice lang={lang} onRetry={refreshCurrentView} />
+        )}
 
       {children}
 
@@ -320,14 +440,31 @@ export const AppProvider: FC<AppProviderProps> = ({ children, initialEvents }) =
         onCloseEditProfile={modalState.closeEditProfile}
         onCloseAuth={modalState.closeAuthModal}
         onCloseReport={modalState.closeReport}
+        connectionNotice={
+          <ConnectionNotice lang={lang} onRetry={refreshCurrentView} inline />
+        }
       />
 
       {session.isOnboarding && (
-        <div className="fixed inset-0 z-[70] overflow-y-auto bg-paper">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="onboarding-title"
+          className="fixed inset-0 z-[70] overflow-y-auto bg-paper"
+        >
           <div className="flex min-h-full items-center justify-center px-4 py-12">
             <OnboardingSteps lang={lang} onComplete={profile.handleOnboardingComplete} />
           </div>
         </div>
+      )}
+
+      {needsGuidelines && (
+        <GuidelinesUpdateModal
+          lang={lang}
+          version={COMMUNITY_GUIDELINES_VERSION}
+          onAccept={handleGuidelinesAccept}
+          onSignOut={session.handleGuidelinesSignOut}
+        />
       )}
     </AppContext.Provider>
   );

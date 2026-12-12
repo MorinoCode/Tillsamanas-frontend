@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
-import { Send, Lock, ArrowLeft, ArrowRight, MessageCircle, Ban, Flag } from 'lucide-react';
+import { Send, Lock, ArrowLeft, ArrowRight, MessageCircle, Ban, Flag, WifiOff } from 'lucide-react';
+import { RefreshButton } from '@/components/app/RefreshButton';
 import { ChatConversation, ChatMessage } from '@/lib/types';
 import { DICTIONARY, Language } from '@/lib/i18n';
 import { DemoBadge } from '@/components/app/DemoData';
@@ -20,6 +21,8 @@ interface ChatTabProps {
   onBlockUser?: (userId: string, blocked: boolean) => void;
   onReportMessage?: (message: ChatMessage) => void;
   onOpenEvent?: (eventId: string) => void;
+  loadError?: boolean;
+  onRefresh?: () => Promise<void> | void;
   lang: Language;
 }
 
@@ -34,6 +37,8 @@ export const ChatTab: React.FC<ChatTabProps> = ({
   onBlockUser,
   onReportMessage,
   onOpenEvent,
+  loadError = false,
+  onRefresh,
   lang,
 }) => {
   const t = DICTIONARY[lang];
@@ -80,15 +85,15 @@ export const ChatTab: React.FC<ChatTabProps> = ({
   };
 
   return (
-    <div className="flex h-[600px] flex-col overflow-hidden rounded-2xl border border-line bg-paper md:flex-row">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-line bg-paper lg:flex-row">
       {/* Conversations sidebar */}
       <div
-        className={`flex w-full flex-col border-line bg-surface md:w-80 md:border-e ${
-          activeConversationId ? 'hidden md:flex' : 'flex'
+        className={`flex w-full flex-col border-line bg-surface lg:w-80 lg:border-e ${
+          activeConversationId ? 'hidden lg:flex' : 'flex'
         }`}
       >
         <div className="border-b border-line p-4">
-          <h3 className="text-lg font-extrabold text-ink">{t.chat}</h3>
+          <h2 className="text-lg font-extrabold text-ink">{t.chat}</h2>
           <div className="mt-2.5 flex items-start gap-2 rounded-xl border border-saffron/30 bg-saffron-wash p-2.5 text-[11px] leading-5 text-saffron-ink">
             <Lock className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{surface.gatedAlert}</span>
@@ -96,10 +101,39 @@ export const ChatTab: React.FC<ChatTabProps> = ({
         </div>
 
         <div className="flex-1 overflow-y-auto">
-          {conversations.length === 0 ? (
+          {loadError ? (
+            <div
+              role="alert"
+              className="flex flex-col items-center gap-2 p-8 text-center text-xs text-ink/75"
+            >
+              <WifiOff className="h-8 w-8 text-berry/70" />
+              <span>
+                {lang === 'fa'
+                  ? 'گفت‌وگوها بارگذاری نشدند. دوباره تلاش کنید.'
+                  : lang === 'sv'
+                    ? 'Kunde inte läsa in samtalen. Försök igen.'
+                    : 'Could not load your conversations. Please try again.'}
+              </span>
+              {onRefresh && (
+                <RefreshButton
+                  onRefresh={onRefresh}
+                  lang={lang}
+                  kind="retry"
+                  className="mt-1 inline-flex min-h-11 items-center gap-2 rounded-[8px] border border-line bg-surface px-4 py-2.5 text-xs font-bold text-ink/80 transition hover:border-ink/30 disabled:opacity-50"
+                />
+              )}
+            </div>
+          ) : conversations.length === 0 ? (
             <div className="flex flex-col items-center gap-2 p-8 text-center text-xs text-ink/65">
               <MessageCircle className="h-8 w-8 text-ink/20" />
               <span>{surface.emptyList}</span>
+              {onRefresh && (
+                <RefreshButton
+                  onRefresh={onRefresh}
+                  lang={lang}
+                  className="mt-1 inline-flex min-h-11 items-center gap-2 rounded-[8px] border border-line bg-surface px-4 py-2.5 text-xs font-bold text-ink/80 transition hover:border-ink/30 disabled:opacity-50"
+                />
+              )}
             </div>
           ) : (
             conversations.map((conv) => (
@@ -126,7 +160,7 @@ export const ChatTab: React.FC<ChatTabProps> = ({
 
                 <div className="min-w-0 flex-1">
                   <div className="mb-0.5 flex items-center justify-between">
-                    <h4 className="truncate text-xs font-bold text-ink">{conv.participant?.name}</h4>
+                    <h2 className="truncate text-xs font-bold text-ink">{conv.participant?.name}</h2>
                     <span className="flex items-center gap-1 text-[10px] text-ink/65">
                       {conv.lastMessageTime}
                       {conv.unreadCount > 0 && (
@@ -149,15 +183,15 @@ export const ChatTab: React.FC<ChatTabProps> = ({
       </div>
 
       {/* Thread */}
-      <div className={`flex-1 flex-col bg-paper ${!activeConversationId ? 'hidden md:flex' : 'flex'}`}>
+      <div className={`flex-1 flex-col bg-paper ${!activeConversationId ? 'hidden lg:flex' : 'flex'}`}>
         {activeConv ? (
           <>
-            <div className="flex items-center justify-between border-b border-line bg-surface p-3.5 px-4">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2 border-b border-line bg-surface p-3.5 px-4">
               <div className="flex items-center gap-3">
                 <button
                   type="button"
                   onClick={() => onSelectConversation(null)}
-                  className="rounded-full p-1.5 text-ink/70 hover:bg-raised md:hidden"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink/70 hover:bg-raised lg:hidden"
                   aria-label={surface.backToConversations}
                 >
                   {lang === 'fa' ? <ArrowRight className="h-4 w-4" /> : <ArrowLeft className="h-4 w-4" />}
@@ -170,12 +204,14 @@ export const ChatTab: React.FC<ChatTabProps> = ({
                   sizes="36px"
                   className="h-9 w-9 rounded-full border border-line object-cover"
                 />
-                <div>
-                  <h4 className="text-xs font-bold text-ink">{activeConv.participant?.name}</h4>
+                <div className="min-w-0">
+                  <h2 className="truncate text-sm font-bold text-ink">
+                    {activeConv.participant?.name}
+                  </h2>
                 </div>
               </div>
 
-              <span className="stamp inline-flex max-w-[45%] truncate border-brand/25 bg-brand-wash text-brand-deep">
+              <span className="stamp order-last flex w-full max-w-full truncate border-brand/25 bg-brand-wash text-brand-deep lg:order-none lg:mt-0 lg:w-auto lg:max-w-[45%]">
                 {activeConv.eventId && onOpenEvent ? (
                   <button
                     type="button"
@@ -198,7 +234,7 @@ export const ChatTab: React.FC<ChatTabProps> = ({
                     if (confirmed) onBlockUser(activeConv.participant.id, true);
                   }}
                   aria-label={surface.blockAria}
-                  className="rounded-full p-1.5 text-ink/60 transition hover:bg-berry/10 hover:text-berry"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink/60 transition hover:bg-berry/10 hover:text-berry"
                 >
                   <Ban className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -238,7 +274,7 @@ export const ChatTab: React.FC<ChatTabProps> = ({
                         setLoadingOlder(false)
                       );
                     }}
-                    className="btn-ghost px-3 py-1.5 text-[11px]"
+                    className="btn-ghost min-h-11 px-3 py-1.5 text-[11px]"
                   >
                     {loadingOlder ? surface.loadingOlder : surface.loadOlder}
                   </button>
@@ -269,7 +305,7 @@ export const ChatTab: React.FC<ChatTabProps> = ({
                   <span>{m.text}</span>
                   <span
                     className={`mt-1.5 flex items-center gap-1 text-[9px] ${
-                      m.isFromMe ? 'self-end text-paper/70' : 'self-start text-ink/65'
+                      m.isFromMe ? 'self-end text-paper' : 'self-start text-ink/65'
                     }`}
                   >
                     <span>{m.time}</span>
@@ -278,10 +314,11 @@ export const ChatTab: React.FC<ChatTabProps> = ({
                       <button
                         type="button"
                         onClick={() => onReportMessage(m)}
-                        className="ms-1 inline-flex items-center gap-0.5 hover:text-berry"
+                        aria-label={surface.report}
+                        title={surface.report}
+                        className="ms-1 inline-flex h-11 w-11 items-center justify-center rounded-full text-ink/50 transition hover:bg-berry/10 hover:text-berry"
                       >
-                        <Flag className="h-2.5 w-2.5" aria-hidden="true" />
-                        {surface.report}
+                        <Flag className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
                     )}
                   </span>
@@ -295,7 +332,7 @@ export const ChatTab: React.FC<ChatTabProps> = ({
                 <button
                   type="button"
                   onClick={() => onBlockUser(activeConv.participant.id, false)}
-                  className="btn-ghost w-full py-2 text-xs"
+                  className="btn-ghost min-h-11 w-full py-2 text-xs"
                 >
                   <Ban className="h-3.5 w-3.5 text-berry" aria-hidden="true" />
                   {surface.unblock}
@@ -319,7 +356,7 @@ export const ChatTab: React.FC<ChatTabProps> = ({
               <button
                 type="submit"
                 disabled={!inputText.trim()}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-ink bg-ink text-paper transition hover:border-brand hover:bg-brand disabled:opacity-40"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-ink bg-ink text-paper transition hover:border-brand hover:bg-brand disabled:opacity-40"
                 aria-label={surface.sendMessage}
               >
                 <Send className={`h-4 w-4 ${lang === 'fa' ? 'rotate-180' : ''}`} />

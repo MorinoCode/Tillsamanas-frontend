@@ -52,7 +52,8 @@ const COPY: Record<
     guidelinesRequired: 'برای ساخت حساب، قواعد جامعه را بپذیرید.',
     createFailed: 'خطا در ایجاد حساب کاربری',
     loginInvalid: 'ایمیل یا رمز عبور نادرست است',
-    accountSuspended: 'این حساب تعلیق شده است. با پشتیبانی تماس بگیرید.',
+            accountSuspended:
+          'این حساب تعلیق شده است. ایمیل این حساب را برای لینک درخواست بازبینی بررسی کنید.',
     rateLimited: 'تلاش‌های زیادی انجام شد. کمی بعد دوباره تلاش کنید.',
     emailTaken: 'حسابی با این ایمیل وجود دارد. وارد شوید.',
     close: 'بستن',
@@ -71,7 +72,8 @@ const COPY: Record<
     guidelinesRequired: 'Du måste godkänna gemenskapsreglerna.',
     createFailed: 'Det gick inte att skapa kontot.',
     loginInvalid: 'Fel e-postadress eller lösenord.',
-    accountSuspended: 'Kontot är avstängt. Kontakta supporten.',
+            accountSuspended:
+          'Kontot är avstängt. Kontrollera kontots e-post för en länk till omprövning.',
     rateLimited: 'För många försök. Försök igen om en stund.',
     emailTaken: 'Det finns redan ett konto med den här adressen. Logga in.',
     close: 'Stäng',
@@ -90,7 +92,8 @@ const COPY: Record<
     guidelinesRequired: 'You must accept the community guidelines.',
     createFailed: 'Failed to create account',
     loginInvalid: 'Invalid email or password',
-    accountSuspended: 'This account is suspended. Contact support.',
+            accountSuspended:
+          'This account is suspended. Check the account email for a review link.',
     rateLimited: 'Too many attempts. Try again in a moment.',
     emailTaken: 'An account with this email already exists. Sign in instead.',
     close: 'Close',
@@ -268,7 +271,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         <button
           onClick={onClose}
           aria-label={copy.close}
-          className="flex h-7 w-7 items-center justify-center rounded-full bg-ink/5 text-ink/75 transition hover:bg-ink/10 hover:text-ink"
+          className="flex h-11 w-11 items-center justify-center rounded-full bg-ink/5 text-ink/75 transition hover:bg-ink/10 hover:text-ink"
         >
           <X className="w-4 h-4" />
         </button>
@@ -279,7 +282,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         <button
           type="button"
           onClick={() => switchMode('login')}
-          className={`flex flex-1 items-center justify-center gap-1.5 border-b-2 py-3 text-xs font-bold transition ${
+          className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 border-b-2 py-3 text-xs font-bold transition ${
             mode === 'login'
               ? 'border-brand bg-brand-wash/40 text-brand'
               : 'border-transparent text-ink/70 hover:text-ink'
@@ -291,7 +294,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         <button
           type="button"
           onClick={() => switchMode('register')}
-          className={`flex flex-1 items-center justify-center gap-1.5 border-b-2 py-3 text-xs font-bold transition ${
+          className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 border-b-2 py-3 text-xs font-bold transition ${
             mode === 'register'
               ? 'border-brand bg-brand-wash/40 text-brand'
               : 'border-transparent text-ink/70 hover:text-ink'
@@ -365,7 +368,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <Link
                   href={authHref(lang, 'forgot')}
                   onClick={onClose}
-                  className="text-[11px] font-semibold text-brand hover:underline"
+                  className="inline-flex min-h-11 items-center text-[11px] font-semibold text-brand hover:underline"
                 >
                   {lang === 'fa'
                     ? 'رمز را فراموش کرده‌اید؟'
@@ -473,7 +476,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             type="submit"
             disabled={isLoading}
             aria-busy={isLoading}
-            className="btn-primary flex w-full items-center justify-center gap-2 py-3 text-xs disabled:opacity-50"
+            className="btn-primary flex min-h-11 w-full items-center justify-center gap-2 py-3 text-xs disabled:opacity-50"
           >
             {isLoading ? (
               <RefreshCw className="h-4 w-4 animate-spin" />

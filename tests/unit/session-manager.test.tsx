@@ -65,7 +65,13 @@ describe('SessionManager', () => {
       .mockResolvedValue({ success: true });
     const onSessionEnded = vi.fn();
 
-    render(<SessionManager lang="en" onSessionEnded={onSessionEnded} />);
+    render(
+      <SessionManager
+        lang="en"
+        onLogoutAll={vi.fn().mockResolvedValue('success')}
+        onSessionEnded={onSessionEnded}
+      />
+    );
     expect(screen.getByText('Devices signed in to your account.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Manage sessions' }));
 
@@ -113,7 +119,13 @@ describe('SessionManager', () => {
     vi.spyOn(api, 'revokeSession').mockReturnValueOnce(pending.promise);
     const onSessionEnded = vi.fn();
 
-    render(<SessionManager lang="en" onSessionEnded={onSessionEnded} />);
+    render(
+      <SessionManager
+        lang="en"
+        onLogoutAll={vi.fn().mockResolvedValue('success')}
+        onSessionEnded={onSessionEnded}
+      />
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Manage sessions' }));
     const button = await screen.findByRole('button', {
       name: 'Sign out this device: Windows',
@@ -139,7 +151,13 @@ describe('SessionManager', () => {
     vi.spyOn(api, 'revokeOtherSessions').mockReturnValueOnce(pendingOthers.promise);
     const onSessionEnded = vi.fn();
 
-    render(<SessionManager lang="en" onSessionEnded={onSessionEnded} />);
+    render(
+      <SessionManager
+        lang="en"
+        onLogoutAll={vi.fn().mockResolvedValue('success')}
+        onSessionEnded={onSessionEnded}
+      />
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Manage sessions' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Could not load active sessions. Try again.'
@@ -174,15 +192,136 @@ describe('SessionManager', () => {
 
   it('renders the Persian and Swedish surfaces without a signed-in device', async () => {
     vi.spyOn(api, 'getSessions').mockResolvedValue([]);
+    const logoutAll = vi.fn().mockResolvedValue('success');
     const { rerender } = render(
-      <SessionManager lang="fa" onSessionEnded={() => undefined} />
+      <SessionManager
+        lang="fa"
+        onLogoutAll={logoutAll}
+        onSessionEnded={() => undefined}
+      />
     );
     fireEvent.click(screen.getByRole('button', { name: 'مدیریت نشست‌ها' }));
     expect(await screen.findByRole('list', { name: 'نشست‌های فعال' })).toBeInTheDocument();
     expect(screen.getByText('دستگاه دیگری وارد نشده است.')).toBeInTheDocument();
 
-    rerender(<SessionManager lang="sv" onSessionEnded={() => undefined} />);
+    rerender(
+      <SessionManager
+        lang="sv"
+        onLogoutAll={logoutAll}
+        onSessionEnded={() => undefined}
+      />
+    );
     expect(screen.getByRole('button', { name: 'Dölj sessioner' })).toBeInTheDocument();
     expect(screen.getByRole('list', { name: 'Aktiva sessioner' })).toBeInTheDocument();
+  });
+
+  it('confirms sign out all devices, keeps failures inline and returns focus on cancel', async () => {
+    vi.spyOn(api, 'getSessions').mockResolvedValue([currentSession, phoneSession]);
+    const onLogoutAll = vi
+      .fn()
+      .mockResolvedValueOnce('failed')
+      .mockResolvedValueOnce('success');
+    const onSessionEnded = vi.fn();
+
+    render(
+      <SessionManager
+        lang="en"
+        onLogoutAll={onLogoutAll}
+        onSessionEnded={onSessionEnded}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Manage sessions' }));
+    const trigger = await screen.findByRole('button', { name: 'Sign out all devices' });
+    trigger.focus();
+    fireEvent.click(trigger);
+
+    const dialog = screen.getByRole('dialog', { name: 'Sign out all devices?' });
+    expect(dialog).toHaveAccessibleDescription(
+      'This device and every other device will be signed out. You must sign in again to continue.'
+    );
+    const cancel = within(dialog).getByRole('button', { name: 'Cancel' });
+    await waitFor(() => expect(cancel).toHaveFocus());
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Sign out all devices?' })).not.toBeInTheDocument()
+    );
+    expect(trigger).toHaveFocus();
+    expect(onLogoutAll).not.toHaveBeenCalled();
+
+    fireEvent.click(trigger);
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Sign out everywhere',
+      })
+    );
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Could not sign out all devices.');
+    await waitFor(() => expect(alert).toHaveFocus());
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(onLogoutAll).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out everywhere' }));
+    await waitFor(() => expect(onLogoutAll).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Sign out all devices?' })).not.toBeInTheDocument()
+    );
+    expect(onSessionEnded).not.toHaveBeenCalled();
+  });
+
+  it('keeps the confirmation open and ignores a second submit while sending', async () => {
+    vi.spyOn(api, 'getSessions').mockResolvedValue([currentSession]);
+    const pending = deferred<'success' | 'expired' | 'failed'>();
+    const onLogoutAll = vi.fn().mockReturnValue(pending.promise);
+
+    render(
+      <SessionManager
+        lang="en"
+        onLogoutAll={onLogoutAll}
+        onSessionEnded={() => undefined}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Manage sessions' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out all devices' }));
+    const confirmButton = screen.getByRole('button', { name: 'Sign out everywhere' });
+    fireEvent.click(confirmButton);
+    await waitFor(() => expect(confirmButton).toHaveAttribute('aria-busy', 'true'));
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.getByRole('dialog', { name: 'Sign out all devices?' })).toBeInTheDocument();
+    fireEvent.click(confirmButton);
+    expect(onLogoutAll).toHaveBeenCalledTimes(1);
+
+    pending.resolve('success');
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Sign out all devices?' })).not.toBeInTheDocument()
+    );
+  });
+
+  it('ignores a slow older session list after a newer open', async () => {
+    const older = deferred<ActiveSession[] | null>();
+    const newer = deferred<ActiveSession[] | null>();
+    vi.spyOn(api, 'getSessions')
+      .mockReturnValueOnce(older.promise)
+      .mockReturnValueOnce(newer.promise);
+
+    render(
+      <SessionManager
+        lang="en"
+        onLogoutAll={vi.fn().mockResolvedValue('success')}
+        onSessionEnded={() => undefined}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Manage sessions' }));
+    expect(screen.getByText('Loading sessions…')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Hide sessions' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Manage sessions' }));
+
+    newer.resolve([currentSession]);
+    expect(await screen.findByText('This device')).toBeInTheDocument();
+    older.resolve(null);
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    expect(screen.getByText('This device')).toBeInTheDocument();
+    expect(screen.queryByText('Could not load active sessions. Try again.')).not.toBeInTheDocument();
   });
 });

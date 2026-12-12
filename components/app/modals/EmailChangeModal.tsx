@@ -119,7 +119,7 @@ export function EmailChangeModal({
             <h4 className="font-bold text-ink">{copy.pendingTitle}</h4>
             <p className="mt-1">{copy.pendingBody}</p>
           </div>
-          <button type="button" onClick={onClose} className="btn-primary w-full py-2.5 text-xs">
+          <button type="button" onClick={onClose} className="btn-primary min-h-11 w-full py-2.5 text-xs">
             {copy.done}
           </button>
         </div>
@@ -129,7 +129,7 @@ export function EmailChangeModal({
             <span className="block text-[10px] font-semibold uppercase tracking-stamp text-ink/65">
               {copy.currentLabel}
             </span>
-            <span className="mt-1 block font-mono font-bold text-ink" dir="ltr">
+            <span className="mt-1 block break-all font-mono font-bold text-ink" dir="ltr">
               {currentEmail}
             </span>
           </div>
@@ -195,14 +195,14 @@ export function EmailChangeModal({
           </div>
 
           <div className="flex gap-2 pt-1">
-            <button type="button" onClick={onClose} className="btn-ghost flex-1 py-2 text-xs">
+            <button type="button" onClick={onClose} className="btn-ghost min-h-11 flex-1 py-2 text-xs">
               {copy.cancel}
             </button>
             <button
               type="submit"
               disabled={sending}
               aria-busy={sending}
-              className="btn-primary flex flex-1 items-center justify-center gap-1.5 py-2 text-xs disabled:opacity-50"
+              className="btn-primary flex min-h-11 flex-1 items-center justify-center gap-1.5 py-2 text-xs disabled:opacity-50"
             >
               {sending && <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
               {sending ? copy.sending : copy.submit}

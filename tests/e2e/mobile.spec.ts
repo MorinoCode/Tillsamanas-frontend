@@ -324,7 +324,7 @@ test('a private calendar downloads on a phone with private cache headers', async
     await card.getByRole('button', { name: title, exact: true }).click();
     const detail = page.getByRole('dialog');
     await expect(detail).toBeVisible();
-    await expect(detail.getByText(privateVenue)).toBeVisible();
+    await expect(detail.getByText(privateVenue)).toBeVisible({ timeout: 15_000 });
 
     const calendar = page.waitForResponse(
       (response) =>
@@ -361,8 +361,32 @@ test('a phone stale card cannot RSVP to a hidden event', async ({ page, request 
     await page.route('**/socket.io/**', (route) => route.abort());
     await page.routeWebSocket(/socket\.io/, (socket) => socket.close());
     await useSession(page, guest);
+    const initialFeed = page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return (
+        response.request().method() === 'GET' &&
+        url.pathname.replace(/\/$/, '') === '/api/v1/events' &&
+        !url.searchParams.has('q')
+      );
+    });
     await page.goto('/en/events');
+    // The member snapshot replaces the server-rendered feed. Let it land before
+    // searching, or a slow snapshot can later overwrite the filtered list and
+    // detach the card between the visibility check and the click.
+    await initialFeed;
+    await expect(page.getByRole('button', { name: /Account menu/ })).toBeVisible({
+      timeout: 15_000,
+    });
+    const searched = page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return (
+        response.request().method() === 'GET' &&
+        url.pathname.replace(/\/$/, '') === '/api/v1/events' &&
+        url.searchParams.get('q') === title
+      );
+    });
     const card = await searchEventCard(page, title);
+    await searched;
     const join = card.getByRole('button', { name: `Join — ${title}`, exact: true });
     await expect(join).toBeEnabled();
 

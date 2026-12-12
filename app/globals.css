@@ -282,6 +282,17 @@ textarea:focus-visible {
     background: var(--surface);
     box-shadow: 0 0 0 3px rgba(14, 107, 94, 0.14);
   }
+
+  /* A phone browser zooms the page when a focused field is below 16px.
+     Keep 16px on touch widths even where a component asks for text-xs. */
+  @media (max-width: 767px) {
+    input:not([type='checkbox']):not([type='radio']),
+    select,
+    textarea {
+      font-size: 16px !important;
+      min-height: 44px;
+    }
+  }
 }
 
 /* Hide scrollbar for Chrome, Safari and Opera */

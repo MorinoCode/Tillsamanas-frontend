@@ -8,6 +8,7 @@ import { EventCard } from './EventCard';
 import { DICTIONARY, Language } from '@/lib/i18n';
 import { api } from '@/lib/api';
 import { useApp } from '@/context/AppContext';
+import { RefreshButton } from '@/components/app/RefreshButton';
 import { SWEDISH_CITIES } from '@/lib/cities';
 
 interface EventsTabProps {
@@ -35,6 +36,7 @@ export const EventsTab: React.FC<EventsTabProps> = ({
   const [results, setResults] = useState<EventItem[]>(events);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [feedFailed, setFeedFailed] = useState(false);
   // Every filter change starts a new generation. A slow response from the old
   // filter must not replace or append to the new list.
   const requestIdRef = useRef(0);
@@ -67,6 +69,7 @@ export const EventsTab: React.FC<EventsTabProps> = ({
       requestIdRef.current += 1;
       setResults(events);
       setNextCursor(null);
+      setFeedFailed(false);
       return;
     }
 
@@ -78,10 +81,14 @@ export const EventsTab: React.FC<EventsTabProps> = ({
     const timer = setTimeout(async () => {
       const fresh = await api.getEventsPage(query);
       // `null` = request failed; keep the current results rather than blanking
-      // the feed on a transient error.
-      if (!cancelled && requestId === requestIdRef.current && fresh) {
-        setResults(fresh.data);
-        setNextCursor(fresh.nextCursor);
+      // the feed on a transient error, but say that the refresh failed instead
+      // of presenting stale or empty rows as a successful answer.
+      if (!cancelled && requestId === requestIdRef.current) {
+        setFeedFailed(!fresh);
+        if (fresh) {
+          setResults(fresh.data);
+          setNextCursor(fresh.nextCursor);
+        }
       }
     }, 300);
 
@@ -109,6 +116,17 @@ export const EventsTab: React.FC<EventsTabProps> = ({
       }
     } finally {
       setIsLoadingMore(false);
+    }
+  };
+
+  const retryFeed = async () => {
+    // Retry the current query, not the unfiltered feed: a search or city filter
+    // must not be replaced by unrelated rows after a recovery.
+    const page = await api.getEventsPage(query);
+    setFeedFailed(!page);
+    if (page) {
+      setResults(page.data);
+      setNextCursor(page.nextCursor);
     }
   };
 
@@ -149,7 +167,17 @@ export const EventsTab: React.FC<EventsTabProps> = ({
   }, [results, events]);
 
   return (
-    <div className="relative pb-20">
+    <div className="relative pb-4">
+      {/* The page header hides its create action on phones; keep one inline
+          entry point instead of a floating button that covers the feed. */}
+      <button
+        onClick={onOpenCreate}
+        className="btn-primary mb-4 inline-flex min-h-11 w-full items-center justify-center gap-2 px-4 py-3 text-xs sm:hidden"
+      >
+        <Plus className="h-4 w-4 stroke-[3]" aria-hidden="true" />
+        <span>{t.hostEvent}</span>
+      </button>
+
       {/* Search & city */}
       <div className="mb-4 flex flex-col gap-2.5 sm:flex-row">
         <div className="relative flex-1">
@@ -201,7 +229,7 @@ export const EventsTab: React.FC<EventsTabProps> = ({
             type="button"
             aria-pressed={scope === option.id}
             onClick={() => setScope(option.id)}
-            className={`rounded-[8px] px-3.5 py-1.5 transition ${
+            className={`min-h-11 rounded-[8px] px-3.5 py-1.5 transition ${
               scope === option.id ? 'bg-ink text-paper' : 'text-ink/65 hover:text-ink'
             }`}
           >
@@ -216,7 +244,7 @@ export const EventsTab: React.FC<EventsTabProps> = ({
           <button
             key={cat.id}
             onClick={() => setSelectedCat(cat.id)}
-            className={`whitespace-nowrap rounded-[8px] border px-3.5 py-1.5 text-[11px] font-bold transition ${
+            className={`min-h-11 whitespace-nowrap rounded-[8px] border px-3.5 py-1.5 text-[11px] font-bold transition ${
               selectedCat === cat.id
                 ? 'border-ink bg-ink text-paper'
                 : 'border-line bg-surface text-ink/70 hover:border-ink/30 hover:text-ink'
@@ -229,17 +257,39 @@ export const EventsTab: React.FC<EventsTabProps> = ({
 
       <DemoDataBanner lang={lang} events={displayResults} />
 
-      {/* Feed */}
+      {/* Feed: the page h1 is followed by this section heading so every card
+          title is an h3, never a skipped level. */}
+      <h2 className="sr-only">
+        {lang === 'fa' ? 'نتایج رویدادها' : lang === 'sv' ? 'Evenemangsresultat' : 'Event results'}
+      </h2>
       <div className="flex flex-col gap-3">
+        {feedFailed && results.length > 0 && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-berry/30 bg-berry/5 px-4 py-3 text-xs text-ink/75"
+          >
+            <span>
+              {lang === 'fa'
+                ? 'به‌روزرسانی رویدادها ناموفق بود. فهرست فعلی ممکن است قدیمی باشد.'
+                : lang === 'sv'
+                  ? 'Det gick inte att uppdatera evenemangen. Listan kan vara inaktuell.'
+                  : 'Could not refresh events. This list may be out of date.'}
+            </span>
+            <RefreshButton onRefresh={retryFeed} lang={lang} kind="retry" />
+          </div>
+        )}
         {results.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-ink/20 bg-surface/60 px-6 py-14 text-center">
-            {isOnline ? (
+          <div
+            role={feedFailed || !isOnline ? 'alert' : undefined}
+            className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-ink/20 bg-surface/60 px-6 py-14 text-center"
+          >
+            {!feedFailed && isOnline ? (
               <CalendarX className="h-8 w-8 text-ink/30" aria-hidden="true" />
             ) : (
               <WifiOff className="h-8 w-8 text-ink/30" aria-hidden="true" />
             )}
             <p className="text-xs font-semibold text-ink/70">
-              {isOnline
+              {!feedFailed && isOnline
                 ? scope === 'past'
                   ? lang === 'fa'
                     ? 'هنوز رویداد گذشته‌ای در آرشیو نیست.'
@@ -252,11 +302,14 @@ export const EventsTab: React.FC<EventsTabProps> = ({
                       ? 'Inga evenemang matchade.'
                       : 'No events match this search.'
                 : lang === 'fa'
-                  ? 'فهرست رویدادها در دسترس نیست. اتصال به سرور را بررسی کنید.'
+                  ? 'فهرست رویدادها در دسترس نیست. دوباره تلاش کنید.'
                   : lang === 'sv'
-                    ? 'Evenemangen kan inte laddas just nu. Kontrollera anslutningen.'
-                    : 'Events cannot be loaded right now. Check your connection.'}
+                    ? 'Evenemangen kan inte laddas just nu. Försök igen.'
+                    : 'Events cannot be loaded right now. Please try again.'}
             </p>
+            {(feedFailed || !isOnline) && (
+              <RefreshButton onRefresh={retryFeed} lang={lang} kind="retry" />
+            )}
           </div>
         ) : (
           displayResults.map((ev) => (
@@ -295,14 +348,6 @@ export const EventsTab: React.FC<EventsTabProps> = ({
         </div>
       )}
 
-      {/* Mobile host shortcut */}
-      <button
-        onClick={onOpenCreate}
-        className="btn-primary fixed bottom-20 end-5 z-30 px-4 py-3 text-xs shadow-lg sm:hidden"
-      >
-        <Plus className="h-4 w-4 stroke-[3]" />
-        <span>{t.hostEvent}</span>
-      </button>
     </div>
   );
 };

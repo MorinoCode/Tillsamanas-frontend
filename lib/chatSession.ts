@@ -282,9 +282,10 @@ export class ChatSession {
     if (first) await this.selectConversation(first.id);
   }
 
-  async refreshInvites(): Promise<void> {
+  async refreshInvites(): Promise<{ received: InviteItem[]; sent: InviteItem[] } | null> {
     const invites = await this.options.api.getInvites();
     if (invites) this.options.state.setInvites(() => invites);
+    return invites;
   }
 
   /**

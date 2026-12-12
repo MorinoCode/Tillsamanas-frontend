@@ -18,6 +18,7 @@ const COPY: Record<Language, {
   back: string;
   emailRequired: string;
   emailInvalid: string;
+  rate: string;
   failed: string;
 }> = {
   fa: {
@@ -28,6 +29,7 @@ const COPY: Record<Language, {
     back: 'بازگشت به ورود',
     emailRequired: 'پست الکترونیک وارد کنید.',
     emailInvalid: 'آدرس ایمیل معتبر نیست.',
+    rate: 'درخواست‌های بازیابی زیادی فرستاده شد. کمی صبر کنید و سپس دوباره تلاش کنید.',
     failed: 'ارسال درخواست ناموفق بود. دوباره تلاش کنید.',
   },
   sv: {
@@ -38,6 +40,7 @@ const COPY: Record<Language, {
     back: 'Tillbaka till inloggning',
     emailRequired: 'Ange din e-postadress.',
     emailInvalid: 'Ogiltig e-postadress.',
+    rate: 'För många återställningsförfrågningar. Vänta en stund och försök igen.',
     failed: 'Det gick inte att skicka begäran. Försök igen.',
   },
   en: {
@@ -48,6 +51,7 @@ const COPY: Record<Language, {
     back: 'Back to sign in',
     emailRequired: 'Please enter your email.',
     emailInvalid: 'Invalid email address.',
+    rate: 'Too many reset requests. Wait a moment, then try again.',
     failed: 'Could not send the request. Please try again.',
   },
 };
@@ -76,7 +80,10 @@ export function ForgotPasswordView() {
     const ok = await api.forgotPassword(email.trim(), lang);
     setIsLoading(false);
     if (ok) setSent(true);
-    else setError(copy.failed);
+    else
+      setError(
+        api.isRateLimited('/auth/forgot-password') ? copy.rate : copy.failed
+      );
   };
 
   return (
@@ -123,7 +130,7 @@ export function ForgotPasswordView() {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full py-3 rounded-xl btn-primary text-ink text-xs font-bold shadow-md shadow-ink/10 transition flex items-center justify-center gap-2 disabled:opacity-50"
+              className="w-full min-h-11 py-3 rounded-xl btn-primary text-ink text-xs font-bold shadow-md shadow-ink/10 transition flex items-center justify-center gap-2 disabled:opacity-50"
             >
               {isLoading ? (
                 <RefreshCw className="w-4 h-4 animate-spin" aria-hidden="true" />

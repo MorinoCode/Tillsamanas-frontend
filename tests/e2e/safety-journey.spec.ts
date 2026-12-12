@@ -206,12 +206,12 @@ test('a report survives moderation, appeal and restoration', async ({
         new URL(response.url()).pathname === '/api/v1/appeals'
     );
     await targetPage.getByRole('button', { name: 'Submit request' }).click();
-    expect((await appealResponse).status(), 'the member submits the appeal').toBe(201);
+    expect((await appealResponse).status(), 'the member submits the appeal').toBe(303);
     await expect(
-      targetPage.getByText(
-        'Your request was received. The safety team will review it and email you the outcome.'
-      )
-    ).toBeVisible();
+      targetPage
+        .locator('[role="status"]')
+        .filter({ hasText: 'Your request is waiting for review' })
+    ).toContainText('I believe this restriction is wrong.');
 
     const pendingAppeals = await request.get(`${API}/moderation/appeals?status=PENDING`, {
       headers: moderationHeaders,

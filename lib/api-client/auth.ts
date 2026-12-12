@@ -17,6 +17,18 @@ export interface AuthFailure {
   message?: string;
 }
 
+/**
+ * A 401 after the refresh attempt proves this session is gone, but it does not
+ * prove other devices were revoked. Only `success` may announce that every
+ * device signed out.
+ */
+export type LogoutAllResult = 'success' | 'expired' | 'failed';
+
+/** The server owns the current version; an outdated client must reload. */
+export type AcceptGuidelinesResult =
+  | { success: true; user: User }
+  | { success: false; code: 'outdated' | 'expired' | 'unavailable' };
+
 export type EmailChangeFailureCode =
   | 'invalid_email'
   | 'wrong_password'
@@ -26,6 +38,16 @@ export type EmailChangeFailureCode =
 export type EmailChangeRequestResult =
   | { success: true }
   | { success: false; code: EmailChangeFailureCode };
+
+export type ChangePasswordFailureCode =
+  | 'wrong_password'
+  | 'invalid_password'
+  | 'rate_limited'
+  | 'unavailable';
+
+export type ChangePasswordResult =
+  | { success: true }
+  | { success: false; code: ChangePasswordFailureCode };
 
 export interface RegisterParams {
   email: string;
@@ -300,6 +322,41 @@ export class AuthClient {
     }
   }
 
+  /**
+   * Rotates the password. The API keeps this session and revokes the others;
+   * a stable error code tells the form which field the member must correct.
+   */
+  async changePassword(
+    currentPassword: string,
+    newPassword: string
+  ): Promise<ChangePasswordResult> {
+    if (!this.core.getToken()) return { success: false, code: 'unavailable' };
+    try {
+      const res = await this.core.request('/auth/change-password', {
+        method: 'POST',
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      if (res.ok) return { success: true };
+      if (res.status === 429) return { success: false, code: 'rate_limited' };
+      if (res.status === 400) {
+        const failure = await readApiEnvelope(res).catch(() => null);
+        if (failure?.code === 'INVALID_CURRENT_PASSWORD') {
+          return { success: false, code: 'wrong_password' };
+        }
+        const validation = failure?.body.errors;
+        return {
+          success: false,
+          code: Array.isArray(validation) && validation.length > 0
+            ? 'invalid_password'
+            : 'wrong_password',
+        };
+      }
+      return { success: false, code: 'unavailable' };
+    } catch {
+      return { success: false, code: 'unavailable' };
+    }
+  }
+
   async verifyEmail(token: string): Promise<'success' | 'invalid' | 'error'> {
     try {
       const res = await this.internals.fetchApi('/auth/verify-email', {
@@ -388,16 +445,108 @@ export class AuthClient {
     return true;
   }
 
-  async acceptGuidelines(version: string): Promise<boolean> {
-    if (!this.core.getToken()) return false;
+  /**
+   * Revokes every session, including this one. The server clears the refresh
+   * cookie; local credentials are cleared only after a confirmed 200, so a
+   * failed request never paints a signed-out state that a reload would undo.
+   * A stale access token gets one refresh-and-retry. If that still returns 401,
+   * this session is gone but other devices may not be: report `expired`, never
+   * a global success. A 403 or temporary refresh failure is `failed` and keeps
+   * the session so the member can retry.
+   */
+  async logoutAll(): Promise<LogoutAllResult> {
+    const send = async (): Promise<Response | null> => {
+      try {
+        return await this.core.request(
+          '/auth/logout-all',
+          { method: 'POST' },
+          { retry: false }
+        );
+      } catch {
+        return null;
+      }
+    };
+
+    let res = await send();
+    if (!res) return 'failed';
+    if (res.ok) {
+      this.core.clearSession();
+      return 'success';
+    }
+    if (res.status !== 401) return 'failed';
+
+    const refreshed = await this.internals.refreshAccess();
+    if (!refreshed) {
+      if (this.core.isRefreshTemporarilyUnavailable?.() === true) return 'failed';
+      this.core.clearSession();
+      return 'expired';
+    }
+
+    res = await send();
+    if (!res) return 'failed';
+    if (res.ok) {
+      this.core.clearSession();
+      return 'success';
+    }
+    if (res.status === 401) {
+      this.core.clearSession();
+      return 'expired';
+    }
+    return 'failed';
+  }
+
+  async acceptGuidelines(version: string): Promise<AcceptGuidelinesResult> {
+    if (!this.core.getToken()) return { success: false, code: 'expired' };
+    const send = async (): Promise<Response | null> => {
+      try {
+        // The transport must not make its own implicit refresh here: this
+        // method owns the one refresh so it can tell a rejected credential
+        // from a temporary failure even when no refresh token exists.
+        return await this.core.request(
+          '/auth/accept-guidelines',
+          { method: 'POST', body: JSON.stringify({ version }) },
+          { retry: false }
+        );
+      } catch {
+        return null;
+      }
+    };
+
+    let res = await send();
+    if (!res) return { success: false, code: 'unavailable' };
+    if (res.status === 401) {
+      const refreshed = await this.internals.refreshAccess();
+      if (!refreshed) {
+        // A temporary refresh failure must keep the session so the member can
+        // retry. A rejected credential ends it and removes the local tokens so
+        // a reload cannot revive it.
+        if (this.core.isRefreshTemporarilyUnavailable?.() === true) {
+          return { success: false, code: 'unavailable' };
+        }
+        this.core.clearSession();
+        return { success: false, code: 'expired' };
+      }
+      res = await send();
+      if (!res) return { success: false, code: 'unavailable' };
+      if (res.status === 401) {
+        this.core.clearSession();
+        return { success: false, code: 'expired' };
+      }
+    }
+    if (res.status === 409) return { success: false, code: 'outdated' };
+    if (!res.ok) return { success: false, code: 'unavailable' };
     try {
-      const res = await this.core.request('/auth/accept-guidelines', {
-        method: 'POST',
-        body: JSON.stringify({ version }),
-      });
-      return res.ok;
-    } catch {
-      return false;
+      const json = await readApiEnvelope(res);
+      if (json.success && json.data) {
+        return {
+          success: true,
+          user: normalizeUser(asUser(json.data, 'data')),
+        };
+      }
+      return { success: false, code: 'unavailable' };
+    } catch (err) {
+      reportShapeError(err, 'accepting the community guidelines');
+      return { success: false, code: 'unavailable' };
     }
   }
 }

@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import {
   API,
   type Account,
@@ -30,6 +30,22 @@ async function createOpenEvent(
   return createEventFixture(request, host, title, { joinPolicy });
 }
 
+/**
+ * A background event refresh can replace the stale Join button before the
+ * click that must prove a server-side refusal. Answer GETs with 500 so the
+ * rendered card stays, while the RSVP POST still reaches the real API.
+ */
+async function keepEventCardsStale(page: Page): Promise<void> {
+  await page.route('**/api/v1/events**', (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    return route.fulfill({
+      status: 500,
+      contentType: 'application/json',
+      body: JSON.stringify({ success: false, message: 'Fixture holds the card' }),
+    });
+  });
+}
+
 async function waitUntil(timestamp: number, message: string): Promise<void> {
   await expect
     .poll(() => Date.now(), { timeout: 120_000, intervals: [500, 1_000], message })
@@ -56,6 +72,7 @@ test('a guest whose event is cancelled sees the cancelled refusal', async ({
     const card = await searchEventCard(page, title);
     const join = card.getByRole('button', { name: `Join — ${title}`, exact: true });
     await expect(join).toBeEnabled();
+    await keepEventCardsStale(page);
 
     const cancelled = await request.delete(`${API}/events/${event.id}`, {
       headers: bearer(host),
@@ -105,6 +122,7 @@ test('a guest whose event has ended sees the ended refusal', async ({
     const card = await searchEventCard(page, title);
     const join = card.getByRole('button', { name: `Join — ${title}`, exact: true });
     await expect(join).toBeEnabled();
+    await keepEventCardsStale(page);
 
     // The API deliberately refuses back-dated starts. Let the fixture reach
     // its real end while the already-rendered card stays on screen.
@@ -150,6 +168,7 @@ test('a guest whose request the host declined sees the host-declined refusal', a
     const card = await searchEventCard(page, title);
     const join = card.getByRole('button', { name: `Join — ${title}`, exact: true });
     await expect(join).toBeEnabled();
+    await keepEventCardsStale(page);
 
     const pending = await request.post(`${API}/events/${event.id}/rsvp`, {
       headers: bearer(guest),
@@ -205,6 +224,7 @@ test('a guest with a blocked attendee sees the blocked-attendee refusal', async 
     const card = await searchEventCard(page, title);
     const join = card.getByRole('button', { name: `Join — ${title}`, exact: true });
     await expect(join).toBeEnabled();
+    await keepEventCardsStale(page);
     const blocked = await request.post(`${API}/users/${guest.user.id}/block`, {
       headers: bearer(blocker),
     });
@@ -297,7 +317,7 @@ test('an invite to an event that started after the picker opened is refused', as
     const sourceTitle = `Started invite source ${Date.now()}`;
     const targetTitle = `Started invite target ${Date.now()}`;
     const source = await createOpenEvent(request, host, sourceTitle);
-    const startsAt = Date.now() + 70_000;
+    const startsAt = Date.now() + 65_000;
     const target = await createEventFixture(request, host, targetTitle, {
       startsAt: new Date(startsAt).toISOString(),
     });
@@ -325,10 +345,16 @@ test('an invite to an event that started after the picker opened is refused', as
       .first();
     await expect(targetRow).toBeVisible();
 
-    // The picker stays mounted while the target passes its real start time;
-    // the API must still refuse the invite the host now sends.
-    await waitUntil(startsAt + 1_000, 'the target event starts');
-
+    // The click happens while the target is still listed, then the request is
+    // held until the target's real start time. The server must refuse it even
+    // though the picker rendered an upcoming event. This is the same
+    // server-side race the old 70s sleep tried to prove, without depending on
+    // the picker's upcoming filter keeping a stale row mounted.
+    await page.route('**/api/v1/invites', async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      await waitUntil(startsAt + 1_000, 'the target event starts');
+      return route.continue();
+    });
     const refused = page.waitForResponse(
       (response) =>
         response.request().method() === 'POST' &&

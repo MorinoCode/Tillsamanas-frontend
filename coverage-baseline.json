@@ -44,6 +44,94 @@
       },
       "tests": 763,
       "files": 135
+    },
+    {
+      "label": "sign out all devices pass",
+      "date": "2026-12-12",
+      "branches": {
+        "covered": 3818,
+        "total": 3818
+      },
+      "statements": {
+        "covered": 4331,
+        "total": 4331
+      },
+      "functions": {
+        "covered": 1103,
+        "total": 1103
+      },
+      "lines": {
+        "covered": 3888,
+        "total": 3888
+      },
+      "tests": 834,
+      "files": 139
+    },
+    {
+      "label": "guideline re-acceptance pass",
+      "date": "2026-12-12",
+      "branches": {
+        "covered": 3871,
+        "total": 3871
+      },
+      "statements": {
+        "covered": 4408,
+        "total": 4408
+      },
+      "functions": {
+        "covered": 1110,
+        "total": 1110
+      },
+      "lines": {
+        "covered": 3956,
+        "total": 3956
+      },
+      "tests": 847,
+      "files": 140
+    },
+    {
+      "label": "guideline re-acceptance audit pass",
+      "date": "2026-12-12",
+      "branches": {
+        "covered": 3889,
+        "total": 3889
+      },
+      "statements": {
+        "covered": 4439,
+        "total": 4439
+      },
+      "functions": {
+        "covered": 1115,
+        "total": 1115
+      },
+      "lines": {
+        "covered": 3979,
+        "total": 3979
+      },
+      "tests": 849,
+      "files": 140
+    },
+    {
+      "label": "per-notification read pass",
+      "date": "2026-12-12",
+      "branches": {
+        "covered": 3952,
+        "total": 3952
+      },
+      "statements": {
+        "covered": 4531,
+        "total": 4531
+      },
+      "functions": {
+        "covered": 1128,
+        "total": 1128
+      },
+      "lines": {
+        "covered": 4062,
+        "total": 4062
+      },
+      "tests": 857,
+      "files": 140
     }
   ]
 }

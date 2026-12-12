@@ -37,7 +37,7 @@ async function linkInMailbox(
   email: string,
   since: number,
   pattern: RegExp,
-  attempts = 40
+  attempts = 120
 ): Promise<string | null> {
   let found: string | null = null;
   try {
@@ -48,6 +48,8 @@ async function linkInMailbox(
           return found;
         },
         {
+          // The file transport writes on a 30-second drain; a loaded full run
+          // can reach the end of that window before the message appears.
           timeout: attempts * 250,
           intervals: [100, 250, 500],
           message: `No mail for ${email} arrived in ${MAIL_DIR}`,
@@ -86,11 +88,17 @@ export function emailChangeLinks(
   ]);
 }
 
-/** `/auth/reset?token=…` from the password-reset email. */
+/**
+ * `/auth/reset?token=…` from the password-reset email. The file transport is
+ * serialized, so a loaded 4-worker run can queue this message for several
+ * seconds. Poll for 30s instead of 10s: a missing or rejected reset still
+ * fails, while a queue delay no longer looks like a broken journey.
+ */
 export function resetLink(email: string, since: number): Promise<string | null> {
   return linkInMailbox(
     email,
     since,
-    /(?:https?:\/\/[^\s"'<>]+)?\/auth\/reset\?token=[^\s"'<>]+/
+    /(?:https?:\/\/[^\s"'<>]+)?\/auth\/reset\?token=[^\s"'<>]+/,
+    120
   );
 }

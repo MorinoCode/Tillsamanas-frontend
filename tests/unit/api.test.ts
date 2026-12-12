@@ -310,6 +310,159 @@ describe('api client', () => {
     });
   });
 
+  describe('connectivity and rate limits', () => {
+    it('tracks browser online/offline events and request failures after a success', async () => {
+      const api = await loadApi();
+      const staticOnline = api.isOnline;
+      const seen: boolean[] = [];
+      const connections: Array<{ online: boolean; stale: boolean }> = [];
+      const unsubscribe = api.onOnlineChange((online) => seen.push(online));
+      api.onConnectionChange((state) => connections.push(state));
+      expect(staticOnline).toBe(true);
+      expect(api.isStale).toBe(false);
+      expect(seen).toEqual([true]);
+      expect(connections).toEqual([{ online: true, stale: false }]);
+
+      window.dispatchEvent(new Event('offline'));
+      expect(api.isOnline).toBe(false);
+      expect(api.isStale).toBe(true);
+      window.dispatchEvent(new Event('online'));
+      expect(api.isOnline).toBe(true);
+      // Reconnected is not the same as fresh: the page still holds old data.
+      expect(api.isStale).toBe(true);
+      expect(connections.at(-1)).toEqual({ online: true, stale: true });
+
+      api.setTokens('t', 'r');
+      fetchMock.mockRejectedValueOnce(new Error('offline'));
+      await expect(api.request('/probe')).rejects.toMatchObject({ code: 'network' });
+      expect(api.isOnline).toBe(false);
+
+      fetchMock.mockResolvedValueOnce(response(200, { success: true }));
+      await api.request('/probe');
+      expect(api.isOnline).toBe(true);
+      expect(api.isStale).toBe(false);
+      expect(connections.at(-1)).toEqual({ online: true, stale: false });
+      expect(seen).toEqual([true, false, true, false, true]);
+
+      unsubscribe();
+      api.onOnlineChange(null)();
+      api.onConnectionChange(null)();
+      api.onRateLimit(null)();
+    });
+
+    it('keeps stale data flagged when the recovery request returns a server error', async () => {
+      const api = await loadApi();
+      api.setTokens('t', 'r');
+      window.dispatchEvent(new Event('offline'));
+      window.dispatchEvent(new Event('online'));
+      expect(api.isStale).toBe(true);
+
+      fetchMock.mockResolvedValueOnce(response(500, { success: false }));
+      await api.request('/users/nearby');
+      expect(api.isOnline).toBe(true);
+      expect(api.isStale).toBe(true);
+
+      fetchMock.mockResolvedValueOnce(response(200, { success: true }));
+      await api.request('/users/nearby');
+      expect(api.isStale).toBe(false);
+    });
+
+    it('skips token-guarded list requests while offline', async () => {
+      const api = await loadApi();
+      api.setTokens('t', 'r');
+      api.isOnline = false;
+      await expect(api.getConversations()).resolves.toBeNull();
+      await expect(api.sendMessage('c1', 'hello')).resolves.toBeNull();
+      await expect(api.getInvites()).resolves.toBeNull();
+      expect(fetchMock).not.toHaveBeenCalled();
+      api.isOnline = true;
+    });
+
+    it('defaults to online when the browser has no navigator', async () => {
+      vi.stubGlobal('window', undefined);
+      vi.stubGlobal('navigator', undefined);
+      const api = await loadApi();
+      expect(api.isOnline).toBe(true);
+      vi.unstubAllGlobals();
+    });
+
+    it('reports a 429 with Retry-After and clears it only after the same path succeeds', async () => {
+      const api = await loadApi();
+      api.setTokens('t', 'r');
+      const seen: Array<{ retryAfterSeconds: number } | null> = [];
+      api.onRateLimit((limit) => seen.push(limit));
+      expect(seen).toEqual([null]);
+
+      fetchMock.mockResolvedValueOnce(response(429, { success: false }, { 'retry-after': '7' }));
+      await api.request('/users/nearby?limit=60');
+      expect(seen.at(-1)).toEqual({ retryAfterSeconds: 7 });
+
+      // A healthy request to another endpoint must not hide a blocked list.
+      fetchMock.mockResolvedValueOnce(response(200, { success: true }));
+      await api.request('/events');
+      expect(seen.at(-1)).toEqual({ retryAfterSeconds: 7 });
+
+      fetchMock.mockResolvedValueOnce(response(500, { success: false }));
+      await api.request('/users/nearby?limit=1');
+      expect(seen.at(-1)).toEqual({ retryAfterSeconds: 7 });
+
+      fetchMock.mockResolvedValueOnce(response(200, { success: true }));
+      await api.request('/users/nearby?limit=1');
+      expect(seen.at(-1)).toBeNull();
+      api.onRateLimit(null);
+    });
+
+    it('parses date, zero and unusable Retry-After values safely', async () => {
+      const api = await loadApi();
+      api.setTokens('t', 'r');
+      const rates: Array<{ retryAfterSeconds: number } | null> = [];
+      api.onRateLimit((limit) => rates.push(limit));
+
+      fetchMock.mockResolvedValueOnce(
+        response(429, { success: false }, { 'retry-after': new Date(Date.now() + 5_000).toUTCString() })
+      );
+      await api.request('/five-seconds');
+      expect(rates.at(-1)?.retryAfterSeconds).toBeGreaterThanOrEqual(4);
+
+      fetchMock.mockResolvedValueOnce(
+        response(429, { success: false }, { 'retry-after': '0' })
+      );
+      await api.request('/zero');
+      expect(rates.at(-1)).toEqual({ retryAfterSeconds: 1 });
+
+      fetchMock.mockResolvedValueOnce(
+        response(429, { success: false }, { 'retry-after': '9999' })
+      );
+      await api.request('/huge');
+      expect(rates.at(-1)).toEqual({ retryAfterSeconds: 300 });
+
+      fetchMock.mockResolvedValueOnce(
+        response(429, { success: false }, { 'retry-after': 'not-a-date' })
+      );
+      await api.request('/garbage');
+      expect(rates.at(-1)).toEqual({ retryAfterSeconds: 30 });
+    });
+
+    it('expires a rate limit after the server window', async () => {
+      vi.useFakeTimers();
+      try {
+        const api = await loadApi();
+        api.setTokens('t', 'r');
+        const seen: Array<{ retryAfterSeconds: number } | null> = [];
+        api.onRateLimit((limit) => seen.push(limit));
+        fetchMock.mockResolvedValueOnce(
+          response(429, { success: false }, { 'retry-after': '2' })
+        );
+        await api.request('/limited');
+        expect(seen.at(-1)).toEqual({ retryAfterSeconds: 2 });
+        vi.advanceTimersByTime(2_000);
+        expect(seen.at(-1)).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
   describe('refresh', () => {
     it('declines a refresh when no refresh token is stored', async () => {
       const api = await loadApi();
@@ -611,6 +764,12 @@ describe('api client', () => {
 
       fetchMock.mockRejectedValueOnce(new Error('offline'));
       await expect(api.forgotPassword('a@example.test', 'en')).resolves.toBe(false);
+      expect(api.isRateLimited('/auth/forgot-password')).toBe(false);
+      fetchMock.mockResolvedValueOnce(
+        response(429, { success: false }, { 'retry-after': '12' })
+      );
+      await expect(api.forgotPassword('a@example.test', 'en')).resolves.toBe(false);
+      expect(api.isRateLimited('/auth/forgot-password')).toBe(true);
       fetchMock.mockRejectedValueOnce(new Error('offline'));
       await expect(api.verifyEmail('token')).resolves.toBe('error');
     });
@@ -627,6 +786,10 @@ describe('api client', () => {
         success: true,
         message: undefined,
       });
+      expect(api.isRateLimited('/auth/reset-password')).toBe(false);
+      fetchMock.mockResolvedValueOnce(response(429, { success: false }));
+      await expect(api.resetPassword('t', 'new-password')).resolves.toEqual({ success: false });
+      expect(api.isRateLimited('/auth/reset-password')).toBe(true);
       fetchMock.mockRejectedValueOnce(new Error('offline'));
       await expect(api.resetPassword('t', 'new-password')).resolves.toEqual({ success: false });
     });
@@ -723,6 +886,100 @@ describe('api client', () => {
       ).resolves.toEqual({ success: false, code: 'unavailable' });
     });
 
+    it('rotates the password, reports revoked sessions and maps every refusal', async () => {
+      const api = await loadApi();
+      await expect(api.changePassword('old', 'new-password')).resolves.toEqual({
+        success: false,
+        code: 'unavailable',
+      });
+      expect(fetchMock).not.toHaveBeenCalled();
+
+      api.setTokens('t', 'r');
+      fetchMock.mockResolvedValueOnce(
+        response(200, { success: true, data: { revokedOtherSessions: 2 } })
+      );
+      await expect(api.changePassword('old', 'new-password')).resolves.toEqual({
+        success: true,
+      });
+      expect(fetchMock.mock.calls[0][0]).toMatch(/\/api\/v1\/auth\/change-password$/);
+      expect(fetchMock.mock.calls[0][1].body).toBe(
+        '{"currentPassword":"old","newPassword":"new-password"}'
+      );
+      expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer t');
+
+      fetchMock.mockResolvedValueOnce(response(200, { success: true }));
+      await expect(api.changePassword('old', 'new-password')).resolves.toEqual({
+        success: true,
+      });
+
+      fetchMock.mockResolvedValueOnce(
+        response(400, {
+          success: false,
+          code: 'INVALID_CURRENT_PASSWORD',
+          message: 'Current password is incorrect',
+        })
+      );
+      await expect(api.changePassword('wrong', 'new-password')).resolves.toEqual({
+        success: false,
+        code: 'wrong_password',
+      });
+
+      fetchMock.mockResolvedValueOnce(
+        response(400, {
+          success: false,
+          errors: [{ path: ['newPassword'], message: 'Too small' }],
+        })
+      );
+      await expect(api.changePassword('old', 'short')).resolves.toEqual({
+        success: false,
+        code: 'invalid_password',
+      });
+
+      fetchMock.mockResolvedValueOnce(response(400, { success: false, errors: [] }));
+      await expect(api.changePassword('old', 'new-password')).resolves.toEqual({
+        success: false,
+        code: 'wrong_password',
+      });
+
+      fetchMock.mockResolvedValueOnce(response(400, { success: false }));
+      await expect(api.changePassword('old', 'new-password')).resolves.toEqual({
+        success: false,
+        code: 'wrong_password',
+      });
+
+      fetchMock.mockResolvedValueOnce({
+        ...response(400, { success: false }),
+        json: async () => {
+          throw new Error('bad json');
+        },
+        text: async () => {
+          throw new Error('bad body');
+        },
+      });
+      await expect(api.changePassword('old', 'new-password')).resolves.toEqual({
+        success: false,
+        code: 'wrong_password',
+      });
+
+      fetchMock.mockResolvedValueOnce(response(429, { success: false }));
+      await expect(api.changePassword('old', 'new-password')).resolves.toEqual({
+        success: false,
+        code: 'rate_limited',
+      });
+
+      fetchMock.mockResolvedValueOnce(response(500, { success: false }));
+      await expect(api.changePassword('old', 'new-password')).resolves.toEqual({
+        success: false,
+        code: 'unavailable',
+      });
+
+      fetchMock.mockRejectedValueOnce(new Error('offline'));
+      await expect(api.changePassword('old', 'new-password')).resolves.toEqual({
+        success: false,
+        code: 'unavailable',
+      });
+    });
+
     it('requires a token for resend, host review, guidelines and logout', async () => {
       const api = await loadApi();
       await expect(api.resendVerification('en')).resolves.toEqual({
@@ -730,7 +987,10 @@ describe('api client', () => {
         alreadyVerified: false,
       });
       await expect(api.requestHostReview()).resolves.toEqual({ success: false });
-      await expect(api.acceptGuidelines('2026-12-01')).resolves.toBe(false);
+      await expect(api.acceptGuidelines('2026-12-01')).resolves.toEqual({
+        success: false,
+        code: 'expired',
+      });
       await api.logout();
       expect(fetchMock).not.toHaveBeenCalled();
     });
@@ -1434,14 +1694,220 @@ describe('api client', () => {
       log.mockRestore();
     });
 
-    it('accepts guidelines', async () => {
+    it('signs out every device only after a confirmed response', async () => {
       const api = await loadApi();
-      await expect(api.acceptGuidelines('2026-12-01')).resolves.toBe(false);
       api.setTokens('t', 'r');
-      fetchMock.mockResolvedValueOnce(response(200, { success: true }));
-      await expect(api.acceptGuidelines('2026-12-01')).resolves.toBe(true);
+
       fetchMock.mockRejectedValueOnce(new Error('offline'));
-      await expect(api.acceptGuidelines('2026-12-01')).resolves.toBe(false);
+      await expect(api.logoutAll()).resolves.toBe('failed');
+      expect(api.getToken()).toBe('t');
+
+      fetchMock.mockResolvedValueOnce(response(500, { success: false }));
+      await expect(api.logoutAll()).resolves.toBe('failed');
+      expect(api.getToken()).toBe('t');
+
+      fetchMock.mockResolvedValueOnce(response(403, { success: false }));
+      await expect(api.logoutAll()).resolves.toBe('failed');
+      expect(api.getToken()).toBe('t');
+
+      fetchMock.mockResolvedValueOnce(
+        response(200, { success: true, data: { revoked: 2, current: true } })
+      );
+      await expect(api.logoutAll()).resolves.toBe('success');
+      expect(api.getToken()).toBeNull();
+
+      // A stale access token refreshes once, then retries the revocation.
+      api.setTokens('t', 'r');
+      fetchMock.mockResolvedValueOnce(response(401, { success: false }));
+      fetchMock.mockResolvedValueOnce(
+        response(200, { success: true, data: { token: 'new', refreshToken: 'newr' } })
+      );
+      fetchMock.mockResolvedValueOnce(response(200, { success: true, data: { revoked: 1 } }));
+      await expect(api.logoutAll()).resolves.toBe('success');
+      expect(api.getToken()).toBeNull();
+
+      // Refresh rejected: this session is gone, but other devices are unknown.
+      api.setTokens('t', 'r');
+      fetchMock.mockResolvedValueOnce(response(401, { success: false }));
+      fetchMock.mockResolvedValueOnce(response(401, { success: false }));
+      await expect(api.logoutAll()).resolves.toBe('expired');
+      expect(api.getToken()).toBeNull();
+
+      // A refreshed but still-rejected access token is also just expired.
+      api.setTokens('t', 'r');
+      fetchMock.mockResolvedValueOnce(response(401, { success: false }));
+      fetchMock.mockResolvedValueOnce(
+        response(200, { success: true, data: { token: 'new', refreshToken: 'newr' } })
+      );
+      fetchMock.mockResolvedValueOnce(response(401, { success: false }));
+      await expect(api.logoutAll()).resolves.toBe('expired');
+      expect(api.getToken()).toBeNull();
+
+      // Temporary refresh failure keeps the session so a retry can finish.
+      api.setTokens('t', 'r');
+      fetchMock.mockResolvedValueOnce(response(401, { success: false }));
+      fetchMock.mockResolvedValueOnce(response(503, { success: false }));
+      await expect(api.logoutAll()).resolves.toBe('failed');
+      expect(api.getToken()).toBe('t');
+
+      // A failure after a successful refresh also keeps the fresh session.
+      api.setTokens('t', 'r');
+      fetchMock.mockResolvedValueOnce(response(401, { success: false }));
+      fetchMock.mockResolvedValueOnce(
+        response(200, { success: true, data: { token: 'new', refreshToken: 'newr' } })
+      );
+      fetchMock.mockRejectedValueOnce(new Error('offline'));
+      await expect(api.logoutAll()).resolves.toBe('failed');
+      expect(api.getToken()).toBe('new');
+
+      api.setTokens('t', 'r');
+      fetchMock.mockResolvedValueOnce(response(401, { success: false }));
+      fetchMock.mockResolvedValueOnce(
+        response(200, { success: true, data: { token: 'new', refreshToken: 'newr' } })
+      );
+      fetchMock.mockResolvedValueOnce(response(500, { success: false }));
+      await expect(api.logoutAll()).resolves.toBe('failed');
+      expect(api.getToken()).toBe('new');
+    });
+
+    it('accepts guidelines and returns the updated member', async () => {
+      const api = await loadApi();
+      await expect(api.acceptGuidelines('2026-12-01')).resolves.toEqual({
+        success: false,
+        code: 'expired',
+      });
+      api.setTokens('t', 'r');
+      fetchMock.mockResolvedValueOnce(
+        response(200, {
+          success: true,
+          data: {
+            id: 'u1',
+            name: 'Sara',
+            isVerified: true,
+            isDemo: false,
+            guidelinesVersion: '2026-12-01',
+          },
+        })
+      );
+      await expect(api.acceptGuidelines('2026-12-01')).resolves.toMatchObject({
+        success: true,
+        user: { id: 'u1', guidelinesVersion: '2026-12-01' },
+      });
+
+      fetchMock.mockResolvedValueOnce(response(409, { success: false, code: 'GUIDELINES_OUTDATED' }));
+      await expect(api.acceptGuidelines('old')).resolves.toEqual({
+        success: false,
+        code: 'outdated',
+      });
+      fetchMock.mockResolvedValueOnce(response(401, { success: false }));
+      fetchMock.mockResolvedValueOnce(response(401, { success: false }));
+      await expect(api.acceptGuidelines('2026-12-01')).resolves.toEqual({
+        success: false,
+        code: 'expired',
+      });
+      expect(api.getToken()).toBeNull();
+
+      api.setTokens('t2', 'r2');
+      fetchMock.mockResolvedValueOnce(response(401, { success: false }));
+      fetchMock.mockResolvedValueOnce(response(500, { success: false }));
+      await expect(api.acceptGuidelines('2026-12-01')).resolves.toEqual({
+        success: false,
+        code: 'unavailable',
+      });
+      expect(api.getToken(), 'a temporary refresh failure keeps the session').toBe('t2');
+
+      // A later 401 with no refresh credential must expire, not inherit the
+      // previous temporary outcome and leave a dead session behind a dialog.
+      api.setTokens('t3', null);
+      fetchMock.mockResolvedValueOnce(response(401, { success: false }));
+      await expect(api.acceptGuidelines('2026-12-01')).resolves.toEqual({
+        success: false,
+        code: 'expired',
+      });
+      expect(api.getToken()).toBeNull();
+
+      // A successful refresh earns exactly one more attempt. A second 401 ends
+      // the session; a network drop on that attempt keeps it for a retry.
+      api.setTokens('t5', 'r5');
+      fetchMock
+        .mockResolvedValueOnce(response(401, { success: false }))
+        .mockResolvedValueOnce(
+          response(200, { success: true, data: { token: 'fresh', refreshToken: 'r6' } })
+        )
+        .mockResolvedValueOnce(response(401, { success: false }));
+      await expect(api.acceptGuidelines('2026-12-01')).resolves.toEqual({
+        success: false,
+        code: 'expired',
+      });
+      expect(api.getToken()).toBeNull();
+
+      api.setTokens('t6', 'r7');
+      fetchMock
+        .mockResolvedValueOnce(response(401, { success: false }))
+        .mockResolvedValueOnce(
+          response(200, { success: true, data: { token: 'fresh-2', refreshToken: 'r8' } })
+        )
+        .mockRejectedValueOnce(new Error('offline'));
+      await expect(api.acceptGuidelines('2026-12-01')).resolves.toEqual({
+        success: false,
+        code: 'unavailable',
+      });
+      expect(api.getToken(), 'the refreshed session survives a retry failure').toBe(
+        'fresh-2'
+      );
+
+      api.setTokens('t4', 'r4');
+      const malformed = response(200, { success: true });
+      malformed.json = async () => {
+        throw new SyntaxError('bad json');
+      };
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+      fetchMock.mockResolvedValueOnce(malformed);
+      await expect(api.acceptGuidelines('2026-12-01')).resolves.toEqual({
+        success: false,
+        code: 'unavailable',
+      });
+      consoleError.mockRestore();
+
+      // A refresh followed by a normal retry is the ordinary expired-token
+      // path; the updated member is the only success signal.
+      api.setTokens('t7', 'r9');
+      fetchMock
+        .mockResolvedValueOnce(response(401, { success: false }))
+        .mockResolvedValueOnce(
+          response(200, { success: true, data: { token: 'fresh-3', refreshToken: 'r10' } })
+        )
+        .mockResolvedValueOnce(
+          response(200, {
+            success: true,
+            data: {
+              id: 'u1',
+              name: 'Sara',
+              isVerified: true,
+              guidelinesVersion: '2026-12-01',
+            },
+          })
+        );
+      await expect(api.acceptGuidelines('2026-12-01')).resolves.toMatchObject({
+        success: true,
+        user: { id: 'u1', guidelinesVersion: '2026-12-01' },
+      });
+
+      fetchMock.mockResolvedValueOnce(response(500, { success: false }));
+      await expect(api.acceptGuidelines('2026-12-01')).resolves.toEqual({
+        success: false,
+        code: 'unavailable',
+      });
+      fetchMock.mockResolvedValueOnce(response(200, { success: true }));
+      await expect(api.acceptGuidelines('2026-12-01')).resolves.toEqual({
+        success: false,
+        code: 'unavailable',
+      });
+      fetchMock.mockRejectedValueOnce(new Error('offline'));
+      await expect(api.acceptGuidelines('2026-12-01')).resolves.toEqual({
+        success: false,
+        code: 'unavailable',
+      });
     });
 
     it('blocks, unblocks and lists blocked members', async () => {
@@ -1576,10 +2042,14 @@ describe('api client', () => {
         items: [{ id: 'n1', type: 'INVITE_RECEIVED' }],
         unreadCount: 3,
       });
-      fetchMock.mockResolvedValueOnce(response(200, {}));
+      fetchMock.mockResolvedValueOnce(response(200, { success: true }));
       await expect(api.markNotificationRead('n1')).resolves.toBe(true);
-      fetchMock.mockResolvedValueOnce(response(200, {}));
+      fetchMock.mockResolvedValueOnce(response(200, { success: false }));
+      await expect(api.markNotificationRead('n1')).resolves.toBe(false);
+      fetchMock.mockResolvedValueOnce(response(200, { success: true }));
       await expect(api.markAllNotificationsRead()).resolves.toBe(true);
+      fetchMock.mockResolvedValueOnce(response(200, { success: false }));
+      await expect(api.markAllNotificationsRead()).resolves.toBe(false);
       fetchMock.mockResolvedValueOnce(response(500, { success: false }));
       await expect(api.getNotifications()).resolves.toBeNull();
       fetchMock.mockRejectedValueOnce(new Error('offline'));

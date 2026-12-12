@@ -21,6 +21,8 @@ interface UseSessionActionsOptions {
   setIsOnline: Dispatch<SetStateAction<boolean>>;
   setEvents: Dispatch<SetStateAction<EventItem[]>>;
   setInvites: Dispatch<SetStateAction<{ received: InviteItem[]; sent: InviteItem[] }>>;
+  setInvitesError: (failed: boolean) => void;
+  setConversationsError: (failed: boolean) => void;
   setNotifications: Dispatch<SetStateAction<NotificationItem[]>>;
   setUnreadNotifications: (count: number) => void;
   setSelectedUser: Dispatch<SetStateAction<User | null>>;
@@ -29,6 +31,7 @@ interface UseSessionActionsOptions {
   setReportTarget: Dispatch<SetStateAction<ReportTarget | null>>;
   setIsEditProfileOpen: Dispatch<SetStateAction<boolean>>;
   applyNearby: (nearby: NearbyResult | null) => void;
+  setNearbyError: (failed: boolean) => void;
   resetNearby: () => void;
   resetInvites: () => void;
   resetNotifications: () => void;
@@ -49,6 +52,8 @@ export function useSessionActions({
   setIsOnline,
   setEvents,
   setInvites,
+  setInvitesError,
+  setConversationsError,
   setNotifications,
   setUnreadNotifications,
   setSelectedUser,
@@ -57,6 +62,7 @@ export function useSessionActions({
   setReportTarget,
   setIsEditProfileOpen,
   applyNearby,
+  setNearbyError,
   resetNearby,
   resetInvites,
   resetNotifications,
@@ -110,7 +116,10 @@ export function useSessionActions({
         isFeedCurrent: () => authFeedRequest === feedRefreshIdRef.current,
         setEvents,
         applyNearby,
+        setNearbyError,
         setInvites,
+        setInvitesError,
+        setConversationsError,
         setNotifications,
         setUnreadNotifications,
         openConversations,
@@ -150,18 +159,59 @@ export function useSessionActions({
     );
   };
 
-  const handleLogout = async () => {
+  const signOut = async (announceFailure: boolean) => {
     // Cookie mode cannot clear the HttpOnly credential locally. Only paint the
     // signed-out state after the server confirms revocation; otherwise keep the
     // session and report the failure instead of lying to the member.
     const signedOut = await api.logout();
     if (!signedOut) {
-      addToast(t.logoutErrorToast, 'error');
+      // A blocking consent dialog owns its own inline failure, so its sign-out
+      // path must not add a toast hidden behind the overlay.
+      if (announceFailure) addToast(t.logoutErrorToast, 'error');
       return false;
     }
     resetToGuest();
     addToast(t.logoutSuccessToast || 'با موفقیت خارج شدید.');
     return true;
+  };
+
+  const handleLogout = () => signOut(true);
+
+  /** Sign out from the blocking consent dialog; the dialog reports failure. */
+  const handleGuidelinesSignOut = () => signOut(false);
+
+  /** Revoke every session, including this one, then show the signed-out state. */
+  const handleLogoutAll = async () => {
+    const result = await api.logoutAll();
+    if (result === 'failed') return 'failed';
+    resetToGuest();
+    // A 401 proves only this session ended. Never claim the other devices did.
+    addToast(
+      result === 'success' ? t.logoutAllSuccessToast : t.logoutAllExpiredToast
+    );
+    return result;
+  };
+
+  /** Record a fresh acceptance and replace the stale member in shared state. */
+  const handleAcceptGuidelines = async (
+    version: string
+  ): Promise<'success' | 'expired' | 'outdated' | 'failed'> => {
+    const epoch = sessionEpochRef.current;
+    const result = await api.acceptGuidelines(version);
+    // A sign-out or a new sign-in while the request was in flight owns the
+    // session now; a late acceptance must not write into it.
+    if (epoch !== sessionEpochRef.current) return 'failed';
+    if (result.success) {
+      setCurrentUser(result.user);
+      addToast(t.guidelinesAcceptedToast);
+      return 'success';
+    }
+    if (result.code === 'expired') {
+      resetToGuest();
+      addToast(t.guidelinesExpiredToast);
+      return 'expired';
+    }
+    return result.code === 'outdated' ? 'outdated' : 'failed';
   };
 
   // A sibling tab already revoked the shared session. Reset locally without a
@@ -170,5 +220,12 @@ export function useSessionActions({
     resetToGuest();
   };
 
-  return { handleAuthSuccess, handleLogout, handleSessionEnded };
+  return {
+    handleAuthSuccess,
+    handleLogout,
+    handleGuidelinesSignOut,
+    handleLogoutAll,
+    handleAcceptGuidelines,
+    handleSessionEnded,
+  };
 }

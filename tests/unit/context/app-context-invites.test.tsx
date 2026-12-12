@@ -109,17 +109,57 @@ describe('AppProvider invites, profile and moderation', () => {
       await app.handleAcceptInvite('missing');
     });
 
+    // The accepted id is now terminal here. Decline a different invitation so
+    // the test does not ask the server to reverse a committed accept.
+    const secondInvite: InviteItem = {
+      ...pendingInvite,
+      id: 'i2',
+      sender: { ...other, id: 'u3', name: 'Kim' },
+    };
+    vi.mocked(api.getInvites).mockResolvedValueOnce({
+      received: [pendingInvite, secondInvite],
+      sent: [sentInvite],
+    });
+    await act(async () => {
+      await app.refreshInvites();
+    });
+
     const decline = vi.mocked(api.declineInvite);
     decline.mockResolvedValueOnce(false);
     await act(async () => {
-      await app.handleDeclineInvite('i1');
+      await app.handleDeclineInvite('i2');
     });
-    expect(app.invites.received[0].status).toBe('PENDING');
+    expect(app.invites.received.find((invite) => invite.id === 'i2')?.status).toBe(
+      'PENDING'
+    );
     decline.mockResolvedValueOnce(true);
     await act(async () => {
-      await app.handleDeclineInvite('i1');
+      await app.handleDeclineInvite('i2');
     });
-    expect(app.invites.received[0].status).toBe('DECLINED');
+    expect(app.invites.received.find((invite) => invite.id === 'i2')?.status).toBe(
+      'DECLINED'
+    );
+  });
+
+  it('keeps a committed decision when a stale invite snapshot returns PENDING', async () => {
+    await ready();
+    vi.mocked(api.acceptInvite).mockResolvedValueOnce({ success: true });
+    await act(async () => {
+      await app.handleAcceptInvite('i1');
+    });
+    expect(app.invites.received[0].status).toBe('ACCEPTED');
+    expect(app.pendingInvitesCount).toBe(0);
+
+    vi.mocked(api.getInvites).mockResolvedValueOnce({
+      received: [{ ...pendingInvite, status: 'PENDING' }],
+      sent: [{ ...sentInvite, status: 'PENDING' }],
+    });
+    await act(async () => {
+      await app.refreshInvites();
+    });
+
+    expect(app.invites.received[0].status).toBe('ACCEPTED');
+    expect(app.pendingInvitesCount).toBe(0);
   });
 
   it('refreshes the feed card after accepting an EVENT invite', async () => {
@@ -453,6 +493,37 @@ describe('AppProvider invites, profile and moderation', () => {
       await app.handleBlockUser('u2', true);
     });
     expect(app.conversations[0]).toMatchObject({ isBlocked: false, blockedByMe: false });
+  });
+
+  it('marks one notification read only after the server confirms it', async () => {
+    await ready();
+    const mark = vi.mocked(api.markNotificationRead);
+
+    expect(app.unreadNotificationsCount).toBe(1);
+    mark.mockResolvedValueOnce(false);
+    let saved = true;
+    await act(async () => {
+      saved = await app.markNotificationRead('n1');
+    });
+    expect(saved).toBe(false);
+    expect(app.notifications[0].readAt).toBeNull();
+    expect(app.unreadNotificationsCount).toBe(1);
+
+    mark.mockResolvedValueOnce(true);
+    await act(async () => {
+      saved = await app.markNotificationRead('n1');
+    });
+    expect(saved).toBe(true);
+    expect(app.notifications[0].readAt).toEqual(expect.any(String));
+    expect(app.unreadNotificationsCount).toBe(0);
+
+    // A read row, or an id that is no longer in the capped list, is a no-op.
+    mark.mockClear();
+    await act(async () => {
+      await app.markNotificationRead('n1');
+      await app.markNotificationRead('missing');
+    });
+    expect(mark).not.toHaveBeenCalled();
   });
 
   it('reports targets and updates notification read state', async () => {

@@ -38,7 +38,7 @@ export const EventCard: React.FC<EventCardProps> = ({
   const isLive = !isCancelled && isEventLive(event);
   const liveLabel = lang === 'fa' ? 'در حال برگزاری' : lang === 'sv' ? 'Pågår' : 'Happening now';
   const endedStamp = (
-    <span className="stamp border-ink/15 text-ink/60">
+    <span className="stamp border-ink/15 text-ink/75">
       {lang === 'fa' ? 'برگزار شد' : lang === 'sv' ? 'Avslutat' : 'Ended'}
     </span>
   );
@@ -109,7 +109,7 @@ export const EventCard: React.FC<EventCardProps> = ({
           type="button"
           disabled
           aria-label={`${blockedLabel} — ${event.title}`}
-          className={`inline-flex cursor-not-allowed items-center gap-1.5 rounded-[8px] border border-line bg-raised font-bold text-ink/50 ${
+          className={`inline-flex min-h-11 cursor-not-allowed items-center gap-1.5 rounded-[8px] border border-line bg-raised font-bold text-ink/50 lg:min-h-0 ${
             compact ? 'px-3 py-1.5 text-[11px]' : 'px-3.5 py-1.5 text-[11px]'
           }`}
         >
@@ -122,7 +122,7 @@ export const EventCard: React.FC<EventCardProps> = ({
       <button
         onClick={handleRsvp}
         aria-label={`${isGoing ? t.going : t.join} — ${event.title}`}
-        className={`inline-flex items-center gap-1.5 rounded-[8px] font-bold transition ${
+        className={`inline-flex min-h-11 items-center gap-1.5 rounded-[8px] font-bold transition lg:min-h-0 ${
           compact ? 'px-3 py-1.5 text-[11px]' : 'px-3.5 py-1.5 text-[11px]'
         } ${
           isGoing
@@ -173,10 +173,10 @@ export const EventCard: React.FC<EventCardProps> = ({
             </div>
 
             <h3 className="mt-2 line-clamp-1 text-[14px] font-bold text-ink transition group-hover:text-brand">
-              <button type="button" onClick={openDetailsFromTitle} className="text-start">
+              <button type="button" onClick={openDetailsFromTitle} className="min-h-11 text-start">
                 {event.title}
-              </button>
-            </h3>
+                          </button>
+          </h3>
 
             <div className="mt-1 flex items-center gap-1.5 text-[11px] text-ink/70">
               <Calendar className="h-3 w-3 shrink-0 text-ink/65" />
@@ -246,7 +246,7 @@ export const EventCard: React.FC<EventCardProps> = ({
           )}
         </p>
         <h3 className="mt-1.5 line-clamp-2 text-[15px] font-bold leading-6 text-ink transition group-hover:text-brand">
-          <button type="button" onClick={openDetailsFromTitle} className="text-start">
+          <button type="button" onClick={openDetailsFromTitle} className="min-h-11 text-start">
             {event.title}
           </button>
         </h3>

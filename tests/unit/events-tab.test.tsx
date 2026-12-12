@@ -47,6 +47,91 @@ describe('EventsTab', () => {
     api.isOnline = false;
   });
 
+  it('offers a working retry when the offline feed has no rows', async () => {
+    api.isOnline = false;
+    const { getEventsPage: page } = await renderTab([]);
+    expect(screen.getByText(/Events cannot be loaded/)).toBeInTheDocument();
+
+    page.mockResolvedValueOnce({
+      data: [makeEvent({ id: 'recovered', title: 'Recovered event' })],
+      nextCursor: null,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Recovered event')).toBeInTheDocument();
+    expect(page).toHaveBeenLastCalledWith(
+      expect.objectContaining({ scope: 'upcoming', limit: 50 })
+    );
+
+    api.isOnline = true;
+  });
+
+  it('keeps the offline retry usable when the retry itself fails', async () => {
+    api.isOnline = false;
+    const { getEventsPage: page } = await renderTab([]);
+    page.mockResolvedValueOnce(null);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled()
+    );
+    expect(screen.getByText(/Events cannot be loaded/)).toBeInTheDocument();
+
+    api.isOnline = true;
+  });
+
+  it.each([
+    ['fa', 'به‌روزرسانی رویدادها ناموفق بود.'],
+    ['sv', 'Det gick inte att uppdatera evenemangen.'],
+    ['en', 'Could not refresh events.'],
+  ] as const)('keeps stale rows and says the refresh failed in %s', async (lang, alertText) => {
+    api.isOnline = true;
+    const event = makeEvent({ title: 'Still visible' });
+    const { getEventsPage: page } = await renderTab([event], { lang });
+    page.mockResolvedValue(null);
+
+    fireEvent.change(screen.getByRole('searchbox'), {
+      target: { value: 'offline-search' },
+    });
+
+    expect(await screen.findByText(new RegExp(alertText), undefined, { timeout: 2000 })).toBeInTheDocument();
+    expect(screen.getByText('Still visible')).toBeInTheDocument();
+  });
+
+  it('does not call an empty failed feed a successful no-match search', async () => {
+    api.isOnline = true;
+    const { getEventsPage: page } = await renderTab([]);
+    page.mockResolvedValue(null);
+
+    fireEvent.change(screen.getByRole('searchbox'), {
+      target: { value: 'offline-search' },
+    });
+
+    expect(await screen.findByText(/Events cannot be loaded/, undefined, { timeout: 2000 })).toBeInTheDocument();
+    expect(screen.getByText(/Events cannot be loaded/).closest('[role="alert"]')).not.toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(screen.queryByText('No events match this search.')).not.toBeInTheDocument();
+  });
+
+  it('ignores a filter response whose effect was cancelled', async () => {
+    api.isOnline = true;
+    const { getEventsPage: page } = await renderTab([makeEvent({ title: 'Current' })]);
+    let resolveFirst: ((value: { data: ReturnType<typeof makeEvent>[]; nextCursor: null }) => void) | undefined;
+    page.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveFirst = resolve;
+      }) as ReturnType<typeof api.getEventsPage>
+    );
+
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'first' } });
+    await waitFor(() => expect(page).toHaveBeenCalledTimes(1), { timeout: 1500 });
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'second' } });
+    resolveFirst?.({ data: [makeEvent({ id: 'stale', title: 'Stale response' })], nextCursor: null });
+
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(screen.queryByText('Stale response')).not.toBeInTheDocument();
+    expect(page).toHaveBeenCalledTimes(2);
+  });
+
   it('queries by search, city, category and archive scope', async () => {
     const { getEventsPage: page } = await renderTab([makeEvent({ title: 'Initial event' })]);
     page.mockResolvedValue({
@@ -392,8 +477,8 @@ describe('EventsTab', () => {
   });
 
   it.each([
-    ['fa', 'رویدادی با این مشخصات یافت نشد.', 'هنوز رویداد گذشته‌ای در آرشیو نیست.', 'فهرست رویدادها در دسترس نیست. اتصال به سرور را بررسی کنید.'],
-    ['sv', 'Inga evenemang matchade.', 'Arkivet är tomt ännu.', 'Evenemangen kan inte laddas just nu. Kontrollera anslutningen.'],
+    ['fa', 'رویدادی با این مشخصات یافت نشد.', 'هنوز رویداد گذشته‌ای در آرشیو نیست.', 'فهرست رویدادها در دسترس نیست. دوباره تلاش کنید.'],
+    ['sv', 'Inga evenemang matchade.', 'Arkivet är tomt ännu.', 'Evenemangen kan inte laddas just nu. Försök igen.'],
   ] as const)('renders every empty feed message in %s', async (lang, upcoming, past, offline) => {
     api.isOnline = true;
     const online = await renderTab([], { lang });

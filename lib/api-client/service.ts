@@ -87,6 +87,10 @@ export class ApiService extends ApiTransport {
     return this.authClient.requestEmailChange(newEmail, currentPassword, lang);
   }
 
+  changePassword(currentPassword: string, newPassword: string) {
+    return this.authClient.changePassword(currentPassword, newPassword);
+  }
+
   verifyEmail(token: string) {
     return this.authClient.verifyEmail(token);
   }
@@ -97,6 +101,10 @@ export class ApiService extends ApiTransport {
 
   logout() {
     return this.authClient.logout();
+  }
+
+  logoutAll() {
+    return this.authClient.logoutAll();
   }
 
   acceptGuidelines(version: string) {

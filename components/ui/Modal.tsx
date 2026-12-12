@@ -9,6 +9,8 @@ interface ModalProps {
   label?: string;
   /** id of the visible heading inside the dialog. */
   labelledBy?: string;
+  /** id of the visible explanation that describes the dialog. */
+  describedBy?: string;
   children: React.ReactNode;
   panelClassName?: string;
   overlayClassName?: string;
@@ -17,6 +19,13 @@ interface ModalProps {
 
 const FOCUSABLE =
   'button:not([disabled]),[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+
+/**
+ * Open dialogs, oldest first. A nested dialog (report over an event, invite
+ * over a profile) must own Escape and Tab; otherwise one key closes both and
+ * both focus traps fight.
+ */
+const modalStack: HTMLElement[] = [];
 
 /**
  * Shared dialog shell: scrim, paper card, focus trap, Escape/backdrop close and
@@ -28,6 +37,7 @@ export const Modal: React.FC<ModalProps> = ({
   onClose,
   label,
   labelledBy,
+  describedBy,
   children,
   panelClassName = '',
   overlayClassName = '',
@@ -47,14 +57,21 @@ export const Modal: React.FC<ModalProps> = ({
     restoreRef.current = document.activeElement as HTMLElement | null;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    const panel = panelRef.current!;
+    modalStack.push(panel);
+    const isTop = () => modalStack[modalStack.length - 1] === panel;
 
     const focusTimer = window.setTimeout(() => {
       const panel = panelRef.current;
+      // A failed async submit can focus its inline alert before this timer.
+      // Do not steal that focus back to the first control.
+      if (panel?.contains(document.activeElement)) return;
       const firstFocusable = panel?.querySelector<HTMLElement>(FOCUSABLE);
       (firstFocusable ?? panel)?.focus();
     }, 20);
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (!isTop()) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         onCloseRef.current();
@@ -95,7 +112,10 @@ export const Modal: React.FC<ModalProps> = ({
       window.clearTimeout(focusTimer);
       document.removeEventListener('keydown', handleKeyDown);
       document.body.style.overflow = previousOverflow;
-      restoreRef.current?.focus?.();
+      const wasTop = isTop();
+      modalStack.splice(modalStack.lastIndexOf(panel), 1);
+      // Closing a lower dialog while a child is open must not steal focus.
+      if (wasTop) restoreRef.current?.focus?.();
     };
   }, [open]);
 
@@ -113,6 +133,7 @@ export const Modal: React.FC<ModalProps> = ({
         aria-modal="true"
         aria-label={labelledBy ? undefined : label}
         aria-labelledby={labelledBy}
+        aria-describedby={describedBy}
         className={`relative my-auto w-full rounded-2xl border border-line bg-surface shadow-2xl outline-none ${panelClassName}`}
         onClick={(event) => event.stopPropagation()}
       >

@@ -1,6 +1,11 @@
 export { ApiService, api } from './service';
 export { AUTH_ACCESS_KEY } from './core';
-export type { ApiRequestOptions, RefreshTransport } from './core';
+export type {
+  ApiConnectionState,
+  ApiRateLimit,
+  ApiRequestOptions,
+  RefreshTransport,
+} from './core';
 export {
   ApiError,
   ApiNetworkError,

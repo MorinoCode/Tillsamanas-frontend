@@ -123,7 +123,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
           type="button"
           onClick={onClose}
           aria-label={copy.close}
-          className="flex h-7 w-7 items-center justify-center rounded-full bg-raised text-ink/70 hover:text-ink"
+          className="flex h-11 w-11 items-center justify-center rounded-full bg-raised text-ink/70 hover:text-ink"
         >
           <X className="h-4 w-4" />
         </button>
@@ -142,7 +142,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
             {Object.entries(REPORT_REASON_LABELS).map(([value, labels]) => (
               <label
                 key={value}
-                className={`flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-2 text-[11px] ${
+                className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-2 text-[11px] ${
                   reason === value
                     ? 'border-brand bg-brand-wash text-ink'
                     : 'border-line bg-surface text-ink/75'
@@ -184,13 +184,13 @@ export const ReportModal: React.FC<ReportModalProps> = ({
         )}
 
         <div className="flex gap-2">
-          <button type="button" onClick={onClose} className="btn-ghost flex-1 py-2 text-xs">
+          <button type="button" onClick={onClose} className="btn-ghost min-h-11 flex-1 py-2 text-xs">
             {copy.cancel}
           </button>
           <button
             type="submit"
             disabled={sending}
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-berry px-3 py-2 text-xs font-bold text-white transition hover:bg-berry/90 disabled:opacity-50"
+            className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-berry px-3 py-2 text-xs font-bold text-white transition hover:bg-berry/90 disabled:opacity-50"
           >
             {sending && <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
             {copy.submit}

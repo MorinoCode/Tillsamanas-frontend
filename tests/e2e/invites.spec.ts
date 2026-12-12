@@ -38,12 +38,19 @@ test('a member accepts one invite and declines another on the invites screen', a
   const toDecline = await planInvite(otherSender, 'Note for decline');
 
   await useSession(page, recipient);
-  const feed = page.waitForResponse(
+  const receivedFeed = page.waitForResponse(
     (response) =>
-      response.url().includes('/api/v1/invites') && response.request().method() === 'GET'
+      response.request().method() === 'GET' &&
+      response.url().includes('/api/v1/invites?type=received')
+  );
+  const sentFeed = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'GET' &&
+      response.url().includes('/api/v1/invites?type=sent')
   );
   await page.goto('/en/invites');
-  await feed.catch(() => undefined);
+  const staleReceived = await (await receivedFeed).json();
+  const staleSent = await (await sentFeed).json();
 
   const card = (note: string) => page.getByTestId('invite-card').filter({ hasText: note }).last();
 
@@ -70,8 +77,64 @@ test('a member accepts one invite and declines another on the invites screen', a
   await expect(declineCard.getByText('Declined', { exact: true })).toBeVisible();
   await expect(declineCard.getByRole('button', { name: 'Decline', exact: true })).toHaveCount(0);
 
+  // The server has committed both decisions, but an invite snapshot already in
+  // flight can still contain the old PENDING rows. A new invitation wakes the
+  // recipient socket, which refreshes invites. The committed decisions must
+  // survive that stale snapshot and a later remount of the tab.
+  await page.route('**/api/v1/invites*', async (route) => {
+    const request = route.request();
+    if (request.method() !== 'GET') {
+      await route.continue();
+      return;
+    }
+    const type = new URL(request.url()).searchParams.get('type');
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(type === 'sent' ? staleSent : staleReceived),
+    });
+  });
+  try {
+    const refresh = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'GET' &&
+        response.url().includes('/api/v1/invites')
+    );
+    const nudge = await request.post(`${API}/invites`, {
+      headers: bearer(otherSender),
+      data: {
+        recipientId: recipient.user.id,
+        type: 'PLAN',
+        planType: 'FIKA',
+        planWhen: 'Friday',
+        planLocation: 'Cafe',
+        planNote: 'Refresh after decisions',
+      },
+    });
+    expect(nudge.status(), 'a new invitation wakes the invite refresh').toBe(201);
+    expect((await refresh).status(), 'the stale refresh reaches the tab').toBe(200);
+    await expect(acceptCard.getByText(/Accepted/)).toBeVisible();
+    await expect(declineCard.getByText('Declined', { exact: true })).toBeVisible();
+
+    await page.getByRole('link', { name: 'Events', exact: true }).first().click();
+    await expect(page).toHaveURL(/\/en\/events$/);
+    await page.getByRole('link', { name: 'Invites', exact: true }).first().click();
+    await expect(page).toHaveURL(/\/en\/invites$/);
+    const acceptedAfterRemount = card('Note for accept');
+    const declinedAfterRemount = card('Note for decline');
+    await expect(acceptedAfterRemount.getByText(/Accepted/)).toBeVisible();
+    await expect(declinedAfterRemount.getByText('Declined', { exact: true })).toBeVisible();
+    await expect(
+      acceptedAfterRemount.getByRole('button', { name: 'Accept', exact: true })
+    ).toHaveCount(0);
+  } finally {
+    await page.unroute('**/api/v1/invites*');
+  }
+
   // The accepted row opens the conversation the API unlocked.
-  await acceptCard.getByRole('button', { name: 'Chat', exact: true }).click();
+  await card('Note for accept')
+    .getByRole('button', { name: 'Chat', exact: true })
+    .click();
   await expect(page).toHaveURL(/\/en\/chat$/);
   await expect(page.getByText(sender.user.name).first()).toBeVisible({ timeout: 15_000 });
 

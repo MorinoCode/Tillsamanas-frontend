@@ -32,6 +32,34 @@ export const NOTIFICATIONS_EMPTY: Record<Language, string> = {
   en: 'No notifications yet.',
 };
 
+export const NOTIFICATION_UPDATE_FAILED: Record<Language, string> = {
+  fa: 'وضعیت اعلان ذخیره نشد. اتصال را بررسی کنید و دوباره تلاش کنید.',
+  sv: 'Det gick inte att uppdatera aviseringen. Kontrollera anslutningen och försök igen.',
+  en: 'Could not update the notification. Check your connection and try again.',
+};
+
+export const NOTIFICATION_OPENING: Record<Language, string> = {
+  fa: 'در حال باز کردن اعلان…',
+  sv: 'Öppnar aviseringen…',
+  en: 'Opening notification…',
+};
+
+export const NOTIFICATION_UNREAD: Record<Language, string> = {
+  fa: 'خوانده‌نشده',
+  sv: 'Oläst',
+  en: 'Unread',
+};
+
+/** The bell name stays stable; the count is its accessible description. */
+export function notificationsUnreadDescription(
+  lang: Language,
+  count: number
+): string {
+  if (lang === 'fa') return `${count} اعلان خوانده‌نشده`;
+  if (lang === 'sv') return `${count} olästa aviseringar`;
+  return `${count} unread notification${count === 1 ? '' : 's'}`;
+}
+
 export const NOTIFICATION_TEXT: Record<NotificationType, Record<Language, Copy>> = {
   EVENT_CANCELLED: {
     fa: (data) => `«${data.title || 'رویداد'}» لغو شد`,

@@ -18,6 +18,7 @@ const COPY: Record<Language, {
   short: string;
   mismatch: string;
   invalidLink: string;
+  rate: string;
   failed: string;
   done: string;
   signIn: string;
@@ -31,6 +32,7 @@ const COPY: Record<Language, {
     short: 'رمز باید حداقل ۸ کاراکتر باشد.',
     mismatch: 'دو رمز یکسان نیستند.',
     invalidLink: 'این لینک معتبر یا منقضی شده است. لینک تازه بگیرید.',
+    rate: 'درخواست‌های زیادی فرستاده شد. کمی صبر کنید و سپس دوباره تلاش کنید.',
     failed: 'ذخیرهٔ رمز ناموفق بود. دوباره تلاش کنید.',
     done: 'رمز تازه ذخیره شد. حالا با آن وارد شوید.',
     signIn: 'ورود با رمز تازه',
@@ -44,6 +46,7 @@ const COPY: Record<Language, {
     short: 'Lösenordet måste vara minst 8 tecken.',
     mismatch: 'Lösenorden matchar inte.',
     invalidLink: 'Länken är ogiltig eller har gått ut. Begär en ny.',
+    rate: 'För många förfrågningar. Vänta en stund och försök igen.',
     failed: 'Det gick inte att spara lösenordet. Försök igen.',
     done: 'Lösenordet är sparat. Logga in med det nya lösenordet.',
     signIn: 'Logga in',
@@ -57,6 +60,7 @@ const COPY: Record<Language, {
     short: 'Password must be at least 8 characters.',
     mismatch: 'The passwords do not match.',
     invalidLink: 'This link is invalid or expired. Request a new one.',
+    rate: 'Too many requests. Wait a moment, then try again.',
     failed: 'Could not save the password. Please try again.',
     done: 'Password saved. Sign in with the new one.',
     signIn: 'Sign in',
@@ -97,6 +101,7 @@ export function ResetPasswordView() {
     const result = await api.resetPassword(activeToken, password);
     setIsLoading(false);
     if (result.success) setDone(true);
+    else if (api.isRateLimited('/auth/reset-password')) setError(copy.rate);
     else setError(result.message?.includes('invalid') ? copy.invalidLink : copy.failed);
   };
 
@@ -179,7 +184,7 @@ export function ResetPasswordView() {
             <button
               type="submit"
               disabled={isLoading || !token}
-              className="w-full py-3 rounded-xl btn-primary text-ink text-xs font-bold shadow-md shadow-ink/10 transition flex items-center justify-center gap-2 disabled:opacity-50"
+              className="w-full min-h-11 py-3 rounded-xl btn-primary text-ink text-xs font-bold shadow-md shadow-ink/10 transition flex items-center justify-center gap-2 disabled:opacity-50"
             >
               {isLoading ? (
                 <RefreshCw className="w-4 h-4 animate-spin" aria-hidden="true" />

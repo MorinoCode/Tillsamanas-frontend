@@ -6,6 +6,17 @@ import type {
 } from '@/lib/types';
 
 /**
+ * A blocking consent dialog has no trigger to restore focus to at boot. Move
+ * focus to the page heading after it closes; every signed-in page has one.
+ */
+export function focusMainHeading(): void {
+  const heading = document.querySelector<HTMLElement>('main h1');
+  if (!heading) return;
+  heading.tabIndex = -1;
+  heading.focus({ preventScroll: true });
+}
+
+/**
  * Apply an async detail refresh only while the same event is still open: a slow
  * `getEventById` must never resurrect the dialog after the member closed it or
  * moved to another event (which also left an invisible scrim over the feed).

@@ -44,7 +44,7 @@ export const MobileNav: React.FC = () => {
   return (
     <nav
       aria-label={t.mainNavigation}
-      className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-line bg-paper/95 px-2 py-1.5 shadow-lg backdrop-blur-lg md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-line bg-paper/95 px-2 py-1.5 shadow-lg backdrop-blur-lg lg:hidden"
     >
       {navItems.map((item) => {
         const Icon = item.icon;

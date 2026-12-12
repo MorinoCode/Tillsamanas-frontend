@@ -26,13 +26,13 @@ export function EventsPageView() {
               <Sparkles className="h-4 w-4" aria-hidden="true" />
             </span>
             <div>
-              <h2 className="text-sm font-bold text-ink">
+              <p className="text-sm font-bold text-ink">
                 {lang === 'fa'
                   ? 'در حال مشاهده عمومی فهرست رویدادهای سوئد هستید'
                   : lang === 'sv'
                     ? 'Du ser det publika evenemangslistan'
                     : 'Browsing public events in Sweden'}
-              </h2>
+              </p>
               <p className="mt-1 text-xs leading-6 text-ink/70">
                 {lang === 'fa'
                   ? 'برای ثبت حضور در ایونت‌ها، مشاهده افراد نزدیک، ارسال دعوت‌نامه یا میزبانی ایونت جدید وارد حساب خود شوید.'
@@ -43,12 +43,15 @@ export function EventsPageView() {
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <button onClick={() => openAuthModal('login')} className="btn-ghost bg-surface px-4 py-2 text-xs">
+            <button
+              onClick={() => openAuthModal('login')}
+              className="btn-ghost min-h-11 bg-surface px-4 py-2 text-xs"
+            >
               {t.login}
             </button>
             <button
               onClick={() => openAuthModal('register')}
-              className="btn-primary px-4 py-2 text-xs"
+              className="btn-primary min-h-11 px-4 py-2 text-xs"
             >
               <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t.register}</span>
@@ -82,7 +85,7 @@ export function EventsPageView() {
         {isAuthenticated && (
           <button
             onClick={openCreateEvent}
-            className="btn-primary self-start px-5 py-2.5 text-xs sm:self-end"
+            className="btn-primary hidden self-start px-5 py-2.5 text-xs sm:inline-flex sm:self-end lg:hidden"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             <span>

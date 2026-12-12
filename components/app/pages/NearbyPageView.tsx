@@ -7,8 +7,17 @@ import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { Compass } from 'lucide-react';
 
 export function NearbyPageView() {
-  const { nearbyUsers, locationUnknown, openUserProfile, openInviteToEvent, openSuggestPlan, lang, t } =
-    useApp();
+  const {
+    nearbyUsers,
+    locationUnknown,
+    nearbyError,
+    openUserProfile,
+    openInviteToEvent,
+    openSuggestPlan,
+    refreshNearby,
+    lang,
+    t,
+  } = useApp();
 
   return (
     <ProtectedRoute>
@@ -40,6 +49,8 @@ export function NearbyPageView() {
           onInviteToEvent={openInviteToEvent}
           onSuggestPlan={openSuggestPlan}
           locationUnknown={locationUnknown}
+          loadError={nearbyError}
+          onRefresh={refreshNearby}
           lang={lang}
         />
       </div>

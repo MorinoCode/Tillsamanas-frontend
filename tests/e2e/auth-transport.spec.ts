@@ -73,7 +73,12 @@ test('the login form distinguishes rate limit, suspension and offline failures',
   mode = 'suspended';
   await submit.click();
   await expect(
-    page.locator('div[role="alert"]').filter({ hasText: 'This account is suspended. Contact support.' })
+    page
+      .locator('div[role="alert"]')
+      .filter({
+        hasText:
+          'This account is suspended. Check the account email for a review link.',
+      })
   ).toBeVisible();
 
   mode = 'offline';

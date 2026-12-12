@@ -3,6 +3,7 @@ import {
   countPendingInvites,
   countUnreadMessages,
   countUnreadNotifications,
+  focusMainHeading,
   mergeSelectedEvent,
   sortEventsByStart,
 } from '@/context/app/helpers';
@@ -30,6 +31,21 @@ describe('app helpers', () => {
       'later',
     ]);
     expect(input.map((event) => event.id)).toEqual(['later', 'sooner']);
+  });
+
+  it('focuses the page heading and tolerates a page with none', () => {
+    const main = document.createElement('main');
+    const heading = document.createElement('h1');
+    heading.textContent = 'Events';
+    main.appendChild(heading);
+    document.body.appendChild(main);
+
+    focusMainHeading();
+    expect(heading).toHaveAttribute('tabindex', '-1');
+    expect(heading).toHaveFocus();
+
+    main.remove();
+    expect(() => focusMainHeading()).not.toThrow();
   });
 
   it('counts only pending invites and unread items', () => {

@@ -43,6 +43,8 @@ interface EventDetailModalProps {
   /** Private address and details belong to signed-in viewers only. */
   viewerIsAuthenticated: boolean;
   lang: Language;
+  /** Offline/rate notice, inside the dialog so its retry stays focusable. */
+  notice?: React.ReactNode;
 }
 
 export const EventDetailModal: React.FC<EventDetailModalProps> = ({
@@ -57,6 +59,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
   onDecideAttendee,
   viewerIsAuthenticated,
   lang,
+  notice,
 }) => {
   const [calendarBusy, setCalendarBusy] = useState(false);
   const [calendarError, setCalendarError] = useState(false);
@@ -208,6 +211,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
       labelledBy="event-detail-title"
       panelClassName="max-w-lg max-h-[90vh] overflow-y-auto animate-scale-up"
     >
+        {notice}
         {/* Banner Image */}
         <div className="relative h-56 w-full bg-ink/10">
           <Image
@@ -221,9 +225,9 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
           <button
             onClick={onClose}
             aria-label={lang === 'fa' ? 'بستن' : lang === 'sv' ? 'Stäng' : 'Close'}
-            className="absolute top-4 end-4 w-9 h-9 rounded-full bg-ink/50 backdrop-blur-md text-paper/85 hover:text-paper flex items-center justify-center transition"
+            className="absolute top-4 end-4 flex h-11 w-11 items-center justify-center rounded-full bg-ink/50 text-paper/85 backdrop-blur-md transition hover:text-paper"
           >
-            <X className="w-5 h-5" />
+            <X className="h-5 w-5" aria-hidden="true" />
           </button>
           <span className="stamp absolute bottom-4 start-4 border-ink/15 bg-paper/95 text-ink">
             {categoryLabel(event.category, lang)}
@@ -318,7 +322,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
             type="button"
             onClick={handleCalendar}
             disabled={calendarBusy}
-            className="mb-6 inline-flex items-center gap-1.5 text-xs font-bold text-brand hover:underline disabled:opacity-60"
+            className="mb-4 inline-flex min-h-11 items-center gap-1.5 text-xs font-bold text-brand hover:underline disabled:opacity-60"
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
             {lang === 'fa'

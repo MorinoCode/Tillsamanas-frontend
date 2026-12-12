@@ -168,6 +168,68 @@ describe('Modal', () => {
     expect(middle).toHaveFocus();
   });
 
+  it('lets only the top of nested dialogs handle Escape and restores focus below it', () => {
+    vi.useFakeTimers();
+    const outerClose = vi.fn();
+    const innerClose = vi.fn();
+    const tree = (innerOpen: boolean) => (
+      <>
+        <Modal open onClose={outerClose} label="Outer">
+          <button>Outer action</button>
+        </Modal>
+        {innerOpen && (
+          <Modal open onClose={innerClose} label="Inner">
+            <button>Inner action</button>
+          </Modal>
+        )}
+      </>
+    );
+
+    const { rerender } = render(tree(false));
+    act(() => vi.advanceTimersByTime(25));
+    expect(screen.getByRole('button', { name: 'Outer action' })).toHaveFocus();
+
+    rerender(tree(true));
+    act(() => vi.advanceTimersByTime(25));
+    expect(screen.getByRole('button', { name: 'Inner action' })).toHaveFocus();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(innerClose).toHaveBeenCalledTimes(1);
+    expect(outerClose).not.toHaveBeenCalled();
+
+    rerender(tree(false));
+    expect(screen.getByRole('button', { name: 'Outer action' })).toHaveFocus();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(outerClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the top dialog focused when a lower dialog closes first', () => {
+    vi.useFakeTimers();
+    const innerClose = vi.fn();
+    const tree = (outerOpen: boolean) => (
+      <>
+        {outerOpen && (
+          <Modal open onClose={vi.fn()} label="Lower">
+            <button>Lower action</button>
+          </Modal>
+        )}
+        <Modal open onClose={innerClose} label="Upper">
+          <button>Upper action</button>
+        </Modal>
+      </>
+    );
+
+    const { rerender } = render(tree(true));
+    act(() => vi.advanceTimersByTime(25));
+    const upper = screen.getByRole('button', { name: 'Upper action' });
+    expect(upper).toHaveFocus();
+
+    rerender(tree(false));
+    expect(upper).toHaveFocus();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(innerClose).toHaveBeenCalledTimes(1);
+  });
+
   it('honours closeOnBackdrop false and labelledBy', () => {
     const onClose = vi.fn();
     render(

@@ -26,11 +26,14 @@ interface UseSessionBootstrapOptions {
   setIsOnline: Dispatch<SetStateAction<boolean>>;
   setEvents: Dispatch<SetStateAction<EventItem[]>>;
   setInvites: Dispatch<SetStateAction<{ received: InviteItem[]; sent: InviteItem[] }>>;
+  setInvitesError: (failed: boolean) => void;
+  setConversationsError: (failed: boolean) => void;
   setSelectedEvent: Dispatch<SetStateAction<EventItem | null>>;
   setMessagesMap: Dispatch<SetStateAction<Record<string, ChatMessage[]>>>;
   setNotifications: Dispatch<SetStateAction<NotificationItem[]>>;
   setUnreadNotifications: (count: number) => void;
   applyNearby: (nearby: NearbyResult | null) => void;
+  setNearbyError: (failed: boolean) => void;
   resetNearby: () => void;
   resetInvites: () => void;
   resetNotifications: () => void;
@@ -60,11 +63,14 @@ export function useSessionBootstrap({
   setIsOnline,
   setEvents,
   setInvites,
+  setInvitesError,
+  setConversationsError,
   setSelectedEvent,
   setMessagesMap,
   setNotifications,
   setUnreadNotifications,
   applyNearby,
+  setNearbyError,
   resetNearby,
   resetInvites,
   resetNotifications,
@@ -129,7 +135,10 @@ export function useSessionBootstrap({
           isFeedCurrent: () => feedRequest === feedRefreshIdRef.current,
           setEvents,
           applyNearby,
+          setNearbyError,
           setInvites,
+          setInvitesError,
+          setConversationsError,
           setNotifications,
           setUnreadNotifications,
           openConversations,

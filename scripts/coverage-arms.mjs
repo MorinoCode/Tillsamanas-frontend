@@ -27,7 +27,7 @@ const CHECK = process.argv.includes('--check');
 const EXCLUDED = [
   {
     file: 'components/auth/LoginView.tsx',
-    line: 78,
+    line: 81,
     hint: 'next',
     reason:
       'Effects never run during server rendering, and in the browser `window` is always defined; the else path cannot execute.',

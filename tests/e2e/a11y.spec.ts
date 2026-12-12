@@ -73,6 +73,13 @@ test('the profile menu is a real disclosure: aria-expanded, Escape, focus return
   test.skip(register.status() !== 201, 'API is not running; start the backend to test the menu');
   const { token } = (await register.json()).data;
 
+  // A registered account without a city is mid-onboarding, and that dialog
+  // covers the header by design. Finish onboarding through the API first.
+  await request.put(`${api}/users/me`, {
+    headers: { Authorization: `Bearer ${token}` },
+    data: { city: 'Stockholm' },
+  });
+
   await page.addInitScript((value) => {
     window.localStorage.setItem('tills_token', value);
   }, token);

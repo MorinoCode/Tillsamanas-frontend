@@ -36,7 +36,8 @@ const COPY: Record<Language, {
     nameRequired: 'نام و نام‌خانوادگی وارد کنید.',
     ageInvalid: 'سن باید بین ۱۶ تا ۹۹ سال باشد.',
     createFailed: 'خطا در ایجاد حساب کاربری.',
-    accountSuspended: 'این حساب تعلیق شده است. با پشتیبانی تماس بگیرید.',
+    accountSuspended:
+      'این حساب تعلیق شده است. ایمیل این حساب را برای لینک درخواست بازبینی بررسی کنید.',
     rateLimited: 'تلاش‌های زیادی انجام شد. کمی بعد دوباره تلاش کنید.',
     emailTaken: 'حسابی با این ایمیل وجود دارد. وارد شوید.',
     passwordHint: 'حداقل ۸ کاراکتر',
@@ -52,7 +53,8 @@ const COPY: Record<Language, {
     nameRequired: 'Ange ditt för- och efternamn.',
     ageInvalid: 'Åldern måste vara mellan 16 och 99.',
     createFailed: 'Det gick inte att skapa kontot.',
-    accountSuspended: 'Kontot är avstängt. Kontakta supporten.',
+    accountSuspended:
+      'Kontot är avstängt. Kontrollera kontots e-post för en länk till omprövning.',
     rateLimited: 'För många försök. Försök igen om en stund.',
     emailTaken: 'Det finns redan ett konto med den här adressen. Logga in.',
     passwordHint: 'Minst 8 tecken',
@@ -68,7 +70,8 @@ const COPY: Record<Language, {
     nameRequired: 'Please enter your full name.',
     ageInvalid: 'Age must be between 16 and 99.',
     createFailed: 'Failed to create account.',
-    accountSuspended: 'This account is suspended. Contact support.',
+    accountSuspended:
+      'This account is suspended. Check the account email for a review link.',
     rateLimited: 'Too many attempts. Try again in a moment.',
     emailTaken: 'An account with this email already exists. Sign in instead.',
     passwordHint: 'At least 8 characters',
@@ -311,7 +314,7 @@ export function RegisterView() {
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full py-3 rounded-xl btn-primary text-ink text-xs font-bold shadow-md shadow-ink/10 transition flex items-center justify-center gap-2 disabled:opacity-50"
+            className="w-full min-h-11 py-3 rounded-xl btn-primary text-ink text-xs font-bold shadow-md shadow-ink/10 transition flex items-center justify-center gap-2 disabled:opacity-50"
           >
             {isLoading ? (
               <RefreshCw className="w-4 h-4 animate-spin" aria-hidden="true" />

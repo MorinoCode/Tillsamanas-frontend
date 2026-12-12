@@ -20,6 +20,7 @@ interface UseChatSessionOptions {
       sent: InviteItem[];
     }
   ) => void;
+  setInvitesError?: (failed: boolean) => void;
 }
 
 /**
@@ -33,11 +34,13 @@ export function useChatSession({
   langRef,
   addToast,
   setInvites,
+  setInvitesError,
 }: UseChatSessionOptions) {
   const [conversations, setConversations] = useState<ChatConversation[]>([]);
   const [activeConvId, setActiveConvId] = useState<string | null>(null);
   const [messagesMap, setMessagesMap] = useState<Record<string, ChatMessage[]>>({});
   const [messagePages, setMessagePages] = useState<Record<string, ChatPageInfo>>({});
+  const [conversationsError, setConversationsError] = useState(false);
 
   // Read by the controller at call time; it must not be re-created.
   const conversationsRef = useRef<ChatConversation[]>([]);
@@ -90,9 +93,20 @@ export function useChatSession({
     [chatSession]
   );
 
+  const refreshConversations = useCallback(async () => {
+    const conversations = await chatSession.refreshConversations();
+    setConversationsError(!conversations);
+  }, [chatSession]);
+
+  const refreshInvites = useCallback(async () => {
+    const invites = await chatSession.refreshInvites();
+    setInvitesError?.(!invites);
+  }, [chatSession, setInvitesError]);
+
   const resetChat = useCallback(() => {
     chatSession.reset();
     setConversations([]);
+    setConversationsError(false);
     setActiveConvId(null);
     setMessagesMap({});
     // The controller's reset already clears the paging mirror.
@@ -100,7 +114,9 @@ export function useChatSession({
 
   return {
     conversations,
+    conversationsError,
     setConversations,
+    setConversationsError,
     activeConvId,
     messagesMap,
     messagePages,
@@ -109,6 +125,8 @@ export function useChatSession({
     openConversations,
     selectConversation,
     loadOlderMessages,
+    refreshConversations,
+    refreshInvites,
     resetChat,
     setMessagesMap,
   };

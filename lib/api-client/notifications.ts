@@ -27,7 +27,8 @@ export class NotificationsClient {
     if (!this.core.getToken()) return false;
     try {
       const res = await this.core.request(`/notifications/${id}/read`, { method: 'PATCH' });
-      return res.ok;
+      const json = await readApiEnvelope(res);
+      return json.success;
     } catch {
       return false;
     }
@@ -37,7 +38,8 @@ export class NotificationsClient {
     if (!this.core.getToken()) return false;
     try {
       const res = await this.core.request('/notifications/read-all', { method: 'POST' });
-      return res.ok;
+      const json = await readApiEnvelope(res);
+      return json.success;
     } catch {
       return false;
     }

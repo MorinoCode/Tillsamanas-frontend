@@ -359,7 +359,10 @@ test('a Swedish member sees every safety surface in Swedish', async ({ page, req
     await expect(page.getByText('Iranska gemenskapens evenemang i Sverige')).toBeVisible();
     await expect(page.getByText('Events in Sweden')).toHaveCount(0);
     await expect(page.getByText('Discover concerts', { exact: false })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Skapa ett nytt evenemang' })).toBeVisible();
+    // The inline CTA is hidden at desktop; the header CTA carries the action there.
+    await expect(
+      page.getByRole('button', { name: /Skapa (ett nytt )?evenemang/ })
+    ).toBeVisible();
 
     // 4. Profile safety modal, opened from the nearby member card.
     const nearby = page.waitForResponse(

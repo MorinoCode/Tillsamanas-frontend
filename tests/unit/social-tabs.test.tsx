@@ -613,8 +613,9 @@ describe('InvitesTab', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Accept/ }));
     expect(onAccept).toHaveBeenCalledWith('i1');
-    const declineButton = screen.getByRole('button', { name: 'Decline' });
-    await waitFor(() => expect(declineButton).toBeEnabled());
+    // The row is removed while the decision is in flight; it returns when the
+    // mocked accept resolves immediately.
+    const declineButton = await screen.findByRole('button', { name: 'Decline' });
     fireEvent.click(declineButton);
     expect(onDecline).toHaveBeenCalledWith('i1');
     fireEvent.click(screen.getByRole('button', { name: /Chat/ }));
@@ -635,11 +636,77 @@ describe('InvitesTab', () => {
     expect(screen.getByText('Ali, 29')).toBeInTheDocument();
   });
 
+  it('keeps keyboard focus in the card while deciding and on chat after success', async () => {
+    let finishAccept!: (accepted: boolean) => void;
+    const onAccept = vi.fn(
+      () => new Promise<boolean>((resolve) => { finishAccept = resolve; })
+    );
+    const pendingProps = {
+      receivedInvites: [pendingEvent],
+      sentInvites: [],
+      onAccept,
+      onDecline: vi.fn(async () => true),
+      onOpenChatWith: vi.fn(),
+      lang: 'en' as const,
+    };
+    const { rerender } = render(<InvitesTab {...pendingProps} />);
+    const card = screen.getByTestId('invite-card');
+    const accept = within(card).getByRole('button', { name: /Accept/ });
+    accept.focus();
+    fireEvent.click(accept);
+
+    await waitFor(() => expect(card).toHaveFocus());
+    // The accepted row replaces the decision buttons while the request is in
+    // flight. Focus follows the card, not the removed button.
+    rerender(
+      <InvitesTab
+        {...pendingProps}
+        receivedInvites={[{ ...pendingEvent, status: 'ACCEPTED' }]}
+      />
+    );
+    expect(card).toHaveFocus();
+
+    await act(async () => finishAccept(true));
+    await waitFor(() =>
+      expect(within(card).getByRole('button', { name: /Chat/ })).toHaveFocus()
+    );
+  });
+
+  it('leaves a failed or rejected decision retryable', async () => {
+    const onAccept = vi.fn(async () => {
+      throw new Error('offline');
+    });
+    const onDecline = vi.fn(async () => false);
+    render(
+      <InvitesTab
+        receivedInvites={[pendingEvent]}
+        sentInvites={[]}
+        onAccept={onAccept}
+        onDecline={onDecline}
+        onOpenChatWith={vi.fn()}
+        lang="en"
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Accept/ }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /Accept/ })).toBeEnabled()
+    );
+    expect(screen.queryByText('Accepted')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Decline' }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Decline' })).toBeEnabled()
+    );
+    expect(screen.queryByText('Declined')).not.toBeInTheDocument();
+    expect(screen.getByText('Pending')).toBeInTheDocument();
+  });
+
   it('keeps a pending decision on another invite when an earlier one finishes', async () => {
-    let finishAccept!: () => void;
-    let finishDecline!: () => void;
-    const onAccept = vi.fn(() => new Promise<void>((resolve) => { finishAccept = resolve; }));
-    const onDecline = vi.fn(() => new Promise<void>((resolve) => { finishDecline = resolve; }));
+    let finishAccept!: (accepted: boolean) => void;
+    let finishDecline!: (declined: boolean) => void;
+    const onAccept = vi.fn(() => new Promise<boolean>((resolve) => { finishAccept = resolve; }));
+    const onDecline = vi.fn(() => new Promise<boolean>((resolve) => { finishDecline = resolve; }));
     const secondInvite: InviteItem = {
       ...pendingEvent,
       id: 'i2',
@@ -659,13 +726,42 @@ describe('InvitesTab', () => {
     fireEvent.click(within(firstCard).getByRole('button', { name: /Accept/ }));
     fireEvent.click(within(secondCard).getByRole('button', { name: 'Decline' }));
     expect(onDecline).toHaveBeenCalledWith('i2');
+    // Both invites are in flight: neither decision row is reachable.
+    expect(within(firstCard).queryByRole('button', { name: /Accept|Decline/ })).toBeNull();
+    expect(within(secondCard).queryByRole('button', { name: /Accept|Decline/ })).toBeNull();
 
-    await act(async () => finishAccept());
-    expect(within(secondCard).getByRole('button', { name: 'Decline' })).toBeDisabled();
-    await act(async () => finishDecline());
+    await act(async () => finishAccept(true));
+    // Only the finished invite returns; the second is still in flight.
+    expect(within(firstCard).getByRole('button', { name: /Accept/ })).toBeInTheDocument();
+    expect(within(secondCard).queryByRole('button', { name: 'Decline' })).toBeNull();
+    await act(async () => finishDecline(true));
     await waitFor(() =>
-      expect(within(secondCard).getByRole('button', { name: 'Decline' })).toBeEnabled()
+      expect(within(secondCard).getByRole('button', { name: 'Decline' })).toBeInTheDocument()
     );
+  });
+
+  it('ignores a second synchronous decision before the row unmounts', async () => {
+    let finishAccept!: (accepted: boolean) => void;
+    const onAccept = vi.fn(
+      () => new Promise<boolean>((resolve) => { finishAccept = resolve; })
+    );
+    render(
+      <InvitesTab
+        receivedInvites={[pendingEvent]}
+        sentInvites={[]}
+        onAccept={onAccept}
+        onDecline={vi.fn()}
+        onOpenChatWith={vi.fn()}
+        lang="en"
+      />
+    );
+    const accept = screen.getByRole('button', { name: /Accept/ });
+    act(() => {
+      invokeReactHandler(accept, 'onClick');
+      invokeReactHandler(accept, 'onClick');
+    });
+    expect(onAccept).toHaveBeenCalledTimes(1);
+    await act(async () => finishAccept(true));
   });
 
   it('hides accept on a cancelled event and ignores a repeated decision', async () => {
@@ -725,15 +821,15 @@ describe('InvitesTab', () => {
         lang="en"
       />
     );
+    const declineCalls = onDecline.mock.calls.length;
     const accept = screen.getByRole('button', { name: /Accept/ });
     fireEvent.click(accept);
-    invokeReactHandler(accept, 'onClick');
     expect(onAccept).toHaveBeenCalledTimes(1);
-
-    const decline = screen.getByRole('button', { name: 'Decline' });
-    expect(decline).toBeDisabled();
-    const declineCalls = onDecline.mock.calls.length;
-    invokeReactHandler(decline, 'onClick');
+    // The decision row is gone while the accept is in flight: the retained old
+    // node cannot send a second decision.
+    expect(screen.queryByRole('button', { name: /Accept/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Decline' })).not.toBeInTheDocument();
+    expect(onAccept).toHaveBeenCalledTimes(1);
     expect(onDecline).toHaveBeenCalledTimes(declineCalls);
   });
 

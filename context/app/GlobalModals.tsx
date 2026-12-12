@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import type { EventItem, User } from '@/lib/types';
 import type { ReportTarget } from '@/components/app/modals/ReportModal';
 import { EventDetailModal } from '@/components/app/modals/EventDetailModal';
@@ -23,6 +24,8 @@ interface GlobalModalsProps {
   isAuthModalOpen: boolean;
   authModalMode: 'login' | 'register';
   reportTarget: ReportTarget | null;
+  /** The same live notice, rendered inside dialogs for keyboard users. */
+  connectionNotice?: ReactNode;
   onDecideAttendee: (
     eventId: string,
     userId: string,
@@ -55,6 +58,7 @@ export function GlobalModals({
   isAuthModalOpen,
   authModalMode,
   reportTarget,
+  connectionNotice,
   onDecideAttendee,
   onCloseEvent,
   onEditEvent,
@@ -70,8 +74,10 @@ export function GlobalModals({
 
   return (
     <>
+      {/* A guest RSVP opens the sign-in dialog. Never leave two aria-modal
+          dialogs mounted: the event is restored when the auth dialog closes. */}
       <EventDetailModal
-        event={selectedEvent}
+        event={isAuthModalOpen ? null : selectedEvent}
         onClose={onCloseEvent}
         onToggleRsvp={app.handleToggleRsvp}
         onEdit={onEditEvent}
@@ -91,6 +97,7 @@ export function GlobalModals({
         onDecideAttendee={app.isAuthenticated ? onDecideAttendee : undefined}
         viewerIsAuthenticated={app.isAuthenticated}
         lang={app.lang}
+        notice={connectionNotice}
       />
 
       <CreateEventModal
@@ -137,6 +144,7 @@ export function GlobalModals({
         onClose={onCloseEditProfile}
         onSave={app.handleUpdateProfile}
         lang={app.lang}
+        notice={connectionNotice}
       />
 
       <AuthModal

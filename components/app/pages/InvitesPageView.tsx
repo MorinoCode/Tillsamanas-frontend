@@ -12,10 +12,12 @@ export function InvitesPageView() {
   const router = useRouter();
   const {
     invites,
+    invitesError,
     handleAcceptInvite,
     handleDeclineInvite,
     conversations,
     setActiveConvId,
+    refreshInvites,
     lang,
     t,
   } = useApp();
@@ -49,11 +51,13 @@ export function InvitesPageView() {
           sentInvites={invites.sent}
           onAccept={handleAcceptInvite}
           onDecline={handleDeclineInvite}
+          loadError={invitesError}
           onOpenChatWith={(uid) => {
             const conv = conversations.find((c) => c.participant.id === uid);
             if (conv) setActiveConvId(conv.id);
             router.push(localizedHref(lang, '/chat'));
           }}
+          onRefresh={refreshInvites}
           lang={lang}
         />
       </div>

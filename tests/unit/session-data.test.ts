@@ -15,7 +15,10 @@ describe('loadMemberSnapshot', () => {
 
     const setEvents = vi.fn();
     const applyNearby = vi.fn();
+    const setNearbyError = vi.fn();
     const setInvites = vi.fn();
+    const setInvitesError = vi.fn();
+    const setConversationsError = vi.fn();
     const setNotifications = vi.fn();
     const setUnreadNotifications = vi.fn();
     const openConversations = vi.fn().mockResolvedValue(undefined);
@@ -25,7 +28,10 @@ describe('loadMemberSnapshot', () => {
       isFeedCurrent: () => true,
       setEvents,
       applyNearby,
+      setNearbyError,
       setInvites,
+      setInvitesError,
+      setConversationsError,
       setNotifications,
       setUnreadNotifications,
       openConversations,
@@ -33,7 +39,10 @@ describe('loadMemberSnapshot', () => {
 
     expect(setEvents).not.toHaveBeenCalled();
     expect(applyNearby).not.toHaveBeenCalled();
+    expect(setNearbyError).not.toHaveBeenCalled();
     expect(setInvites).not.toHaveBeenCalled();
+    expect(setInvitesError).not.toHaveBeenCalled();
+    expect(setConversationsError).not.toHaveBeenCalled();
     expect(setNotifications).not.toHaveBeenCalled();
     expect(setUnreadNotifications).not.toHaveBeenCalled();
     expect(openConversations).not.toHaveBeenCalled();
@@ -49,7 +58,10 @@ describe('loadMemberSnapshot', () => {
 
     const setEvents = vi.fn();
     const applyNearby = vi.fn();
+    const setNearbyError = vi.fn();
     const setInvites = vi.fn();
+    const setInvitesError = vi.fn();
+    const setConversationsError = vi.fn();
     const setNotifications = vi.fn();
     const setUnreadNotifications = vi.fn();
     const openConversations = vi.fn().mockResolvedValue(undefined);
@@ -59,7 +71,10 @@ describe('loadMemberSnapshot', () => {
       isFeedCurrent: () => true,
       setEvents,
       applyNearby,
+      setNearbyError,
       setInvites,
+      setInvitesError,
+      setConversationsError,
       setNotifications,
       setUnreadNotifications,
       openConversations,
@@ -67,7 +82,10 @@ describe('loadMemberSnapshot', () => {
 
     expect(setEvents).toHaveBeenCalledWith([event]);
     expect(applyNearby).not.toHaveBeenCalled();
+    expect(setNearbyError).toHaveBeenCalledWith(true);
     expect(setInvites).toHaveBeenCalledWith({ received: [], sent: [] });
+    expect(setInvitesError).toHaveBeenCalledWith(false);
+    expect(setConversationsError).toHaveBeenCalledWith(true);
     expect(setNotifications).toHaveBeenCalledWith([]);
     expect(setUnreadNotifications).toHaveBeenCalledWith(7);
     expect(openConversations).not.toHaveBeenCalled();

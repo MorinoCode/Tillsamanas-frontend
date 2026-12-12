@@ -9,6 +9,7 @@ import { MessageCircle } from 'lucide-react';
 export function ChatPageView() {
   const {
     conversations,
+    conversationsError,
     activeConvId,
     setActiveConvId,
     messagesMap,
@@ -18,6 +19,7 @@ export function ChatPageView() {
     handleBlockUser,
     openEventById,
     openReport,
+    refreshConversations,
     lang,
     t,
   } = useApp();
@@ -42,7 +44,7 @@ export function ChatPageView() {
           </div>
         </div>
 
-        <div className="h-[calc(100vh-190px)] min-h-[620px]">
+        <div className="h-[calc(100dvh-15.5rem)] min-h-[500px] lg:h-[calc(100vh-12rem)] lg:min-h-[560px]">
           <ChatTab
             conversations={conversations}
             activeConversationId={activeConvId}
@@ -53,6 +55,8 @@ export function ChatPageView() {
             onSendMessage={handleSendMessage}
             onBlockUser={handleBlockUser}
             onOpenEvent={openEventById}
+            loadError={conversationsError}
+            onRefresh={refreshConversations}
             onReportMessage={(message) =>
               openReport({
                 targetType: 'MESSAGE',

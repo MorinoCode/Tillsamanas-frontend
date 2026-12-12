@@ -15,6 +15,8 @@ interface EditProfileModalProps {
   onClose: () => void;
   onSave: (updated: Partial<User>) => void;
   lang: Language;
+  /** Offline/rate notice, inside the dialog so its retry stays focusable. */
+  notice?: React.ReactNode;
 }
 
 const COPY: Record<
@@ -89,6 +91,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
   onClose,
   onSave,
   lang,
+  notice,
 }) => {
   const [name, setName] = useState(user.name);
   const [city, setCity] = useState(user.city || '');
@@ -170,12 +173,13 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
       overlayClassName="animate-fade-in"
       panelClassName="max-w-md max-h-[90vh] overflow-y-auto"
     >
+        {notice}
         <div className="flex items-center justify-between p-5 border-b border-line">
           <h3 className="text-base font-bold text-ink">{copy.title}</h3>
           <button
             onClick={onClose}
             aria-label={copy.close}
-            className="w-8 h-8 rounded-full bg-ink/5 hover:bg-ink/10 text-ink/75 hover:text-ink flex items-center justify-center transition"
+            className="flex h-11 w-11 items-center justify-center rounded-full bg-ink/5 text-ink/75 transition hover:bg-ink/10 hover:text-ink"
           >
             <X className="w-4 h-4" />
           </button>
@@ -220,10 +224,11 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
           {/* Name & Age */}
           <div className="grid grid-cols-3 gap-2.5">
             <div className="col-span-2">
-              <label className="text-xs font-semibold text-ink/75 block mb-1.5">
+              <label htmlFor="edit-profile-name" className="text-xs font-semibold text-ink/75 block mb-1.5">
                 {copy.name}
               </label>
               <input
+                id="edit-profile-name"
                 type="text"
                 required
                 maxLength={80}
@@ -233,10 +238,11 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
               />
             </div>
             <div>
-              <label className="text-xs font-semibold text-ink/75 block mb-1.5">
+              <label htmlFor="edit-profile-age" className="text-xs font-semibold text-ink/75 block mb-1.5">
                 {copy.age}
               </label>
               <input
+                id="edit-profile-age"
                 type="number"
                 min={16}
                 max={99}
@@ -254,10 +260,11 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-ink/75 block mb-1.5">
+            <label htmlFor="edit-profile-city" className="text-xs font-semibold text-ink/75 block mb-1.5">
               {copy.city}
             </label>
             <select
+              id="edit-profile-city"
               value={city}
               onChange={(e) => setCity(e.target.value)}
               className="w-full bg-raised border border-line rounded-xl px-3 py-2.5 text-xs text-ink focus:outline-none focus:border-saffron transition"
@@ -274,10 +281,11 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-ink/75 block mb-1.5">
+            <label htmlFor="edit-profile-bio" className="text-xs font-semibold text-ink/75 block mb-1.5">
               {copy.bio}
             </label>
             <textarea
+              id="edit-profile-bio"
               rows={3}
               maxLength={1000}
               value={bio}
@@ -288,10 +296,11 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-ink/75 block mb-1.5">
+            <label htmlFor="edit-profile-interests" className="text-xs font-semibold text-ink/75 block mb-1.5">
               {copy.interests}
             </label>
             <input
+              id="edit-profile-interests"
               type="text"
               maxLength={300}
               value={interestsStr}
@@ -303,7 +312,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
 
           <button
             type="submit"
-            className="w-full mt-2 py-3 btn-primary text-ink font-bold text-xs rounded-xl shadow-md shadow-ink/10 flex items-center justify-center gap-1.5 transition"
+            className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl btn-primary py-3 text-xs font-bold text-ink shadow-md shadow-ink/10 transition"
           >
             <Check className="w-4 h-4" />
             <span>{copy.save}</span>

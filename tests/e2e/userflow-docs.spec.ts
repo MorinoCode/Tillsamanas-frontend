@@ -63,7 +63,7 @@ test('the interactive flow map matches the generated markdown contract', async (
   );
   const markdownSteps = [
     ...index.matchAll(
-      /^\|\s*([A-Z]\d+)\s*\|\s*(.+?)\s*\|\s*(.+?)\s*\|\s*(\d+)\s*\|\s*([0-9a-f]{8})\s*\|\s*([0-9a-f]{8})\s*\|$/gm
+      /^\|\s*([A-Z]{1,2}\d+)\s*\|\s*(.+?)\s*\|\s*(.+?)\s*\|\s*(\d+)\s*\|\s*([0-9a-f]{8})\s*\|\s*([0-9a-f]{8})\s*\|$/gm
     ),
   ].map((match) => ({
     id: match[1],
