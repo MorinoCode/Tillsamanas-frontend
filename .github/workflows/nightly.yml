@@ -3,6 +3,8 @@ name: Nightly browser suite
 on:
   schedule:
     - cron: '17 2 * * *'
+  push:
+    branches: [ci/nightly-playwright]
   workflow_dispatch:
 
 permissions:
