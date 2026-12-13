@@ -71,6 +71,38 @@ export class ApiService extends ApiTransport {
     return this.authClient.login(params);
   }
 
+  verifyMfa(challengeId: string, code: string) {
+    return this.authClient.verifyMfa(challengeId, code);
+  }
+
+  verifyPasskeyLogin(challengeId: string, response: unknown) {
+    return this.authClient.verifyPasskeyLogin(challengeId, response);
+  }
+
+  getMfaStatus() {
+    return this.authClient.getMfaStatus();
+  }
+
+  startTotpEnrollment() {
+    return this.authClient.startTotpEnrollment();
+  }
+
+  confirmTotp(code: string) {
+    return this.authClient.confirmTotp(code);
+  }
+
+  passkeyRegistrationOptions() {
+    return this.authClient.passkeyRegistrationOptions();
+  }
+
+  registerPasskey(challengeId: string, response: unknown, name: string) {
+    return this.authClient.registerPasskey(challengeId, response, name);
+  }
+
+  disableMfa(password: string, code?: string) {
+    return this.authClient.disableMfa(password, code);
+  }
+
   forgotPassword(email: string, lang: Language) {
     return this.authClient.forgotPassword(email, lang);
   }

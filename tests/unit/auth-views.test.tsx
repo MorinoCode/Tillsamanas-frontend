@@ -44,6 +44,33 @@ describe('auth views', () => {
     await waitFor(() => expect(routerMock.replace).toHaveBeenCalledWith('/en/nearby'));
   });
 
+  it('asks for the second factor instead of signing in', async () => {
+    vi.spyOn(api, 'login').mockResolvedValue({
+      mfaRequired: true,
+      challengeId: 'challenge-1',
+      expiresAt: '2026-12-13T12:05:00.000Z',
+      methods: ['totp', 'recovery'],
+    });
+    const verify = vi
+      .spyOn(api, 'verifyMfa')
+      .mockResolvedValue({ user: member, token: 'token' });
+    await renderWithApp(<LoginView />, { pathname: '/en/auth/login' });
+    fireEvent.change(screen.getByLabelText('Email Address'), {
+      target: { value: 'sara@example.test' },
+    });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret123' } });
+    submit();
+
+    await screen.findByText('Two-factor verification');
+    expect(routerMock.replace).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('6-digit code'), {
+      target: { value: '123456' },
+    });
+    fireEvent.submit(document.querySelector('form') as HTMLFormElement);
+    await waitFor(() => expect(verify).toHaveBeenCalledWith('challenge-1', '123456'));
+    await waitFor(() => expect(routerMock.replace).toHaveBeenCalledWith('/en/events'));
+  });
+
   it('rejects an auth-screen redirect and maps suspended and rate-limit failures', async () => {
     const login = vi.spyOn(api, 'login').mockResolvedValue(null);
     const failure = vi.spyOn(api, 'getAuthError');

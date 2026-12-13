@@ -26,6 +26,7 @@ import { BrandMark } from '@/components/ui/BrandMark';
 import { EmailChangeModal } from '@/components/app/modals/EmailChangeModal';
 import { ChangePasswordModal } from '@/components/app/modals/ChangePasswordModal';
 import { SessionManager } from '@/components/app/SessionManager';
+import { MfaSettings } from '@/components/app/MfaSettings';
 import { BlockedMembers } from '@/components/app/BlockedMembers';
 import { Modal } from '@/components/ui/Modal';
 
@@ -751,6 +752,8 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
                   {t.changePassword.action}
                 </button>
               </div>
+
+              <MfaSettings lang={lang} />
 
               <SessionManager
                 lang={lang}

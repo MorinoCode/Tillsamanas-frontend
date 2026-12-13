@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { BrandMark } from '@/components/ui/BrandMark';
 import { Modal } from '@/components/ui/Modal';
+import { MfaChallenge } from '@/components/auth/MfaChallenge';
 import { User } from '@/lib/types';
 import { DICTIONARY, Language } from '@/lib/i18n';
 import { api } from '@/lib/api';
@@ -131,12 +132,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [acceptedGuidelines, setAcceptedGuidelines] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [mfaChallenge, setMfaChallenge] = useState<import('@/lib/api-client/auth').MfaChallengePayload | null>(null);
 
   // Never keep a typed password around after the dialog is dismissed.
   useEffect(() => {
     if (!isOpen) {
       setPassword('');
       setErrorMessage(null);
+      setMfaChallenge(null);
     }
   }, [isOpen]);
 
@@ -147,6 +150,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setMode(initialMode);
       setErrorMessage(null);
       setAcceptedGuidelines(false);
+      setMfaChallenge(null);
     }
   }, [isOpen, initialMode]);
 
@@ -230,6 +234,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setIsLoading(false);
 
     if (result) {
+      if ('mfaRequired' in result) {
+        setMfaChallenge(result);
+        return;
+      }
       onSuccess(result.user, result.token);
       onClose();
     } else {
@@ -247,6 +255,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const switchMode = (nextMode: 'login' | 'register') => {
     setMode(nextMode);
     setErrorMessage(null);
+    setMfaChallenge(null);
   };
 
   return (
@@ -316,6 +325,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </div>
         )}
 
+        {mfaChallenge ? (
+          <MfaChallenge
+            challenge={mfaChallenge}
+            lang={lang}
+            onSuccess={(user, token) => {
+              onSuccess(user, token);
+              onClose();
+            }}
+          />
+        ) : (
         <form noValidate onSubmit={handleSubmit} className="space-y-4">
           <div>
             <h4 className="mb-1 text-base font-bold text-ink">
@@ -488,6 +507,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             )}
           </button>
         </form>
+        )}
       </div>
     </Modal>
   );
