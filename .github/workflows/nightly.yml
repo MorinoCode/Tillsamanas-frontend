@@ -26,7 +26,7 @@ jobs:
   playwright:
     name: Playwright browser suite
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 60
     services:
       postgres:
         image: postgres:16-alpine
@@ -79,9 +79,10 @@ jobs:
       PUBLIC_API_URL: http://localhost:4000/api/v1
       PLAYWRIGHT_BASE_URL: http://localhost:3344
       # The browser resolves localhost to either loopback family; both must be
-      # allowed or the console sign-in gets a 403 on a dual-stack runner.
+      # allowed or the console sign-in gets a 403 on a dual-stack runner. Only
+      # the direct allowlist needs ::1; there is no proxy on that address.
       MODERATION_IP_ALLOWLIST: 127.0.0.1,::1
-      MODERATION_TRUSTED_PROXY_IPS: 127.0.0.1,::1
+      MODERATION_TRUSTED_PROXY_IPS: 127.0.0.1
     steps:
       - uses: actions/checkout@v7
         with:
