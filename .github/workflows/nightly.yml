@@ -78,8 +78,10 @@ jobs:
       PUBLIC_WEB_URL: http://localhost:3344
       PUBLIC_API_URL: http://localhost:4000/api/v1
       PLAYWRIGHT_BASE_URL: http://localhost:3344
-      MODERATION_IP_ALLOWLIST: 127.0.0.1
-      MODERATION_TRUSTED_PROXY_IPS: 127.0.0.1
+      # The browser resolves localhost to either loopback family; both must be
+      # allowed or the console sign-in gets a 403 on a dual-stack runner.
+      MODERATION_IP_ALLOWLIST: 127.0.0.1,::1
+      MODERATION_TRUSTED_PROXY_IPS: 127.0.0.1,::1
     steps:
       - uses: actions/checkout@v7
         with:
