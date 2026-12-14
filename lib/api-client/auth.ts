@@ -49,6 +49,40 @@ export type ChangePasswordResult =
   | { success: true }
   | { success: false; code: ChangePasswordFailureCode };
 
+export type MfaMethod = 'totp' | 'recovery' | 'passkey';
+
+/** The password-gated challenge returned instead of a session. */
+export interface MfaChallengePayload {
+  mfaRequired: true;
+  challengeId: string;
+  expiresAt: string;
+  methods: MfaMethod[];
+  passkey?: { options: Record<string, unknown> };
+}
+
+export type LoginResult =
+  | MfaChallengePayload
+  | { token: string; user: User };
+
+export interface MfaStatus {
+  enabled: boolean;
+  totp: { confirmed: boolean; recoveryCodesRemaining: number };
+  passkeys: {
+    id: string;
+    name: string;
+    createdAt: string;
+    lastUsedAt: string | null;
+    deviceType: string | null;
+    backedUp: boolean;
+  }[];
+}
+
+export interface TotpEnrollment {
+  secret: string;
+  uri: string;
+  recoveryCodes: string[];
+}
+
 export interface RegisterParams {
   email: string;
   password: string;
@@ -185,7 +219,7 @@ export class AuthClient {
     return null;
   }
 
-  async login(params: { email: string; password: string }): Promise<{ token: string; user: User } | null> {
+  async login(params: { email: string; password: string }): Promise<LoginResult | null> {
     this.lastAuthError = null;
     try {
       const cookieMode = (await this.internals.ensureTransport()) === 'cookie';
@@ -207,6 +241,26 @@ export class AuthClient {
       const json = await readApiEnvelope(res);
       const data = asRecordOrNull(json.data);
       if (json.success && data) {
+        // A confirmed second factor stops the password step: the API returns a
+        // challenge and deliberately no token, refresh token or user object.
+        if (data.mfaRequired === true) {
+          const challengeId = asString(data.challengeId, 'data.challengeId');
+          const methods = Array.isArray(data.methods)
+            ? data.methods.filter((method): method is MfaMethod =>
+                method === 'totp' || method === 'recovery' || method === 'passkey'
+              )
+            : [];
+          const passkey = asRecordOrNull(data.passkey);
+          return {
+            mfaRequired: true,
+            challengeId,
+            expiresAt: asString(data.expiresAt, 'data.expiresAt'),
+            methods,
+            ...(passkey && passkey.options
+              ? { passkey: { options: passkey.options as Record<string, unknown> } }
+              : {}),
+          };
+        }
         const token = asString(data.token, 'data.token');
         // Validate the member before persisting credentials: a malformed user
         // must not leave a token that starts a half-validated session.
@@ -233,6 +287,154 @@ export class AuthClient {
       }
     }
     return null;
+  }
+
+  private adoptSession(data: unknown): { token: string; user: User } {
+    const record = asRecordOrNull(data);
+    if (!record) throw new Error('The API returned no session');
+    const token = asString(record.token, 'data.token');
+    const user = normalizeUser(asUser(record.user, 'data.user'));
+    this.core.setTokens(
+      token,
+      typeof record.refreshToken === 'string' ? record.refreshToken : null
+    );
+    this.core.isOnline = true;
+    return { token, user };
+  }
+
+  /**
+   * A member with a confirmed factor sends the challenge id and a TOTP or
+   * recovery code. The session is written only after the API verifies it.
+   */
+  async verifyMfa(challengeId: string, code: string): Promise<{ token: string; user: User } | null> {
+    this.lastAuthError = null;
+    try {
+      // The challenge id is the capability; no bearer exists before the factor.
+      const res = await this.core.request(
+        '/auth/mfa/verify',
+        { method: 'POST', body: JSON.stringify({ challengeId, code }) },
+        { auth: false }
+      );
+      if (!res.ok) {
+        const failure = await readApiEnvelope(res).catch(() => null);
+        this.lastAuthError = {
+          status: res.status,
+          code: failure?.code,
+          message: failure?.message,
+        };
+        return null;
+      }
+      return this.adoptSession((await readApiEnvelope(res)).data);
+    } catch (err) {
+      this.lastAuthError = {
+        status: 0,
+        code: err instanceof ApiNetworkError ? 'network' : 'invalid-response',
+        message: (err as Error).message,
+      };
+      return null;
+    }
+  }
+
+  /** A WebAuthn assertion is the same second-factor handoff as a code. */
+  async verifyPasskeyLogin(
+    challengeId: string,
+    response: unknown
+  ): Promise<{ token: string; user: User } | null> {
+    this.lastAuthError = null;
+    try {
+      const res = await this.core.request(
+        '/auth/mfa/passkey/verify',
+        { method: 'POST', body: JSON.stringify({ challengeId, response }) },
+        { auth: false }
+      );
+      if (!res.ok) {
+        const failure = await readApiEnvelope(res).catch(() => null);
+        this.lastAuthError = {
+          status: res.status,
+          code: failure?.code,
+          message: failure?.message,
+        };
+        return null;
+      }
+      return this.adoptSession((await readApiEnvelope(res)).data);
+    } catch (err) {
+      this.lastAuthError = {
+        status: 0,
+        code: err instanceof ApiNetworkError ? 'network' : 'invalid-response',
+        message: (err as Error).message,
+      };
+      return null;
+    }
+  }
+
+  private async mfaPost<T>(path: string, body: unknown = {}): Promise<T | null> {
+    if (!this.core.getToken()) return null;
+    try {
+      const res = await this.core.request(path, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        const failure = await readApiEnvelope(res).catch(() => null);
+        this.lastAuthError = {
+          status: res.status,
+          code: failure?.code,
+          message: failure?.message,
+        };
+        return null;
+      }
+      const json = await readApiEnvelope(res);
+      return (json.data as T) ?? null;
+    } catch (err) {
+      this.lastAuthError = {
+        status: 0,
+        code: err instanceof ApiNetworkError ? 'network' : 'invalid-response',
+        message: (err as Error).message,
+      };
+      return null;
+    }
+  }
+
+  async getMfaStatus(): Promise<MfaStatus | null> {
+    if (!this.core.getToken()) return null;
+    try {
+      const res = await this.core.request('/auth/mfa');
+      if (!res.ok) return null;
+      return ((await readApiEnvelope(res)).data as MfaStatus) ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  startTotpEnrollment(): Promise<TotpEnrollment | null> {
+    return this.mfaPost('/auth/mfa/totp/start');
+  }
+
+  confirmTotp(code: string): Promise<MfaStatus | null> {
+    return this.mfaPost('/auth/mfa/totp/confirm', { code });
+  }
+
+  passkeyRegistrationOptions(): Promise<{
+    challengeId: string;
+    options: Record<string, unknown>;
+  } | null> {
+    return this.mfaPost('/auth/mfa/passkey/options');
+  }
+
+  registerPasskey(
+    challengeId: string,
+    response: unknown,
+    name: string
+  ): Promise<MfaStatus | null> {
+    return this.mfaPost('/auth/mfa/passkey', { challengeId, response, name });
+  }
+
+  async disableMfa(password: string, code?: string): Promise<boolean> {
+    const result = await this.mfaPost<{ enabled: boolean }>('/auth/mfa/disable', {
+      password,
+      ...(code ? { code } : {}),
+    });
+    return result?.enabled === false;
   }
 
   async forgotPassword(email: string, lang: Language): Promise<boolean> {

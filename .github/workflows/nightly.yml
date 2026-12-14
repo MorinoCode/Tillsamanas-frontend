@@ -4,6 +4,12 @@ on:
   schedule:
     - cron: '17 2 * * *'
   workflow_dispatch:
+    inputs:
+      backend_ref:
+        description: Backend branch, tag or SHA to test against (defaults to main)
+        required: false
+        type: string
+        default: main
 
 permissions:
   contents: read
@@ -18,7 +24,7 @@ defaults:
 
 jobs:
   playwright:
-    name: Playwright (161 tests)
+    name: Playwright browser suite
     runs-on: ubuntu-latest
     timeout-minutes: 60
     services:
@@ -72,17 +78,42 @@ jobs:
       PUBLIC_WEB_URL: http://localhost:3344
       PUBLIC_API_URL: http://localhost:4000/api/v1
       PLAYWRIGHT_BASE_URL: http://localhost:3344
-      MODERATION_IP_ALLOWLIST: 127.0.0.1
+      # The browser resolves localhost to either loopback family; both must be
+      # allowed or the console sign-in gets a 403 on a dual-stack runner. Only
+      # the direct allowlist needs ::1; there is no proxy on that address.
+      MODERATION_IP_ALLOWLIST: 127.0.0.1,::1
       MODERATION_TRUSTED_PROXY_IPS: 127.0.0.1
     steps:
       - uses: actions/checkout@v7
         with:
           path: frontend
+          persist-credentials: false
       - uses: actions/checkout@v7
         with:
           repository: MorinoCode/Tillsamanas-backend
-          ref: main
+          ref: ${{ inputs.backend_ref || 'main' }}
           path: backend
+          persist-credentials: false
+      - name: Require the workspace read-only key
+        env:
+          WORKSPACE_KEY: ${{ secrets.WORKSPACE_REPO_TOKEN }}
+        run: |
+          if [ -z "$WORKSPACE_KEY" ]; then
+            echo "::error::WORKSPACE_REPO_TOKEN is missing. Add the read-only workspace deploy key as a repository secret."
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+        with:
+          repository: MorinoCode/Tillsamanas-workspace
+          ref: main
+          path: workspace
+          ssh-key: ${{ secrets.WORKSPACE_REPO_TOKEN }}
+          persist-credentials: false
+      - name: Link workspace userflow docs for the browser suite
+        working-directory: .
+        run: |
+          ln -sfn workspace/docs docs
+          ln -sfn workspace/scripts scripts
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -111,7 +142,7 @@ jobs:
         run: npm run build
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium webkit
-      - name: Run API and all 161 browser tests
+      - name: Run the moderator console spec, then the rest of the browser suite
         run: |
           set -euo pipefail
           mkdir -p "$MAIL_DIR"
@@ -136,7 +167,8 @@ jobs:
             exit 1
           fi
           cd ../frontend
-          npx playwright test
+          npx playwright test tests/e2e/moderator-console.spec.ts --project=moderator-chromium --workers=1
+          npx playwright test --project=chromium --project=mobile-chromium --project=mobile-webkit
       - name: Upload Playwright artifacts
         if: always()
         uses: actions/upload-artifact@v4

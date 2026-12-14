@@ -16,7 +16,7 @@ import {
   resetAppContextTest,
   signIn,
 } from '../support/app-context';
-import { stubMemberBoundary } from '../support/boundaries';
+import { getInMemoryRefreshToken, stubMemberBoundary } from '../support/boundaries';
 
 describe('AppProvider onboarding and session end', () => {
   beforeEach(resetAppContextTest);
@@ -622,6 +622,70 @@ describe('AppProvider onboarding and session end', () => {
     expect(app.isAuthenticated).toBe(true);
     expect(app.currentUser.id).not.toBe('guest');
     expect(screen.getAllByText(/Could not sign out|خروج انجام نشد/).length).toBeGreaterThan(0);
+  });
+
+  it('keeps body tokens when the capability probe fails before logout', async () => {
+    stubMemberBoundary({ mockLogout: false, resetTransport: true });
+    await renderApp();
+    await signIn();
+    api.setTokens('probe-access', 'probe-refresh');
+    const fetchMock = vi.fn().mockRejectedValue(new Error('capability probe down'));
+    vi.stubGlobal('fetch', fetchMock);
+
+    try {
+      await act(async () => {
+        await expect(app.handleLogout()).resolves.toBe(false);
+      });
+
+      expect(app.isAuthenticated).toBe(true);
+      expect(api.getAuthTransportError()).toMatch(/Could not read the API auth capability/);
+      expect(api.getToken()).toBe('probe-access');
+      expect(getInMemoryRefreshToken()).toBe('probe-refresh');
+      expect(localStorage.getItem('tills_token')).toBe('probe-access');
+      expect(localStorage.getItem('tills_refresh')).toBe('probe-refresh');
+
+      const urls = fetchMock.mock.calls.map(([url]) => String(url));
+      expect(urls.filter((url) => url.endsWith('/auth/capabilities'))).toHaveLength(1);
+      expect(urls.some((url) => url.endsWith('/auth/logout'))).toBe(false);
+      expect(screen.getAllByText(/Could not sign out|خروج انجام نشد/).length).toBeGreaterThan(0);
+    } finally {
+      api.setTokens(null, null);
+      api.isOnline = true;
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('does not clear a jsdom cookie marker when the capability probe fails before logout', async () => {
+    stubMemberBoundary({ mockLogout: false, resetTransport: true });
+    await renderApp();
+    await signIn();
+    // jsdom cannot create the real HttpOnly cookie or exercise cookie-mode
+    // logout. This marker only proves that a failed probe returns false, sends
+    // no /auth/logout request, and leaves the marker in document.cookie. It
+    // does not cover cookie transport, and no browser test covers a failed
+    // capability probe during logout in cookie mode.
+    document.cookie = 'tills_refresh=probe-cookie; path=/';
+    const fetchMock = vi.fn().mockRejectedValue(new Error('capability probe down'));
+    vi.stubGlobal('fetch', fetchMock);
+
+    try {
+      await act(async () => {
+        await expect(app.handleLogout()).resolves.toBe(false);
+      });
+
+      expect(app.isAuthenticated).toBe(true);
+      expect(api.getAuthTransportError()).toMatch(/Could not read the API auth capability/);
+      expect(document.cookie).toContain('tills_refresh=probe-cookie');
+
+      const urls = fetchMock.mock.calls.map(([url]) => String(url));
+      expect(urls.filter((url) => url.endsWith('/auth/capabilities'))).toHaveLength(1);
+      expect(urls.some((url) => url.endsWith('/auth/logout'))).toBe(false);
+      expect(screen.getAllByText(/Could not sign out|خروج انجام نشد/).length).toBeGreaterThan(0);
+    } finally {
+      document.cookie = 'tills_refresh=; Max-Age=0; path=/';
+      api.isOnline = true;
+      vi.unstubAllGlobals();
+    }
   });
 
   it('signs out every device only after the server confirms it', async () => {

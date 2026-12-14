@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation';
 import { useApp } from '@/context/AppContext';
 import { ArrowRight, ArrowLeft, RefreshCw, Mail, Lock } from 'lucide-react';
 import { BrandMark } from '@/components/ui/BrandMark';
+import { MfaChallenge } from '@/components/auth/MfaChallenge';
+import type { MfaChallengePayload } from '@/lib/api-client/auth';
 import { api } from '@/lib/api';
 import { authHref, localizedHref, pathWithoutLocale } from '@/lib/routes';
 import type { Language } from '@/lib/i18n';
@@ -73,6 +75,8 @@ export function LoginView() {
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  // Non-null after a correct password when the account has a confirmed factor.
+  const [mfaChallenge, setMfaChallenge] = useState<MfaChallengePayload | null>(null);
   // Defaults to the same language the form is served in, so signing in from
   // `/sv/auth/login` continues to `/sv/events` instead of the Persian screen.
   // Resolve the target before the first render. A separate effect let the
@@ -114,6 +118,10 @@ export function LoginView() {
     const res = await api.login({ email: email.trim(), password });
     setIsLoading(false);
     if (res) {
+      if ('mfaRequired' in res) {
+        setMfaChallenge(res);
+        return;
+      }
       // The isAuthenticated effect below performs the single navigation.
       await handleAuthSuccess(res.user, res.token);
     } else {
@@ -150,6 +158,13 @@ export function LoginView() {
           </div>
         )}
 
+        {mfaChallenge ? (
+          <MfaChallenge
+            challenge={mfaChallenge}
+            lang={lang}
+            onSuccess={handleAuthSuccess}
+          />
+        ) : (
         <form onSubmit={handleLogin} className="space-y-4">
           <div>
             <label htmlFor="login-email" className="block text-xs font-medium text-ink/75 mb-1.5">
@@ -217,6 +232,7 @@ export function LoginView() {
             )}
           </button>
         </form>
+        )}
 
         <div className="mt-6 pt-5 border-t border-line text-center text-xs text-ink/70">
           {copy.noAccount}{' '}

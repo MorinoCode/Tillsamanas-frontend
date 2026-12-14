@@ -45,6 +45,29 @@ describe('AuthModal', () => {
     expect(onSuccess).not.toHaveBeenCalled();
   });
 
+  it('completes a password login through the second factor', async () => {
+    vi.spyOn(api, 'login').mockResolvedValue({
+      mfaRequired: true,
+      challengeId: 'challenge-1',
+      expiresAt: '2026-12-13T12:05:00.000Z',
+      methods: ['totp'],
+    });
+    vi.spyOn(api, 'verifyMfa').mockResolvedValue({ user: member, token: 'token' });
+    const { onSuccess, onClose } = renderModal();
+    fireEvent.change(screen.getByLabelText('Email Address'), {
+      target: { value: 'sara@example.test' },
+    });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret123' } });
+    submit();
+
+    await screen.findByText('Two-factor verification');
+    expect(onSuccess).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('6-digit code'), { target: { value: '123456' } });
+    fireEvent.submit(document.querySelector('form') as HTMLFormElement);
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledWith(member, 'token'));
+    expect(onClose).toHaveBeenCalled();
+  });
+
   it('maps suspended, rate-limited and duplicate-email failures', async () => {
     vi.spyOn(api, 'login').mockResolvedValue(null);
     vi.spyOn(api, 'register').mockResolvedValue(null);
