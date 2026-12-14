@@ -16,6 +16,6 @@ describe('internal flow-map route', () => {
     expect(shown.status).toBe(200);
     expect(shown.headers.get('content-type')).toContain('text/html');
     expect(shown.headers.get('cache-control')).toBe('no-store');
-    expect(await shown.text()).toContain('data-doc-version="1.5"');
+    expect(await shown.text()).toContain('data-doc-version="1.6"');
   });
 });

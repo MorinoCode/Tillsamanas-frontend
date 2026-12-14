@@ -83,6 +83,16 @@ jobs:
           repository: MorinoCode/Tillsamanas-backend
           ref: main
           path: backend
+      - uses: actions/checkout@v7
+        with:
+          repository: MorinoCode/Tillsamanas-workspace
+          ref: main
+          path: workspace
+      - name: Link workspace userflow docs for the browser suite
+        working-directory: .
+        run: |
+          ln -sfn workspace/docs docs
+          ln -sfn workspace/scripts scripts
       - uses: actions/setup-node@v7
         with:
           node-version: 22
