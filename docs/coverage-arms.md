@@ -9,14 +9,14 @@ The shared policy is [`docs/coverage-policy.md`](../../docs/coverage-policy.md).
 
 | Metric | Covered |
 | --- | --- |
-| Statements | 4531/4531 (100%) |
-| Branches | 3952/3952 (100%) |
-| Functions | 1128/1128 (100%) |
-| Lines | 4062/4062 (100%) |
+| Statements | 4757/4757 (100%) |
+| Branches | 4077/4077 (100%) |
+| Functions | 1174/1174 (100%) |
+| Lines | 4275/4275 (100%) |
 
 The gate in `vitest.config.mts` is 100 / 100 /
 100 / 100, and it is passing. The artifact covers
-**140** source files with **0** uncovered arms.
+**143** source files with **0** uncovered arms.
 The last pass record in `coverage-baseline.json` matches these figures.
 
 ## Explicit exclusions
@@ -27,7 +27,7 @@ drops below 100%.
 
 | File | Line | Hint | Why the excluded path cannot run |
 | --- | --- | --- | --- |
-| `components/auth/LoginView.tsx` | 81 | `v8 ignore next` | Effects never run during server rendering, and in the browser `window` is always defined; the else path cannot execute. |
+| `components/auth/LoginView.tsx` | 85 | `v8 ignore next` | Effects never run during server rendering, and in the browser `window` is always defined; the else path cannot execute. |
 | `lib/sentry.ts` | 26 | `v8 ignore else` | A successful import is cached in `loadPromise`; a retry only happens after a failed load, when `initialized` is still false. |
 
 ## Defensive guards exercised by contract tests
