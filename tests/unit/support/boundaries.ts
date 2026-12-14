@@ -20,6 +20,10 @@ export interface BoundaryOptions {
     restored?: (handler: Parameters<typeof socketService.onMessageRestored>[0]) => void;
     token?: (listener: Parameters<typeof api.onTokenChange>[0]) => void;
   };
+  /** Set false when the test must exercise the real logout method. */
+  mockLogout?: boolean;
+  /** Clear the singleton transport so the next logout really probes again. */
+  resetTransport?: boolean;
 }
 
 /**
@@ -37,7 +41,28 @@ export function stubAppBoundary(options: BoundaryOptions = {}) {
     conversations = [],
     notifications = [],
     socketHandlers = {},
+    mockLogout = true,
+    resetTransport = false,
   } = options;
+
+  if (resetTransport) {
+    // The API singleton is shared by every test in a file. Reset only the
+    // resolved transport; credentials are set by the test after this point.
+    const runtime = api as unknown as {
+      transport: null;
+      transportPromise: null;
+      transportError: null;
+      transportSetupApplied: boolean;
+      token: null;
+      refreshToken: null;
+    };
+    runtime.transport = null;
+    runtime.transportPromise = null;
+    runtime.transportError = null;
+    runtime.transportSetupApplied = false;
+    runtime.token = null;
+    runtime.refreshToken = null;
+  }
 
   vi.spyOn(api, 'initAuth').mockResolvedValue(
     auth === 'member' ? { token: 'token', user } : null
@@ -89,7 +114,11 @@ export function stubAppBoundary(options: BoundaryOptions = {}) {
     isFromMe: true,
   });
   vi.spyOn(api, 'updateProfile').mockResolvedValue({ success: true, user });
-  vi.spyOn(api, 'logout').mockResolvedValue(true);
+  if (mockLogout) {
+    vi.spyOn(api, 'logout').mockResolvedValue(true);
+  } else if (vi.isMockFunction(api.logout)) {
+    vi.mocked(api.logout).mockRestore();
+  }
   vi.spyOn(api, 'onTokenChange').mockImplementation((listener) => {
     socketHandlers.token?.(listener);
   });
@@ -115,6 +144,11 @@ export function stubAppBoundary(options: BoundaryOptions = {}) {
   });
 
   return { user, events, nearbyUsers, invites, conversations, notifications };
+}
+
+/** Test-only view of the singleton's in-memory refresh token; only access is public. */
+export function getInMemoryRefreshToken(): string | null {
+  return (api as unknown as { refreshToken: string | null }).refreshToken;
 }
 
 export function stubGuestBoundary(options: Omit<BoundaryOptions, 'auth'> = {}) {
