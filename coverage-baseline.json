@@ -132,6 +132,28 @@
       },
       "tests": 857,
       "files": 140
+    },
+    {
+      "label": "all-branches integration pass",
+      "date": "2026-12-14",
+      "branches": {
+        "covered": 4077,
+        "total": 4077
+      },
+      "statements": {
+        "covered": 4757,
+        "total": 4757
+      },
+      "functions": {
+        "covered": 1174,
+        "total": 1174
+      },
+      "lines": {
+        "covered": 4275,
+        "total": 4275
+      },
+      "tests": 890,
+      "files": 143
     }
   ]
 }
