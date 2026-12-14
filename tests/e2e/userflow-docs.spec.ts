@@ -67,8 +67,10 @@ test('the interactive flow map matches the generated markdown contract', async (
     ),
   ].map((match) => ({
     id: match[1],
-    title: match[2],
-    route: match[3],
+    // The markdown table escapes pipes as `\|`; the page carries the raw value.
+    // Decode them here, as the API table below already does.
+    title: match[2].replaceAll('\\|', '|'),
+    route: match[3].replaceAll('\\|', '|'),
     branches: Number(match[4]),
     branchHash: match[5],
     detailHash: match[6],
