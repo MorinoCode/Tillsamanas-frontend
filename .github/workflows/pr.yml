@@ -39,6 +39,27 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm run test:coverage
+      - run: npm run coverage:arms:check
+
+  build:
+    name: Production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      # Build-only values. The production build refuses a missing or loopback
+      # NEXT_PUBLIC_SITE_URL; no crawler ever sees this artifact.
+      NEXT_PUBLIC_SITE_URL: https://ci.tillsamanas.test
+      NEXT_PUBLIC_API_URL: https://api.ci.tillsamanas.test/api/v1
+      NEXT_PUBLIC_API_ORIGIN: https://api.ci.tillsamanas.test
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
 
   contract:
     name: Contract checks

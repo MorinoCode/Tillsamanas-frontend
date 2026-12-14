@@ -110,10 +110,14 @@ jobs:
           ssh-key: ${{ secrets.WORKSPACE_REPO_TOKEN }}
           persist-credentials: false
       - name: Link workspace userflow docs for the browser suite
-        working-directory: .
         run: |
-          ln -sfn workspace/docs docs
-          ln -sfn workspace/scripts scripts
+          # userflow-docs.spec.ts resolves `../docs/USERFLOW.md` from the frontend
+          # package, which is the runner workspace root. Link there, not inside
+          # `frontend/docs`, and fail with a clear name before Playwright starts.
+          ln -sfn "$GITHUB_WORKSPACE/workspace/docs" "$GITHUB_WORKSPACE/docs"
+          ln -sfn "$GITHUB_WORKSPACE/workspace/scripts" "$GITHUB_WORKSPACE/scripts"
+          test -f "$GITHUB_WORKSPACE/docs/USERFLOW.md"
+          test -f "$GITHUB_WORKSPACE/scripts/userflow/generate.mjs"
       - uses: actions/setup-node@v7
         with:
           node-version: 22
