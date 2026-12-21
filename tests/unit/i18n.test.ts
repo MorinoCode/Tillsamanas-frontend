@@ -17,7 +17,7 @@ describe('dictionary', () => {
     const reference = Object.keys(DICTIONARY.fa).sort();
     for (const lang of LANGUAGES) {
       expect(Object.keys(DICTIONARY[lang]).sort()).toEqual(reference);
-      for (const group of ['chatUi', 'emailChange', 'changePassword'] as const) {
+      for (const group of ['chatUi', 'emailChange', 'changePassword', 'planType', 'planWhen', 'interest'] as const) {
         expect(Object.keys(DICTIONARY[lang][group]).sort()).toEqual(
           Object.keys(DICTIONARY.fa[group]).sort()
         );
@@ -27,7 +27,7 @@ describe('dictionary', () => {
           expect(Array.isArray(value)).toBe(true);
           expect(value).toHaveLength(3);
           for (const verb of value as string[]) expect(verb.length).toBeGreaterThan(0);
-        } else if (key === 'chatUi' || key === 'emailChange' || key === 'changePassword') {
+        } else if (key === 'chatUi' || key === 'emailChange' || key === 'changePassword' || key === 'planType' || key === 'planWhen' || key === 'interest') {
           for (const [field, text] of Object.entries(value)) {
             expect(typeof text, `${lang}/${key}/${field}`).toBe('string');
             expect(text.trim().length, `${lang}/${key}/${field}`).toBeGreaterThan(0);

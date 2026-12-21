@@ -56,10 +56,10 @@ const contentSecurityPolicy = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://images.unsplash.com https://plus.unsplash.com",
+  "img-src 'self' data: blob: https://images.unsplash.com https://plus.unsplash.com https://d8j0ntlcm91z4.cloudfront.net",
   "font-src 'self'",
   `connect-src 'self' ${API_ORIGIN} ${SOCKET_ORIGIN}${SENTRY_ORIGIN ? ` ${SENTRY_ORIGIN}` : ''}`,
-  "media-src 'self'",
+  "media-src 'self' https://d8j0ntlcm91z4.cloudfront.net",
   "frame-src 'none'",
   "frame-ancestors 'none'",
   "object-src 'none'",
@@ -120,7 +120,7 @@ const nextConfig = {
       {
         source: '/:path*',
         headers: securityHeaders,
-      },
+      }
     ];
   },
 };

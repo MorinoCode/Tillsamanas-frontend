@@ -1,10 +1,8 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import React, { Suspense, type ReactNode, lazy } from 'react';
 import type { EventItem, User } from '@/lib/types';
 import type { ReportTarget } from '@/components/app/modals/ReportModal';
-import { EventDetailModal } from '@/components/app/modals/EventDetailModal';
-import { CreateEventModal } from '@/components/app/modals/CreateEventModal';
 import { UserProfileModal } from '@/components/app/modals/UserProfileModal';
 import { InviteToEventModal } from '@/components/app/modals/InviteToEventModal';
 import { SuggestPlanModal } from '@/components/app/modals/SuggestPlanModal';
@@ -12,6 +10,14 @@ import { EditProfileModal } from '@/components/app/modals/EditProfileModal';
 import { AuthModal } from '@/components/app/modals/AuthModal';
 import { ReportModal } from '@/components/app/modals/ReportModal';
 import { useApp } from './context';
+
+// Heavy modals loaded dynamically to reduce initial bundle size
+const EventDetailModal = lazy(
+  () => import('@/components/app/modals/EventDetailModal').then((m) => ({ default: m.EventDetailModal }))
+);
+const CreateEventModal = lazy(
+  () => import('@/components/app/modals/CreateEventModal').then((m) => ({ default: m.CreateEventModal }))
+);
 
 interface GlobalModalsProps {
   selectedEvent: EventItem | null;
@@ -76,39 +82,43 @@ export function GlobalModals({
     <>
       {/* A guest RSVP opens the sign-in dialog. Never leave two aria-modal
           dialogs mounted: the event is restored when the auth dialog closes. */}
-      <EventDetailModal
-        event={isAuthModalOpen ? null : selectedEvent}
-        onClose={onCloseEvent}
-        onToggleRsvp={app.handleToggleRsvp}
-        onEdit={onEditEvent}
-        onCancel={app.handleCancelEvent}
-        onOpenUser={app.isAuthenticated ? app.openUserProfile : undefined}
-        onBlockHost={app.isAuthenticated ? app.handleBlockUser : undefined}
-        onReportEvent={
-          app.isAuthenticated
-            ? (eventId) =>
-                app.openReport({
-                  targetType: 'EVENT',
-                  targetId: eventId,
-                  label: selectedEvent?.title,
-                })
-            : undefined
-        }
-        onDecideAttendee={app.isAuthenticated ? onDecideAttendee : undefined}
-        viewerIsAuthenticated={app.isAuthenticated}
-        lang={app.lang}
-        notice={connectionNotice}
-      />
+      <Suspense fallback={null}>
+        <EventDetailModal
+          event={isAuthModalOpen ? null : selectedEvent}
+          onClose={onCloseEvent}
+          onToggleRsvp={app.handleToggleRsvp}
+          onEdit={onEditEvent}
+          onCancel={app.handleCancelEvent}
+          onOpenUser={app.isAuthenticated ? app.openUserProfile : undefined}
+          onBlockHost={app.isAuthenticated ? app.handleBlockUser : undefined}
+          onReportEvent={
+            app.isAuthenticated
+              ? (eventId) =>
+                  app.openReport({
+                    targetType: 'EVENT',
+                    targetId: eventId,
+                    label: selectedEvent?.title,
+                  })
+              : undefined
+          }
+          onDecideAttendee={app.isAuthenticated ? onDecideAttendee : undefined}
+          viewerIsAuthenticated={app.isAuthenticated}
+          lang={app.lang}
+          notice={connectionNotice}
+        />
+      </Suspense>
 
-      <CreateEventModal
-        isOpen={isCreateEventOpen}
-        onClose={onCloseCreate}
-        onCreate={app.handleCreateEvent}
-        event={editingEvent}
-        onUpdate={app.handleUpdateEvent}
-        defaultCity={app.currentUser.city || ''}
-        lang={app.lang}
-      />
+      <Suspense fallback={null}>
+        <CreateEventModal
+          isOpen={isCreateEventOpen}
+          onClose={onCloseCreate}
+          onCreate={app.handleCreateEvent}
+          event={editingEvent}
+          onUpdate={app.handleUpdateEvent}
+          defaultCity={app.currentUser.city || ''}
+          lang={app.lang}
+        />
+      </Suspense>
 
       <UserProfileModal
         user={selectedUser}

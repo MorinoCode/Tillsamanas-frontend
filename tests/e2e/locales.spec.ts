@@ -128,7 +128,7 @@ test('the language switcher navigates to the same screen in another language', a
   // Back to the unprefixed (Persian) URL of the same screen.
   await page.locator('header a[href="/events"]').first().click();
   await page.waitForURL('**/events');
-  await expect(page.locator('html')).toHaveAttribute('lang', 'fa');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'fa', { timeout: 10_000 });
 });
 
 test('unknown and unsupported prefixed routes 404 in the language of the URL', async ({

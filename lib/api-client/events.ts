@@ -151,7 +151,9 @@ export class EventsClient {
         return { id: data.id };
       }
       return { error: json.message || 'Could not create the event', code: json.code };
-    } catch {}
+      } catch {
+        // Silent failure; caller treats null as a creation failure
+      }
     return null;
   }
 

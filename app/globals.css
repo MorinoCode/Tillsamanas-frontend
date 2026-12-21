@@ -50,6 +50,13 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: 'Hanken Grotesk';
+  src: url('/assets/fonts/HankenGrotesk-Variable.woff2') format('woff2');
+  font-weight: 600 900;
+  font-display: swap;
+}
+
 /* Manrope used to be declared here (four weights, ~147 KB, also sitting in
    public/assets/fonts) but it can never be selected: Vazirmatn is first in the
    stack and covers Latin as well as Persian. Both the @font-face rules and the
@@ -64,7 +71,7 @@ body {
   color: var(--ink);
   background-color: var(--paper);
   font-family: 'Vazirmatn', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  overflow-x: hidden;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }

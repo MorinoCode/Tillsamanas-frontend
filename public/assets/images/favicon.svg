@@ -1,9 +1,36 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <rect width="64" height="64" rx="15" fill="#0E6B5E"/>
-  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="14.25" stroke="#FBFAF4" stroke-opacity="0.16"/>
-  <g stroke="#FBFAF4" stroke-width="2.6" stroke-linejoin="round">
-    <path d="M32 9.5 54.5 32 32 54.5 9.5 32Z"/>
-    <rect x="19.2" y="19.2" width="25.6" height="25.6"/>
-  </g>
-  <circle cx="32" cy="32" r="4" fill="#FBFAF4"/>
+  <defs>
+    <!-- Iran tricolor: Green / White / Red -->
+    <linearGradient id="iran" x1="23.5" y1="16.5" x2="23.5" y2="47.5" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#24A848"/>
+      <stop offset="34%" stop-color="#24A848"/>
+      <stop offset="36%" stop-color="#FFFFFF"/>
+      <stop offset="64%" stop-color="#FFFFFF"/>
+      <stop offset="66%" stop-color="#E0242B"/>
+      <stop offset="100%" stop-color="#E0242B"/>
+    </linearGradient>
+    <!-- Sweden flag colors: Nordic Blue with Yellow bar -->
+    <linearGradient id="sweden" x1="40.5" y1="16.5" x2="40.5" y2="47.5" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1D87D4"/>
+      <stop offset="36%" stop-color="#1D87D4"/>
+      <stop offset="38%" stop-color="#FECC02"/>
+      <stop offset="62%" stop-color="#FECC02"/>
+      <stop offset="64%" stop-color="#1D87D4"/>
+      <stop offset="100%" stop-color="#1D87D4"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="#152420"/>
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="15.25" stroke="#FFFFFF" stroke-opacity="0.14"/>
+  <!-- Right loop: Sweden -->
+  <circle cx="40.5" cy="32" r="13" stroke="url(#sweden)" stroke-width="5.6"/>
+  <!-- Left loop: Iran -->
+  <circle cx="23.5" cy="32" r="13" stroke="url(#iran)" stroke-width="5.6"/>
+  <!-- Top weave: Iran passes over Sweden -->
+  <path d="M 27.52 19.64 A 13 13 0 0 1 35.18 26.30" stroke="#152420" stroke-width="9.4" stroke-linecap="butt"/>
+  <path d="M 27.52 19.64 A 13 13 0 0 1 35.18 26.30" stroke="url(#iran)" stroke-width="5.6" stroke-linecap="round"/>
+  <!-- Bottom weave: Sweden passes over Iran -->
+  <path d="M 36.48 44.36 A 13 13 0 0 1 28.82 37.70" stroke="#152420" stroke-width="9.4" stroke-linecap="butt"/>
+  <path d="M 36.48 44.36 A 13 13 0 0 1 28.82 37.70" stroke="url(#sweden)" stroke-width="5.6" stroke-linecap="round"/>
+  <!-- Central golden meeting spark -->
+  <path d="M32 28.4 L33.4 32 L32 35.6 L30.6 32 Z" fill="#FECC02"/>
 </svg>

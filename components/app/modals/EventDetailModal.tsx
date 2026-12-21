@@ -16,7 +16,7 @@ import {
   Ban,
   AlertTriangle,
 } from 'lucide-react';
-import { EventItem, EventAttendee } from '@/lib/types';
+import { EventItem, EventAttendee, EventAttendeeContext } from '@/lib/types';
 import { categoryLabel, DICTIONARY, Language, interestLabel } from '@/lib/i18n';
 import { formatEventDate, hasEventEnded, isEventLive } from '@/lib/time';
 import { canOptimizeImage } from '@/lib/images';
@@ -46,6 +46,56 @@ interface EventDetailModalProps {
   /** Offline/rate notice, inside the dialog so its retry stays focusable. */
   notice?: React.ReactNode;
 }
+
+/** Host-only attendance facts for one pending request, in one place. */
+const AttendanceHistory: React.FC<{
+  attendance: EventAttendeeContext['attendance'];
+  label: (fa: string, sv: string, en: string) => string;
+  locale: string;
+}> = ({ attendance, label, locale }) => {
+  if (!attendance) return null;
+  const { joined, cancelled, lateCancelled, recent } = attendance;
+  if (joined + cancelled === 0) {
+    return (
+      <p>
+        {label(
+          'سابقهٔ حضور: هنوز ثبت نشده',
+          'Tidigare historik: ingen ännu',
+          'Past attendance: none yet'
+        )}
+      </p>
+    );
+  }
+  return (
+    <p>
+      {label('سابقهٔ حضور', 'Tidigare historik', 'Past attendance')}:{' '}
+      {label(
+        `عضویت ${joined} · لغو ${cancelled}`,
+        `Deltagit ${joined} · Avbokat ${cancelled}`,
+        `Joined ${joined} · Cancelled ${cancelled}`
+      )}
+      {lateCancelled > 0
+        ? label(` (${lateCancelled} دیرهنگام)`, ` (${lateCancelled} sent)`, ` (${lateCancelled} late)`)
+        : ''}
+      {recent.slice(0, 1).map((cancellation) => (
+        <React.Fragment key={`${cancellation.startsAt}-${cancellation.createdAt}`}>
+          {` · ${label('لغو در', 'Lämnade', 'Left')} `}
+          {new Date(cancellation.createdAt).toLocaleString(locale, {
+            month: 'short',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+          })}
+          {` · ${label('تاریخ ایونت', 'Evenemangsdatum', 'Event date')} `}
+          {new Date(cancellation.startsAt).toLocaleDateString(locale, {
+            month: 'short',
+            day: 'numeric',
+          })}
+        </React.Fragment>
+      ))}
+    </p>
+  );
+};
 
 export const EventDetailModal: React.FC<EventDetailModalProps> = ({
   event,
@@ -130,6 +180,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
           {' · '}
           {approvedRsvps}
         </p>
+        <AttendanceHistory attendance={context.attendance} label={label} locale={locale} />
         {context.bio ? (
           <p className="mt-1 text-ink/65">“{context.bio}”</p>
         ) : null}

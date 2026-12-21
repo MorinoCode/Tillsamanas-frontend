@@ -131,7 +131,9 @@ export class ChatClient {
             clientMessageId: saved.clientMessageId || clientMessageId,
           };
         }
-      } catch {}
+      } catch {
+        // Silent failure; caller treats null as a send failure and restores the draft
+      }
     }
     return null;
   }
