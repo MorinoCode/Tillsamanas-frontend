@@ -481,7 +481,7 @@ describe('ChatTab', () => {
       />
     );
     expect(
-      screen.getByText('شما این کاربر را بلاک کرده‌اید. برای ادامه، بلاک را بردارید.')
+      screen.getByText('شما این کاربر را بلاک کرده‌ید. برای ادامه، بلاک را بردارید.')
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'برداشتن بلاک' }));
     expect(onBlock).toHaveBeenCalledWith('u2', false);

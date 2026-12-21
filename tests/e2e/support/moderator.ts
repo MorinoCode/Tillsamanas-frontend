@@ -308,32 +308,3 @@ export async function signInToConsole(
   throw new Error(`The console rejected the authenticator code: ${lastFailure}`);
 }
 
-/** Fill the console's re-authentication strip and wait for its result. */
-export async function reauthenticateInConsole(
-  page: Page,
-  fixture: ModeratorFixture
-): Promise<void> {
-  let lastFailure = '';
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    const { code, step } = codeAndStep(fixture.secret);
-    const responsePromise = waitForAuthResponse(page, '/moderation/auth/reauth');
-    await page.locator('#reauth-password').fill(fixture.password);
-    await page.locator('#reauth-code').fill(code);
-    await page.locator('#reauth-button').click();
-    const response = await responsePromise;
-    if (response.ok()) {
-      await expect(page.locator('#reauth-status')).toContainText('Re-authenticated');
-      return;
-    }
-    const body = (await response.json().catch(() => null)) as { message?: string } | null;
-    if (response.status() !== 401) {
-      throw new Error(
-        `The console re-authentication request failed: ${response.status()} ${body?.message || ''}`
-      );
-    }
-    lastFailure = `${response.status()} ${body?.message || ''}`;
-    await expect(page.locator('#reauth-status')).toContainText('Could not re-authenticate');
-    if (totpStep() === step) break;
-  }
-  throw new Error(`The console rejected the re-authentication code: ${lastFailure}`);
-}

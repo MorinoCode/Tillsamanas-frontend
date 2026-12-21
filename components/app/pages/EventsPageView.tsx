@@ -85,7 +85,7 @@ export function EventsPageView() {
         {isAuthenticated && (
           <button
             onClick={openCreateEvent}
-            className="btn-primary hidden self-start px-5 py-2.5 text-xs sm:inline-flex sm:self-end lg:hidden"
+            className="btn-primary hidden self-start px-5 py-2.5 text-xs sm:inline-flex sm:self-end"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             <span>

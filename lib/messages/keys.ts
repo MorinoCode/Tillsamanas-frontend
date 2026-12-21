@@ -1,0 +1,1 @@
+export type MessageKey = keyof typeof import('./fa').default;

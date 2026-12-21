@@ -8,7 +8,6 @@ import {
   enrollModerator,
   moderatorSession,
   reauthenticate,
-  reauthenticateInConsole,
   signInToConsole,
   useConsoleSession,
 } from './support/moderator';
@@ -82,33 +81,46 @@ test('signs in through the MFA transition, switches tabs, and renders hostile da
   await expect(meta.locator('svg')).toHaveCount(0);
   expect(await page.evaluate(() => (window as { __xss?: number }).__xss)).toBeUndefined();
 
-  // A failed refresh must replace the old counts instead of leaving them
-  // looking current. Mark read performs its own summary refresh.
-  await page.route('**/api/v1/moderation/stats', (route) =>
-    route.fulfill({
-      status: 500,
-      contentType: 'application/json',
-      body: JSON.stringify({ success: false, message: 'summary unavailable' }),
-    })
+  // The one action the break-glass view keeps is an audited read. It must write
+  // EVIDENCE_VIEWED for this report and still show the snapshot as text.
+  await page.getByRole('button', { name: 'View evidence', exact: true }).click();
+  await expect(page.locator('#detail-json')).toBeVisible();
+  await expect(page.locator('#detail-status')).toHaveText('Evidence view recorded.');
+  const sessionCookie = (await page.context().cookies()).find(
+    (cookie) => cookie.name === MODERATOR_COOKIE_NAME
   );
-  await page.getByRole('button', { name: 'Mark read', exact: true }).click();
-  await expect(page.locator('#detail-status')).toContainText('Marked read.');
-  await expect(page.locator('#stats')).toContainText('Summary unavailable');
+  expect(sessionCookie, 'the console session cookie is present').toBeTruthy();
+  const actions = await request.get(`${API}/moderation/actions`, {
+    headers: { authorization: `Bearer ${sessionCookie!.value}` },
+  });
+  expect(actions.status()).toBe(200);
+  expect(
+    (await actions.json()).data.some(
+      (row: { action: string; targetId: string }) =>
+        row.action === 'EVIDENCE_VIEWED' && row.targetId === reportId
+    ),
+    'viewing evidence is recorded in the moderation audit'
+  ).toBe(true);
+
+  // The break-glass shell is read-only: the detail offers evidence and no
+  // decision or mark-read control.
+  await expect(page.locator('#readonly')).toContainText('Read-only');
+  await expect(page.getByRole('button', { name: 'Mark read', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Resolve', exact: true })).toHaveCount(0);
 
   // Stats is only a summary. A network failure must not prevent the same
   // alert-email deep link from opening the report.
-  await page.unroute('**/api/v1/moderation/stats');
   await page.route('**/api/v1/moderation/stats', (route) => route.abort());
   await page.goto(`${CONSOLE_URL}?report=${reportId}`);
   await expect(page.locator('#detail-title')).toHaveText(`Report ${reportId}`);
   await expect(page.locator('#detail-status')).toHaveText('');
   await expect(meta).toContainText(HOSTILE_REPORT);
   await expect(meta.locator('img')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Mark read', exact: true })).toBeVisible();
+  await expect(page.locator('#detail-actions')).toContainText('View evidence');
   await expect(page.locator('#stats')).toContainText('Summary unavailable');
 });
 
-test('re-authenticates before approving a host review', async ({ page, request }) => {
+test('shows host reviews read-only and sends no decision', async ({ page, request }) => {
   const moderator = enrollModerator('console-host-review');
   const applicant = await register(request, 'Console host review');
   const requested = await request.post(`${API}/users/me/host-review`, {
@@ -117,105 +129,40 @@ test('re-authenticates before approving a host review', async ({ page, request }
   });
   expect(requested.status(), 'queue a manual host review').toBe(202);
   const requestId = (await requested.json()).data.id as string;
-  const rejectedApplicant = await register(request, 'Console host review reject');
-  const rejectedRequest = await request.post(`${API}/users/me/host-review`, {
-    headers: bearer(rejectedApplicant),
-    data: { note: 'second host review' },
-  });
-  expect(rejectedRequest.status(), 'queue a second host review').toBe(202);
-  const rejectedRequestId = (await rejectedRequest.json()).data.id as string;
 
-  // Sign in for this test instead of reusing module state, so the case is
-  // independently runnable with `-g`.
   const consoleToken = await moderatorSession(request, moderator);
   await useConsoleSession(page, consoleToken);
+  const posts: string[] = [];
+  page.on('request', (outgoing) => {
+    if (outgoing.method() === 'POST') posts.push(outgoing.url());
+  });
   await page.goto(CONSOLE_URL);
   await expect(page.locator('#app')).toBeVisible();
   await page.getByRole('button', { name: 'Host reviews', exact: true }).click();
 
   const row = page.locator('#list-body tr').filter({ hasText: applicant.user.name });
   await expect(row).toBeVisible();
-
-  // A destructive/privilege-changing row action must ask first. Cancelling
-  // leaves the queue untouched and sends no request.
-  await row.getByRole('button', { name: 'Approve', exact: true }).click();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText('Are you sure you want to perform “Approve”?');
-  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await expect(dialog).toBeHidden();
-  await expect(row).toBeVisible();
-  const stillPending = await request.get(`${API}/moderation/host-reviews?status=ALL`, {
-    headers: { authorization: `Bearer ${consoleToken}` },
-  });
-  expect(
-    (await stillPending.json()).data.find((entry: { id: string }) => entry.id === requestId)
-      .status,
-    'cancelling the confirmation sends no decision'
-  ).toBe('PENDING');
-
-  // The first confirmed click must step up without acting. The queue-level
-  // reauth form is visible on the host tab, so recover through the real UI and
-  // retry.
-  const refused = page.waitForResponse(
-    (response) =>
-      response.request().method() === 'POST' &&
-      response.url().includes(`/moderation/host-reviews/${requestId}/approve`)
-  );
-  await row.getByRole('button', { name: 'Approve', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Approve', exact: true }).click();
-  expect((await refused).status()).toBe(403);
-  await expect(page.locator('#reauth')).toBeVisible();
-  await expect(page.locator('#reauth-status')).toContainText(
-    'Password + authenticator code required'
-  );
-  await reauthenticateInConsole(page, moderator);
-
-  const decision = page.waitForResponse(
-    (response) =>
-      response.request().method() === 'POST' &&
-      response.url().includes(`/moderation/host-reviews/${requestId}/approve`)
-  );
-  await row.getByRole('button', { name: 'Approve', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Approve', exact: true }).click();
-  expect((await decision).status()).toBe(200);
+  // The note is text, and the row has no decision control at all.
+  await expect(row).toContainText('<b>host review note</b> & "quoted"');
+  await expect(row.locator('b')).toHaveCount(0);
+  await expect(row.getByRole('button')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^(Approve|Reject)$/ })).toHaveCount(0);
+  await expect(page.locator('dialog')).toHaveCount(0);
+  await expect(page.locator('#readonly')).toContainText('Read-only');
 
   const queue = await request.get(`${API}/moderation/host-reviews?status=ALL`, {
     headers: { authorization: `Bearer ${consoleToken}` },
   });
-  expect(queue.status()).toBe(200);
   const saved = (await queue.json()).data.find(
     (entry: { id: string }) => entry.id === requestId
   );
-  expect(saved.status).toBe('APPROVED');
-  expect(saved.user.canHostOverride).toBe(true);
-
-  // The row-level Reject path must also work from the queue, after the same
-  // session step-up, and must not grant the override.
-  const rejectedRow = page
-    .locator('#list-body tr')
-    .filter({ hasText: rejectedApplicant.user.name });
-  await expect(rejectedRow).toBeVisible();
-  const rejected = page.waitForResponse(
-    (response) =>
-      response.request().method() === 'POST' &&
-      response.url().includes(`/moderation/host-reviews/${rejectedRequestId}/reject`)
-  );
-  await rejectedRow.getByRole('button', { name: 'Reject', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Reject', exact: true }).click();
-  expect((await rejected).status()).toBe(200);
-
-  const rejectedQueue = await request.get(`${API}/moderation/host-reviews?status=ALL`, {
-    headers: { authorization: `Bearer ${consoleToken}` },
-  });
-  const rejectedSaved = (await rejectedQueue.json()).data.find(
-    (entry: { id: string }) => entry.id === rejectedRequestId
-  );
-  expect(rejectedSaved.status).toBe('REJECTED');
-  expect(rejectedSaved.user.canHostOverride).toBe(false);
+  expect(saved.status, 'viewing the row sends no decision').toBe('PENDING');
+  // The view only reads the queue.
+  expect(posts.filter((url) => url.includes('/moderation/host-reviews/'))).toEqual([]);
+  expect(posts.filter((url) => url.includes('/moderation/auth/reauth'))).toEqual([]);
 });
 
-test('accepts an appeal through the visible re-authentication form, then signs out on a revoked session', async ({
+test('opens an appeal read-only, then signs out on a revoked session', async ({
   page,
   request,
 }) => {
@@ -259,6 +206,10 @@ test('accepts an appeal through the visible re-authentication form, then signs o
   expect(submittedStatus, 'submit the capability-link appeal').toBe(201);
 
   await useConsoleSession(page, consoleToken);
+  const posts: string[] = [];
+  page.on('request', (outgoing) => {
+    if (outgoing.method() === 'POST') posts.push(outgoing.url());
+  });
   await page.goto(CONSOLE_URL);
   await expect(page.locator('#app')).toBeVisible();
   await page.getByRole('button', { name: 'Appeals', exact: true }).click();
@@ -274,18 +225,12 @@ test('accepts an appeal through the visible re-authentication form, then signs o
   await expect(meta.locator('svg')).toHaveCount(0);
   await expect(meta.locator('b')).toHaveCount(0);
 
-  // The re-authentication controls are part of the visible detail panel here.
-  await expect(page.locator('#reauth')).toBeVisible();
-  await reauthenticateInConsole(page, moderator);
-
-  const decision = page.waitForResponse(
-    (response) =>
-      response.request().method() === 'POST' &&
-      response.url().includes(`/moderation/appeals/${appealId}/accept`)
-  );
-  await page.getByRole('button', { name: 'Accept and lift', exact: true }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Accept and lift', exact: true }).click();
-  expect((await decision).status()).toBe(200);
+  // Read-only: no decision control, no re-authentication strip, no dialog.
+  await expect(page.getByRole('button', { name: 'Accept and lift', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Reject', exact: true })).toHaveCount(0);
+  await expect(page.locator('#reauth')).toHaveCount(0);
+  await expect(page.locator('dialog')).toHaveCount(0);
+  await expect(page.locator('#readonly')).toContainText('Read-only');
 
   const queue = await request.get(`${API}/moderation/appeals?status=ALL`, {
     headers: { authorization: `Bearer ${consoleToken}` },
@@ -294,7 +239,7 @@ test('accepts an appeal through the visible re-authentication form, then signs o
   const saved = (await queue.json()).data.find(
     (entry: { id: string }) => entry.id === appealId
   );
-  expect(saved.status).toBe('ACCEPTED');
+  expect(saved.status, 'opening the appeal sends no decision').toBe('PENDING');
 
   // Revoking the session server-side must return the console to sign-in on the
   // next call, without waiting for the JWT's own expiry.
@@ -311,6 +256,7 @@ test('accepts an appeal through the visible re-authentication form, then signs o
   expect(
     await page.evaluate(() => sessionStorage.getItem('tillsamanas_moderator_token'))
   ).toBeNull();
+  expect(posts.filter((url) => url.includes('/moderation/appeals/'))).toEqual([]);
 });
 
 test('signs out from the console header and revokes the session', async ({ page, request }) => {
@@ -603,10 +549,6 @@ test('renders the queue and detail without overflow at 375, 768, 1280 and 1440',
       for (const target of targets) {
         expect(target.height, `${target.label} is at least 44px at ${width}px`).toBeGreaterThanOrEqual(43.5);
       }
-      expect(
-        await page.locator('.check').first().evaluate((element) => element.getBoundingClientRect().height),
-        `the checkbox row is at least 44px at ${width}px`
-      ).toBeGreaterThanOrEqual(43.5);
     }
 
     const results = await new AxeBuilder({ page })

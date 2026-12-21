@@ -86,6 +86,16 @@ export interface EventAttendeeContext {
   sharedEventCount: number;
   /** Current events where both the host and the guest participate. */
   sharedEvents: Array<{ id: string; title: string; startsAt: string }>;
+  /**
+   * Append-only join/cancel facts, host-only. Present for a pending request;
+   * absent on older payloads, so the UI treats it as optional.
+   */
+  attendance?: {
+    joined: number;
+    cancelled: number;
+    lateCancelled: number;
+    recent: Array<{ startsAt: string; createdAt: string; leadMinutes: number | null }>;
+  };
 }
 
 export interface EventAttendee {

@@ -387,6 +387,124 @@ describe('EventDetailModal', () => {
     expect(screen.queryByText(/Engineer/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Interests/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Languages/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Past attendance/)).not.toBeInTheDocument();
+  });
+
+  it('shows a pending guest with no recorded attendance history', () => {
+    const guest: EventAttendee = {
+      ...attendees[0],
+      context: {
+        ...attendees[0].context!,
+        attendance: { joined: 0, cancelled: 0, lateCancelled: 0, recent: [] },
+      },
+    };
+    render(
+      <EventDetailModal
+        {...props({ event: makeEvent({ isHost: true, attendees: [guest] }) })}
+      />
+    );
+    expect(screen.getByText('Past attendance: none yet')).toBeInTheDocument();
+  });
+
+  it('shows attendance counts, late cancellations and the last cancellation', () => {
+    const guest: EventAttendee = {
+      ...attendees[0],
+      context: {
+        ...attendees[0].context!,
+        attendance: {
+          joined: 5,
+          cancelled: 2,
+          lateCancelled: 1,
+          recent: [
+            {
+              startsAt: '2026-11-02T12:00:00.000Z',
+              createdAt: '2026-11-05T09:30:00.000Z',
+              leadMinutes: 120,
+            },
+          ],
+        },
+      },
+    };
+    render(
+      <EventDetailModal
+        {...props({ event: makeEvent({ isHost: true, attendees: [guest] }) })}
+      />
+    );
+    const line = screen.getByText(/Joined 5 · Cancelled 2 \(1 late\) · Left/);
+    expect(line).toBeInTheDocument();
+    const text = line.textContent ?? '';
+    const leftAt = text.match(/Left ([^·]+)/)?.[1].trim();
+    const eventAt = text.match(/Event date ([^·]+)/)?.[1].trim();
+    // Exact strings: a regression that formats startsAt as "Left" fails here,
+    // even though the date-only event label would still differ by the time.
+    expect(leftAt).toBe(
+      new Date('2026-11-05T09:30:00.000Z').toLocaleString('en-GB', {
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    );
+    expect(eventAt).toBe(
+      new Date('2026-11-02T12:00:00.000Z').toLocaleDateString('en-GB', {
+        month: 'short',
+        day: 'numeric',
+      })
+    );
+    expect(leftAt).not.toBe(eventAt);
+  });
+
+  it('labels the cancellation time and event date in Swedish and Persian', () => {
+    const attendance = {
+      joined: 1,
+      cancelled: 1,
+      lateCancelled: 0,
+      recent: [
+        {
+          startsAt: '2026-11-02T12:00:00.000Z',
+          createdAt: '2026-11-05T09:30:00.000Z',
+          leadMinutes: 120,
+        },
+      ],
+    };
+    const guest: EventAttendee = {
+      ...attendees[0],
+      context: { ...attendees[0].context!, attendance },
+    };
+    const { rerender } = render(
+      <EventDetailModal
+        {...props({ lang: 'sv', event: makeEvent({ isHost: true, attendees: [guest] }) })}
+      />
+    );
+    expect(screen.getAllByText(/Lämnade/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Evenemangsdatum/).length).toBeGreaterThan(0);
+
+    rerender(
+      <EventDetailModal
+        {...props({ lang: 'fa', event: makeEvent({ isHost: true, attendees: [guest] }) })}
+      />
+    );
+    expect(screen.getAllByText(/لغو در/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/تاریخ ایونت/).length).toBeGreaterThan(0);
+  });
+
+  it('shows attendance counts without late or recent parts when there are none', () => {
+    const guest: EventAttendee = {
+      ...attendees[0],
+      context: {
+        ...attendees[0].context!,
+        attendance: { joined: 3, cancelled: 0, lateCancelled: 0, recent: [] },
+      },
+    };
+    render(
+      <EventDetailModal
+        {...props({ event: makeEvent({ isHost: true, attendees: [guest] }) })}
+      />
+    );
+    expect(screen.getByText(/Joined 3 · Cancelled 0/)).toBeInTheDocument();
+    expect(screen.queryByText(/late/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Left/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Event date/)).not.toBeInTheDocument();
   });
 
   it('ignores declined cancellation and blocking confirmations', () => {

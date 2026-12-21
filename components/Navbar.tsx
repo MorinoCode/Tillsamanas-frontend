@@ -7,7 +7,6 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   Menu,
   X,
-  Plus,
   Mail,
   MessageCircle,
   User as UserIcon,
@@ -22,14 +21,19 @@ import {
 import { useApp } from '@/context/AppContext';
 import { BrandMark } from '@/components/ui/BrandMark';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
-import { LANGUAGES, languageSwitchHref, localizedHref } from '@/lib/routes';
+import { localizedHref } from '@/lib/routes';
 import { COUNTRY_LABEL } from '@/lib/i18n';
+import { MobileMenu } from './MobileMenu';
+import { LanguageSwitcher } from './LanguageSwitcher';
 
-const LANGUAGE_LABEL: Record<string, string> = {
-  fa: 'فارسی',
-  sv: 'Svenska',
-  en: 'English',
+const isActiveHref = (pathname: string, href: string) => {
+  const target = href.split('#')[0];
+  if (target === '/') return false;
+  return pathname === target || pathname.endsWith(target) || pathname.startsWith(`${target}/`);
 };
+
+const isLandingPath = (pathname: string) =>
+  pathname === '/' || pathname === '/en' || pathname === '/sv';
 
 export const Navbar: React.FC = () => {
   const pathname = usePathname();
@@ -43,17 +47,15 @@ export const Navbar: React.FC = () => {
     unreadMessagesCount,
     setNotificationsPanelOpen,
     openAuthModal,
-    openCreateEvent,
     handleLogout,
   } = useApp();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
   const profileButtonRef = useRef<HTMLButtonElement>(null);
   const profileMenuRef = useRef<HTMLDivElement>(null);
   const mobileMenuButtonRef = useRef<HTMLButtonElement>(null);
-  // The query string is read after mount so the server and client render the
-  // same href; a reset token or login redirect then survives a language switch.
   const [search, setSearch] = useState('');
 
   const authenticatedNavLinks = [
@@ -81,6 +83,14 @@ export const Navbar: React.FC = () => {
   ];
 
   const navLinks = isAuthenticated ? authenticatedNavLinks : guestNavLinks;
+  const onLanding = !isAuthenticated && isLandingPath(pathname);
+
+  useEffect(() => {
+    const onScroll = () => setIsScrolled(window.scrollY > 12);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   // The profile disclosure closes on Escape and on any click outside it, and
   // Escape returns focus to the trigger so keyboard users are not stranded.
@@ -128,48 +138,55 @@ export const Navbar: React.FC = () => {
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [mobileMenuOpen]);
 
-  const isActiveHref = (href: string) => {
-    const target = href.split('#')[0];
-    if (target === '/') return false;
-    return pathname === target || pathname.endsWith(target) || pathname.startsWith(`${target}/`);
-  };
+  const headerSurface = onLanding
+    ? isScrolled
+      ? 'border-b border-[#152420]/10 bg-[#ece0d8]/88 shadow-[0_8px_28px_-22px_rgba(21,36,32,0.5)] backdrop-blur-xl'
+      : 'border-b border-transparent bg-[#e4d9d4]/88 backdrop-blur-md'
+    : 'border-b border-[#152420]/10 bg-[#ece0d8]/92 backdrop-blur-xl';
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-line bg-paper/90 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
+    <header className={`sticky top-0 z-40 w-full transition-all duration-300 ${headerSurface}`}>
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6">
         {/* Brand */}
         <Link
           href={localizedHref(lang, isAuthenticated ? '/events' : '/')}
-          className="flex min-h-11 items-center gap-2.5"
+          className="group flex min-h-11 shrink-0 items-center gap-2.5 rounded-full focus-visible:outline-[#c8101a]"
         >
-          <BrandMark className="h-9 w-9 shrink-0" />
+          <BrandMark className="h-9 w-9 shrink-0 rounded-full shadow-sm transition-transform duration-300 group-hover:scale-105" />
           <span className="sr-only sm:hidden">{t.appName}</span>
           <span className="hidden flex-col leading-none sm:flex">
-            <span className="text-[15px] font-extrabold tracking-tight text-ink">{t.appName}</span>
-            <span className="mt-1.5 text-[8px] font-bold uppercase tracking-[0.26em] text-ink/70">
-              Tillsammans · SE
+            <span className="text-[16px] font-extrabold tracking-tight text-[#152420] transition-colors group-hover:text-[#c8101a]">
+              {t.appName}
+            </span>
+            <span
+              dir="ltr"
+              className="mt-1 flex items-center gap-1 text-[8px] font-bold uppercase tracking-[0.26em] text-[#152420]/60"
+            >
+              <span>Tillsammans</span>
+              <span className="inline-block h-1 w-1 rounded-full bg-[#c8101a]" aria-hidden="true" />
+              <span>SE</span>
             </span>
           </span>
         </Link>
 
         {/* Desktop nav */}
-        <nav aria-label={t.mainNavigation} className="hidden items-center gap-6 lg:flex">
+        <nav aria-label={t.mainNavigation} className="hidden items-center gap-1 lg:flex">
           {navLinks.map((item) => {
-            const active = isActiveHref(item.href);
+            const active = isActiveHref(pathname, item.href);
             return (
               <Link
                 key={item.href}
                 href={localizedHref(lang, item.href)}
                 aria-current={active ? 'page' : undefined}
-                className={`group relative inline-flex items-center gap-1.5 border-b-2 py-1.5 text-[12px] font-bold transition ${
+                className={`group relative inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-bold transition-colors duration-200 ${
                   active
-                    ? 'border-brand text-brand'
-                    : 'border-transparent text-ink/70 hover:border-ink/20 hover:text-ink'
+                    ? 'bg-[#c8101a]/10 text-[#c8101a]'
+                    : 'text-[#152420]/80 hover:bg-[#152420]/5 hover:text-[#c8101a]'
                 }`}
               >
                 <span>{item.label}</span>
                 {item.badge && item.badge > 0 ? (
-                  <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-[4px] bg-brand px-1 text-[9px] font-bold text-paper">
+                  <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#c8101a] px-1 text-[9px] font-bold text-white">
                     <span className="sr-only">{t.unreadBadge}</span>
                     {item.badge}
                   </span>
@@ -180,37 +197,8 @@ export const Navbar: React.FC = () => {
         </nav>
 
         {/* Actions */}
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
-          {isAuthenticated && (
-            <button
-              onClick={openCreateEvent}
-              className="hidden items-center gap-1.5 rounded-[8px] border border-saffron/45 bg-saffron/10 px-3 py-1.5 text-[11px] font-bold text-saffron-ink transition hover:bg-saffron/20 lg:inline-flex"
-            >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{lang === 'fa' ? 'ایجاد ایونت' : t.hostEvent}</span>
-            </button>
-          )}
-
-          {/* Language switcher: real URLs, so the choice survives reload and is
-              shareable/indexable instead of living in React state. */}
-          <nav aria-label={t.languageSwitcher} className="flex shrink-0 items-center gap-0.5 rounded-[8px] border border-line bg-surface p-0.5 text-[10px]">
-            {LANGUAGES.map((l) => (
-              <Link
-                key={l}
-                href={languageSwitchHref(pathname, l, search)}
-                hrefLang={l}
-                lang={l}
-                aria-current={lang === l ? 'true' : undefined}
-                className={`inline-flex min-h-11 min-w-10 items-center justify-center rounded-[6px] px-2 py-1 font-bold uppercase tracking-wide transition ${
-                  lang === l ? 'bg-ink text-paper' : 'text-ink/65 hover:text-ink'
-                }`}
-              >
-                {l}
-                {/* The visible code stays in the accessible name (WCAG 2.5.3). */}
-                <span className="sr-only">{` — ${LANGUAGE_LABEL[l]}`}</span>
-              </Link>
-            ))}
-          </nav>
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+          <LanguageSwitcher lang={lang} t={t} pathname={pathname} search={search} />
 
           <NotificationBell onOpen={() => setProfileDropdownOpen(false)} />
 
@@ -227,17 +215,15 @@ export const Navbar: React.FC = () => {
                 aria-expanded={profileDropdownOpen}
                 aria-controls={profileDropdownOpen ? 'profile-disclosure' : undefined}
                 aria-label={`${t.profileMenu} — ${currentUser.name}`}
-                className="flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-line bg-surface py-1 pe-2.5 ps-1 text-xs font-semibold text-ink transition hover:bg-raised"
+                className="flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-[#152420]/12 bg-white/60 py-1 pe-3 ps-1 text-xs font-bold text-[#152420] backdrop-blur-sm transition hover:border-[#c8101a]/30 hover:bg-white/90"
               >
-                {/* 28 CSS px: ask the optimizer for 56w so a retina screen is
-                    sharp and a 1x screen never downloads the 600px original. */}
                 <Image
                   src={currentUser.avatarUrl || '/assets/images/avatar-placeholder.png'}
                   alt=""
                   width={28}
                   height={28}
                   sizes="28px"
-                  className="h-7 w-7 rounded-full border border-brand/40 object-cover"
+                  className="h-7 w-7 rounded-full border border-[#c8101a]/35 object-cover"
                 />
                 <span className="hidden max-w-[90px] truncate sm:inline">{currentUser.name}</span>
               </button>
@@ -246,32 +232,32 @@ export const Navbar: React.FC = () => {
                 <div
                   id="profile-disclosure"
                   ref={profileMenuRef}
-                  className="absolute end-0 z-50 mt-2 w-52 animate-scale-up rounded-2xl border border-line bg-surface p-1.5 text-xs shadow-xl"
+                  className="absolute end-0 z-50 mt-2 w-52 animate-scale-up rounded-2xl border border-[#152420]/10 bg-[#f6efe9]/95 p-1.5 text-xs shadow-2xl backdrop-blur-xl"
                 >
-                  <div className="mb-1 border-b border-line p-2.5">
-                    <div className="flex items-center gap-1 font-bold text-ink">
+                  <div className="mb-1 border-b border-[#152420]/10 p-2.5">
+                    <div className="flex items-center gap-1 font-bold text-[#152420]">
                       <span>{currentUser.name}</span>
                       {currentUser.isVerified && (
                         <CheckCircle className="h-3.5 w-3.5 fill-lapis text-lapis" aria-hidden="true" />
                       )}
                     </div>
-                    <div className="mt-0.5 text-[11px] text-ink/70">
+                    <div className="mt-0.5 text-[11px] text-[#152420]/65">
                       {currentUser.city
                         ? `${currentUser.city}, ${COUNTRY_LABEL[lang]}`
                         : lang === 'fa'
-                          ? 'شهر نامعلوم'
-                          : lang === 'sv'
-                            ? 'Okänd stad'
-                            : 'City not set'}
+                        ? 'شهر نامعلوم'
+                        : lang === 'sv'
+                        ? 'Okänd stad'
+                        : 'City not set'}
                     </div>
                   </div>
 
                   <Link
                     href={localizedHref(lang, '/profile')}
                     onClick={() => setProfileDropdownOpen(false)}
-                    className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 py-2 text-ink/75 transition hover:bg-raised hover:text-ink"
+                    className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 py-2 font-semibold text-[#152420]/80 transition hover:bg-[#152420]/5 hover:text-[#152420]"
                   >
-                    <UserIcon className="h-4 w-4 text-brand" aria-hidden="true" />
+                    <UserIcon className="h-4 w-4 text-[#c8101a]" aria-hidden="true" />
                     <span>{t.profileTitle}</span>
                   </Link>
 
@@ -280,7 +266,7 @@ export const Navbar: React.FC = () => {
                       setProfileDropdownOpen(false);
                       if (await handleLogout()) router.push(localizedHref(lang, '/'));
                     }}
-                    className="mt-1 flex min-h-11 w-full items-center gap-2 rounded-xl border-t border-line px-3 py-2 pt-2 text-berry transition hover:bg-berry/10"
+                    className="mt-1 flex min-h-11 w-full items-center gap-2 rounded-xl border-t border-[#152420]/10 px-3 py-2 pt-2 font-semibold text-[#c8101a] transition hover:bg-[#c8101a]/10"
                   >
                     <LogOut className="h-4 w-4" aria-hidden="true" />
                     <span>{t.logout}</span>
@@ -289,16 +275,16 @@ export const Navbar: React.FC = () => {
               )}
             </div>
           ) : (
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 sm:gap-2">
               <button
                 onClick={() => openAuthModal('login')}
-                className="inline-flex min-h-11 items-center whitespace-nowrap rounded-[8px] border border-line bg-surface px-3.5 py-2 text-[11px] font-bold text-ink/80 transition hover:bg-raised hover:text-ink"
+                className="inline-flex min-h-10 items-center whitespace-nowrap rounded-full border border-[#152420]/15 bg-white/55 px-3.5 py-2 text-[12px] font-bold text-[#152420] backdrop-blur-sm transition duration-200 hover:border-[#c8101a]/35 hover:bg-white/90 hover:text-[#c8101a] sm:min-h-[42px] sm:px-4"
               >
                 {t.login}
               </button>
               <button
                 onClick={() => openAuthModal('register')}
-                className="btn-primary hidden whitespace-nowrap px-4 py-2 text-[11px] sm:inline-flex"
+                className="hidden min-h-[42px] items-center whitespace-nowrap rounded-full bg-[#c8101a] px-5 py-2 text-[12px] font-bold text-white shadow-[0_8px_20px_-10px_rgba(200,16,26,0.7)] transition duration-300 hover:scale-[1.03] hover:bg-[#a90c15] sm:inline-flex"
               >
                 {t.register}
               </button>
@@ -308,89 +294,34 @@ export const Navbar: React.FC = () => {
           <button
             ref={mobileMenuButtonRef}
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[8px] border border-line bg-surface text-ink/70 transition hover:text-ink lg:hidden"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#152420]/15 bg-white/55 text-[#152420]/80 backdrop-blur-sm transition hover:border-[#c8101a]/35 hover:bg-white/90 hover:text-[#c8101a] sm:h-11 sm:w-11 lg:hidden"
             aria-label={mobileMenuOpen ? t.closeMenu : t.openMenu}
             aria-expanded={mobileMenuOpen}
             aria-controls={mobileMenuOpen ? 'mobile-menu' : undefined}
           >
-            {mobileMenuOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
+            {mobileMenuOpen ? (
+              <X className="h-5 w-5" aria-hidden="true" />
+            ) : (
+              <Menu className="h-5 w-5" aria-hidden="true" />
+            )}
           </button>
         </div>
       </div>
 
-      {mobileMenuOpen && (
-        <div
-          id="mobile-menu"
-          className="flex animate-fade-in flex-col gap-1 border-b border-line bg-surface p-4 text-sm text-ink/80 lg:hidden"
-        >
-          {navLinks.map((item) => {
-            const active = isActiveHref(item.href);
-            return (
-              <Link
-                key={item.href}
-                href={localizedHref(lang, item.href)}
-                onClick={() => setMobileMenuOpen(false)}
-                aria-current={active ? 'page' : undefined}
-                className={`flex min-h-11 items-center justify-between rounded-[10px] p-2.5 font-bold ${
-                  active ? 'bg-brand-wash text-brand-deep' : 'hover:bg-raised'
-                }`}
-              >
-                <span>{item.label}</span>
-                {item.badge && item.badge > 0 ? (
-                  <span className="flex h-5 min-w-[20px] items-center justify-center rounded-[4px] bg-brand px-1.5 text-[10px] font-bold text-paper">
-                    {item.badge}
-                  </span>
-                ) : null}
-              </Link>
-            );
-          })}
-
-          {isAuthenticated ? (
-            <>
-              <Link
-                href={localizedHref(lang, '/profile')}
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex min-h-11 items-center gap-2 rounded-[10px] p-2.5 font-bold text-ink hover:bg-raised"
-              >
-                <UserIcon className="h-4 w-4 text-brand" aria-hidden="true" />
-                <span>{t.profileTitle}</span>
-              </Link>
-
-              <button
-                onClick={async () => {
-                  setMobileMenuOpen(false);
-                  if (await handleLogout()) router.push(localizedHref(lang, '/'));
-                }}
-                className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-[10px] border border-berry/25 bg-berry/10 py-2.5 text-xs font-bold text-berry"
-              >
-                <LogOut className="h-4 w-4" aria-hidden="true" />
-                <span>{t.logout}</span>
-              </button>
-            </>
-          ) : (
-            <div className="mt-2 flex gap-2">
-              <button
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  openAuthModal('login');
-                }}
-                className="min-h-11 flex-1 rounded-[10px] border border-line bg-raised py-2.5 text-xs font-bold text-ink"
-              >
-                {t.login}
-              </button>
-              <button
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  openAuthModal('register');
-                }}
-                className="btn-primary min-h-11 flex-1 py-2.5 text-xs"
-              >
-                {t.register}
-              </button>
-            </div>
-          )}
-        </div>
-      )}
+      <MobileMenu
+        lang={lang}
+        t={t}
+        isAuthenticated={isAuthenticated}
+        mobileMenuOpen={mobileMenuOpen}
+        setMobileMenuOpen={setMobileMenuOpen}
+        mobileMenuButtonRef={mobileMenuButtonRef}
+        openAuthModal={openAuthModal}
+        pendingInvitesCount={pendingInvitesCount}
+        unreadMessagesCount={unreadMessagesCount}
+        handleLogout={handleLogout}
+        router={router}
+        pathname={pathname}
+      />
     </header>
   );
 };

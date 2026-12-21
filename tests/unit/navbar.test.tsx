@@ -117,7 +117,7 @@ describe('Navbar', () => {
       'page'
     );
     expect(screen.getByRole('link', { name: /events/i })).not.toHaveAttribute('aria-current');
-    expect(screen.getByRole('button', { name: /create event|host/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /create event|host/i })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
     expect(document.getElementById('notifications-panel')).toHaveClass(
@@ -494,6 +494,16 @@ describe('Navbar', () => {
     expect(within(menu).getByRole('link', { name: /profile/i })).toBeInTheDocument();
     fireEvent.click(within(menu).getByRole('button', { name: 'Log Out' }));
     expect(api.logout).toHaveBeenCalled();
+  });
+
+  it('does not render the create event button in the authenticated mobile menu', async () => {
+    await stubMember([]);
+    await renderWithApp(<Navbar />, { pathname: '/en/events' });
+    await screen.findByRole('button', { name: /Sara/i });
+
+    fireEvent.click(screen.getByRole('button', { name: /open menu/i }));
+    const menu = document.getElementById('mobile-menu') as HTMLElement;
+    expect(within(menu).queryByRole('button', { name: /host event|create event/i })).not.toBeInTheDocument();
   });
 
   it('uses the server unread count when the loaded list is shorter', async () => {

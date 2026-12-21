@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState, useMemo } from 'react';
 import Image from 'next/image';
 import {
   AlertTriangle,
@@ -88,8 +88,8 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  const accountCopy =
-    lang === 'fa'
+  const accountCopy = useMemo(() => (
+    (lang === 'fa'
       ? {
           unverifiedTitle: 'ایمیل شما هنوز تأیید نشده است',
           unverifiedBody: 'نشان «تأییدشده» فقط پس از کلیک روی لینک ایمیل نمایش داده می‌شود.',
@@ -234,7 +234,9 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
             settingsEditDetails: 'Edit details',
             settingsCloseButton: 'Close',
             switchAccount: 'Switch account',
-          };
+          }
+    )
+  ), [lang]);
 
   const handleResendVerification = async () => {
     setResending(true);
