@@ -2,10 +2,11 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
-import { Send, Lock, ArrowLeft, ArrowRight, MessageCircle, Ban, Flag, WifiOff } from 'lucide-react';
+import { Send, Lock, ArrowLeft, MessageCircle, Ban, Flag, WifiOff } from '@/components/icons';
 import { RefreshButton } from '@/components/app/RefreshButton';
 import { ChatConversation, ChatMessage } from '@/lib/types';
 import { DICTIONARY, Language } from '@/lib/i18n';
+import { avatarImage } from '@/lib/images';
 import { DemoBadge } from '@/components/app/DemoData';
 
 interface ChatTabProps {
@@ -48,6 +49,8 @@ export const ChatTab: React.FC<ChatTabProps> = ({
   const [loadingOlder, setLoadingOlder] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const lastMessageKeyRef = useRef<string | null>(null);
+  const activeConvIdRef = useRef<string | null>(activeConversationId);
+  activeConvIdRef.current = activeConversationId;
 
   // Only the selected conversation may render as open: falling back to
   // conversations[0] showed a thread that was never joined, loaded or read.
@@ -77,11 +80,13 @@ export const ChatTab: React.FC<ChatTabProps> = ({
     e.preventDefault();
     const text = inputText.trim();
     if (!text || !activeConv) return;
+    const targetConvId = activeConv.id;
     setInputText('');
-    const sent = await onSendMessage(activeConv.id, text);
-    // The optimistic bubble is removed on failure; put the text back so the
-    // member can retry without retyping it.
-    if (!sent) setInputText(text);
+    const sent = await onSendMessage(targetConvId, text);
+    // The optimistic bubble is removed on failure; put the text back only if
+    // the member is still viewing the same thread so a failed send never leaks
+    // into another conversation's composer.
+    if (!sent && activeConvIdRef.current === targetConvId) setInputText(text);
   };
 
   return (
@@ -106,7 +111,7 @@ export const ChatTab: React.FC<ChatTabProps> = ({
               role="alert"
               className="flex flex-col items-center gap-2 p-8 text-center text-xs text-ink/75"
             >
-              <WifiOff className="h-8 w-8 text-berry/70" />
+              <WifiOff className="h-8 w-8" />
               <span>
                 {lang === 'fa'
                   ? 'گفت‌وگوها بارگذاری نشدند. دوباره تلاش کنید.'
@@ -125,7 +130,7 @@ export const ChatTab: React.FC<ChatTabProps> = ({
             </div>
           ) : conversations.length === 0 ? (
             <div className="flex flex-col items-center gap-2 p-8 text-center text-xs text-ink/65">
-              <MessageCircle className="h-8 w-8 text-ink/20" />
+              <MessageCircle className="h-8 w-8 opacity-50" />
               <span>{surface.emptyList}</span>
               {onRefresh && (
                 <RefreshButton
@@ -149,7 +154,7 @@ export const ChatTab: React.FC<ChatTabProps> = ({
               >
                 <div className="relative shrink-0">
                   <Image
-                    src={conv.participant?.avatarUrl || '/assets/images/avatar-placeholder.png'}
+                    {...avatarImage(conv.participant?.avatarUrl)}
                     alt=""
                     width={44}
                     height={44}
@@ -194,10 +199,10 @@ export const ChatTab: React.FC<ChatTabProps> = ({
                   className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink/70 hover:bg-raised lg:hidden"
                   aria-label={surface.backToConversations}
                 >
-                  {lang === 'fa' ? <ArrowRight className="h-4 w-4" /> : <ArrowLeft className="h-4 w-4" />}
+                  <ArrowLeft className="h-4 w-4" />
                 </button>
                 <Image
-                  src={activeConv.participant?.avatarUrl || '/assets/images/avatar-placeholder.png'}
+                  {...avatarImage(activeConv.participant?.avatarUrl)}
                   alt=""
                   width={36}
                   height={36}
@@ -234,9 +239,9 @@ export const ChatTab: React.FC<ChatTabProps> = ({
                     if (confirmed) onBlockUser(activeConv.participant.id, true);
                   }}
                   aria-label={surface.blockAria}
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink/60 transition hover:bg-berry/10 hover:text-berry"
+                  className="group flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition hover:bg-berry/10"
                 >
-                  <Ban className="h-4 w-4" aria-hidden="true" />
+                  <Ban className="icon-quiet h-4 w-4" aria-hidden="true" />
                 </button>
               )}
             </div>
@@ -246,7 +251,7 @@ export const ChatTab: React.FC<ChatTabProps> = ({
                 role="status"
                 className="flex items-start gap-2 border-b border-line bg-raised px-4 py-2.5 text-[11px] leading-5 text-ink/70"
               >
-                <Ban className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <Ban className="mt-0.5 h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden="true" />
                 <span>{surface.deletedMember}</span>
               </div>
             )}
@@ -280,17 +285,19 @@ export const ChatTab: React.FC<ChatTabProps> = ({
                   </button>
                 </div>
               )}
-              <div className="mx-auto max-w-md rounded-xl border border-line bg-surface px-3 py-2 text-center text-[11px] leading-5 text-ink/65">
-                🔒{' '}
-                {surface.gatedIntro}{' '}
-                <strong className="text-ink/80">«{activeConv.contextTitle}»</strong>
-                {activeConv.isDemo && (
-                  <>
-                    {' '}
-                    <DemoBadge lang={lang} />
-                  </>
-                )}
-                {surface.gatedEnding}
+              <div className="mx-auto flex max-w-md items-start justify-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-2 text-center text-[11px] leading-5 text-ink/65">
+                <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>
+                  {surface.gatedIntro}{' '}
+                  <strong className="text-ink/80">«{activeConv.contextTitle}»</strong>
+                  {activeConv.isDemo && (
+                    <>
+                      {' '}
+                      <DemoBadge lang={lang} />
+                    </>
+                  )}
+                  {surface.gatedEnding}
+                </span>
               </div>
 
               {messages.map((m) => (
@@ -316,9 +323,9 @@ export const ChatTab: React.FC<ChatTabProps> = ({
                         onClick={() => onReportMessage(m)}
                         aria-label={surface.report}
                         title={surface.report}
-                        className="ms-1 inline-flex h-11 w-11 items-center justify-center rounded-full text-ink/50 transition hover:bg-berry/10 hover:text-berry"
+                        className="group ms-1 inline-flex h-11 w-11 items-center justify-center rounded-full transition hover:bg-berry/10"
                       >
-                        <Flag className="h-3.5 w-3.5" aria-hidden="true" />
+                        <Flag className="icon-quiet h-3.5 w-3.5" aria-hidden="true" />
                       </button>
                     )}
                   </span>
@@ -334,7 +341,7 @@ export const ChatTab: React.FC<ChatTabProps> = ({
                   onClick={() => onBlockUser(activeConv.participant.id, false)}
                   className="btn-ghost min-h-11 w-full py-2 text-xs"
                 >
-                  <Ban className="h-3.5 w-3.5 text-berry" aria-hidden="true" />
+                  <Ban className="h-3.5 w-3.5" aria-hidden="true" />
                   {surface.unblock}
                 </button>
               </div>
@@ -359,7 +366,7 @@ export const ChatTab: React.FC<ChatTabProps> = ({
                 className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-ink bg-ink text-paper transition hover:border-brand hover:bg-brand disabled:opacity-40"
                 aria-label={surface.sendMessage}
               >
-                <Send className={`h-4 w-4 ${lang === 'fa' ? 'rotate-180' : ''}`} />
+                <Send className="h-4 w-4" />
               </button>
             </form>
           </>

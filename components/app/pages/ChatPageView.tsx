@@ -4,7 +4,7 @@ import React from 'react';
 import { useApp } from '@/context/AppContext';
 import { ChatTab } from '@/components/app/ChatTab';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
-import { MessageCircle } from 'lucide-react';
+import { MessageCircle } from '@/components/icons';
 
 export function ChatPageView() {
   const {

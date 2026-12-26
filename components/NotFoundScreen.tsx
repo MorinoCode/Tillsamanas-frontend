@@ -1,9 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight, CalendarDays, Home, MapPin } from 'lucide-react';
+import { ArrowRight, Calendar, Home, MapPin } from '@/components/icons';
 import { BrandMark } from '@/components/ui/BrandMark';
 import { localizedHref } from '@/lib/routes';
-import { DOCUMENT_LANG } from '@/lib/i18n';
 import type { Language } from '@/lib/i18n';
 
 /** Both locale 404 documents share this; they are a dead end, never indexed. */
@@ -48,8 +47,6 @@ const COPY: Record<Language, {
  */
 export function NotFoundScreen({ lang }: { lang: Language }) {
   const copy = COPY[lang];
-  const isRtl = DOCUMENT_LANG[lang].dir === 'rtl';
-  const Arrow = isRtl ? ArrowLeft : ArrowRight;
 
   return (
     <div className="relative isolate flex min-h-[78vh] flex-col items-center justify-center overflow-hidden px-4 py-20 text-center">
@@ -74,9 +71,9 @@ export function NotFoundScreen({ lang }: { lang: Language }) {
           <span>{copy.home}</span>
         </Link>
         <Link href={localizedHref(lang, '/events')} className="btn-ghost justify-center">
-          <CalendarDays className="h-4 w-4 text-brand" aria-hidden="true" />
+          <Calendar className="h-4 w-4 text-brand" aria-hidden="true" />
           <span>{copy.events}</span>
-          <Arrow className="h-4 w-4" aria-hidden="true" />
+          <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>
       </div>
 

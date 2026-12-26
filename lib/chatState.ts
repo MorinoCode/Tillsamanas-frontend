@@ -1,5 +1,6 @@
 import type { ChatConversation, ChatMessage } from './types';
 import { formatMessageTime } from './time';
+import { pathWithoutLocale } from './routes';
 
 /**
  * Pure client-state transitions for chat and RSVP.
@@ -184,6 +185,16 @@ export function mergeMessages(fetched: ChatMessage[], existing: ChatMessage[]): 
     seen.add(key);
     merged.push(message);
   }
+  // When every row carries an ISO creation timestamp (all live API/socket rows
+  // do), sort chronologically so resyncing the newest page never places newer
+  // messages ahead of already-loaded older pages.
+  if (merged.length > 1 && merged.every((message) => typeof message.createdAt === 'string')) {
+    merged.sort((a, b) => {
+      const diff = Date.parse(a.createdAt!) - Date.parse(b.createdAt!);
+      if (Number.isFinite(diff) && diff !== 0) return diff;
+      return a.id.localeCompare(b.id);
+    });
+  }
   return merged;
 }
 
@@ -200,6 +211,8 @@ export function activeThreadToReopen(
   pathname: string,
   activeConversationId: string | null
 ): string | null {
-  if (pathname !== '/chat' || previousPathname === '/chat') return null;
+  if (pathWithoutLocale(pathname) !== '/chat' || pathWithoutLocale(previousPathname) === '/chat') {
+    return null;
+  }
   return activeConversationId;
 }

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { Language } from '@/lib/i18n';
 import { localizedHref } from '@/lib/routes';
-import { ShieldCheck } from 'lucide-react';
+import { ShieldCheck } from '@/components/icons';
 
 interface PrivacyPolicyProps {
   lang: Language;
@@ -14,6 +14,7 @@ const CONTENT: Record<
     title: string;
     intro: string;
     sections: Array<{ heading: string; body: string[] }>;
+    accountDeletionCta: string;
     back: string;
   }
 > = {
@@ -26,9 +27,9 @@ const CONTENT: Record<
       {
         heading: 'داده‌هایی که ذخیره می‌کنیم',
         body: [
-          'حساب: نام، سن، شهر، بیوگرافی، علایق، زبان‌ها، آدرس تصویر پروفایل و ایمیل. رمز عبور هرگز به‌صورت خام ذخیره نمی‌شود؛ فقط هش bcrypt آن نگه داشته می‌شود.',
-          'فعالیت: ایونت‌هایی که به آن‌ها پیوسته‌ای، دعوت‌نامه‌های ارسالی و دریافتی، و پیام‌های گفت‌وگوهایی که پس از پذیرش دعوت باز شده‌اند.',
-          'زمان و شناسهٔ فنی: زمان ساخت حساب، زمان پیام‌ها و شناسهٔ یکتای دستگاه برای اینکه ارسال دوباره یک پیام، آن را تکرار نکند.',
+          'حساب: نام، سن، شهر، بیوگرافی، علایق، زبان‌ها، تصویر پروفایل (متادیتای EXIF هنگام آپلود خودکار حذف می‌شود) و ایمیل. در صورت استفاده اختیاری از ورود با Apple یا Google، فقط شناسهٔ یکتای OAuth و ایمیل تأییدشده ذخیره می‌شود. رمز عبور هرگز به‌صورت خام ذخیره نمی‌شود؛ فقط هش bcrypt آن نگه داشته می‌شود.',
+          'فعالیت: ایونت‌هایی که به آن‌ها پیوسته‌ای، دعوت‌نامه‌های ارسالی و دریافتی، چت گروهی ایونت‌ها، پیام‌های گفت‌وگوهایی که پس از پذیرش دعوت باز شده‌اند و در صورت رضایت شما، توکن پوش نوتیفیکیشن دستگاه.',
+          'عدم ردیابی تبلیغاتی: تیل‌ساماناس هیچ SDK تبلیغاتی یا ردیاب بین‌برنامه‌ای (Cross-App Tracking) ندارد و داده‌های شما را نمی‌فروشد.',
         ],
       },
       {
@@ -49,7 +50,7 @@ const CONTENT: Record<
       {
         heading: 'نگه‌داری و حذف',
         body: [
-          'داده‌ها تا زمانی نگه داشته می‌شوند که حساب فعال است. برای دریافت نسخه‌ای از داده‌هایت یا حذف حساب، از بخش «حساب من» در پروفایل استفاده کن؛ خروجی JSON فوراً آماده می‌شود و حذف حساب با تأیید رمز انجام می‌شود. حذف، پروفایل شخصی را ناشناس می‌کند: ایمیل، رمز، نام، آواتار و بیو پاک می‌شوند، ایونت‌های آیندهٔ تو لغو و به مهمان‌ها اطلاع داده می‌شود، و پیام‌هایت از گفت‌وگوهای مشترک حذف می‌شوند. ایونت‌های گذشته با میزبان «عضو حذف‌شده» و گفت‌وگوهای طرف مقابل باقی می‌مانند تا حذف حساب یک نفر، دادهٔ دیگران را نابود نکند.',
+          'داده‌ها تا زمانی نگه داشته می‌شوند که حساب فعال است. برای دریافت نسخه‌ای از داده‌هایت یا حذف حساب، از بخش «اطلاعات حساب کاربری» در پروفایل استفاده کن؛ خروجی JSON فوراً آماده می‌شود و حذف حساب با تأیید رمز انجام می‌شود. اگر به اپ دسترسی نداری، درخواست حذف حساب را از همان ایمیل ثبت‌شده به safety@tillsamanas.se بفرست؛ مراحل کامل در صفحهٔ حذف حساب آمده است. حذف، پروفایل شخصی را ناشناس می‌کند: ایمیل، رمز، نام، آواتار و بیو پاک می‌شوند، ایونت‌های آیندهٔ تو لغو و به مهمان‌ها اطلاع داده می‌شود، و پیام‌هایت از گفت‌وگوهای مشترک حذف می‌شوند. ایونت‌های گذشته با میزبان «عضو حذف‌شده» و گفت‌وگوهای طرف مقابل باقی می‌مانند تا حذف حساب یک نفر، دادهٔ دیگران را نابود نکند. گزارش‌هایی که اعضای دیگر دربارهٔ شما ثبت کرده‌اند به‌عنوان شاهد برای تیم ایمنی باقی می‌مانند و متن گزارش‌هایی که خودتان ثبت کرده‌اید پاک می‌شود.',
           'می‌توانی در هر زمان علایق، بیو و تصویر پروفایل را از صفحهٔ پروفایل تغییر دهی یا حالت خصوصی را روشن کنی.',
         ],
       },
@@ -61,6 +62,7 @@ const CONTENT: Record<
         ],
       },
     ],
+    accountDeletionCta: 'صفحهٔ حذف حساب و روش درخواست وب',
     back: 'بازگشت به صفحهٔ اصلی',
   },
   sv: {
@@ -72,9 +74,9 @@ const CONTENT: Record<
       {
         heading: 'Uppgifter vi sparar',
         body: [
-          'Konto: namn, ålder, stad, biografi, intressen, språk, profilbildens adress och e-post. Lösenordet sparas aldrig i klartext, bara som en bcrypt-hash.',
-          'Aktivitet: evenemang du anmält dig till, inbjudningar du skickat och fått, och meddelanden i samtal som öppnats efter en accepterad inbjudan.',
-          'Teknisk information: när kontot skapades, när meddelanden skickades och ett unikt id per meddelande så att en omsändning inte skapar dubbletter.',
+          'Konto: namn, ålder, stad, biografi, intressen, språk, profilbild (EXIF-metadata tas bort automatiskt vid uppladdning) och e-post. Om du väljer Logga in med Apple eller Google sparar vi bara det unika OAuth-id:t och den verifierade e-postadressen. Lösenordet sparas aldrig i klartext, bara som en bcrypt-hash.',
+          'Aktivitet: evenemang du anmält dig till, inbjudningar du skickat och fått, evenemangets gruppchatt, meddelanden i öppna samtal samt enhetens push-token om du själv aktiverar push-aviseringar.',
+          'Ingen spårning: Tillsamanas använder inga annons-SDK:er eller spårning mellan appar och säljer aldrig dina personuppgifter.',
         ],
       },
       {
@@ -95,7 +97,7 @@ const CONTENT: Record<
       {
         heading: 'Lagring och radering',
         body: [
-          'Uppgifterna sparas så länge kontot är aktivt. För att få en kopia av dina uppgifter eller radera kontot, använd »Mitt konto« på profilsidan; JSON-exporten är klar direkt och radering bekräftas med lösenordet. Raderingen anonymiserar profilen: e-post, lösenord, namn, avatar och bio tas bort, dina kommande evenemang ställs in och gästerna meddelas, och dina meddelanden tas bort från delade samtal. Tidigare evenemang finns kvar med värden »tidigare medlem« och den andra personens samtal finns kvar, så att en persons radering inte förstör andra människors uppgifter.',
+          'Uppgifterna sparas så länge kontot är aktivt. För att få en kopia av dina uppgifter eller radera kontot, använd avsnittet »Kontoinformation« på profilsidan; JSON-exporten är klar direkt och radering bekräftas med lösenordet. Om du inte kan öppna appen kan du begära radering av kontot från din registrerade e-postadress till safety@tillsamanas.se; alla steg finns på sidan om radering av konto. Raderingen anonymiserar profilen: e-post, lösenord, namn, avatar och bio tas bort, dina kommande evenemang ställs in och gästerna meddelas, och dina meddelanden tas bort från delade samtal. Tidigare evenemang finns kvar med värden »tidigare medlem« och den andra personens samtal finns kvar, så att en persons radering inte förstör andra människors uppgifter. Anmälningar som andra medlemmar har gjort om ditt konto finns kvar som bevis för säkerhetsteamet, och texten i anmälningar som du själv har gjort raderas.',
           'Du kan när som helst ändra intressen, bio och profilbild, eller slå på privat läge, från profilsidan.',
         ],
       },
@@ -107,6 +109,7 @@ const CONTENT: Record<
         ],
       },
     ],
+    accountDeletionCta: 'Sidan om radering av konto och begäran via webben',
     back: 'Tillbaka till startsidan',
   },
   en: {
@@ -118,9 +121,9 @@ const CONTENT: Record<
       {
         heading: 'What we store',
         body: [
-          'Account: name, age, city, bio, interests, languages, profile photo URL and email. Passwords are never stored in plain text — only a bcrypt hash.',
-          'Activity: events you joined, invitations you sent and received, and messages in conversations unlocked by an accepted invitation.',
-          'Technical data: when the account was created, when messages were sent, and a unique id per message so a retry never duplicates it.',
+          'Account: name, age, city, bio, interests, languages, profile photo (EXIF metadata is automatically stripped on upload), and email. If you optionally sign in with Apple or Google, we store only the provider user identifier and verified email. Passwords are never stored in plain text — only a bcrypt hash.',
+          'Activity: events you joined, invitations you sent and received, event group chat messages, direct messages unlocked by an accepted invitation, and your push notification token if you opt in.',
+          'No cross-app tracking: Tillsamanas includes no third-party advertising SDKs, performs no cross-app tracking, and never sells your personal data.',
         ],
       },
       {
@@ -141,7 +144,7 @@ const CONTENT: Record<
       {
         heading: 'Retention and deletion',
         body: [
-          'Data is kept while the account is active. To get a copy of your data or delete your account, use “My account” on the profile page; the JSON export is ready immediately and deletion is confirmed with your password. Deletion anonymises your profile: email, password, name, avatar and bio are erased, upcoming events you host are cancelled and guests are notified, and your messages are removed from shared conversations. Past events remain with a “former member” host and the other person’s conversation remains, so one person leaving does not destroy other people’s data.',
+          'Data is kept while the account is active. To get a copy of your data or delete your account, use the “Account Information” section on the profile page; the JSON export is ready immediately and deletion is confirmed with your password. If you cannot access the app, request account deletion from your registered email address at safety@tillsamanas.se; the full steps are on the account deletion page. Deletion anonymises your profile: email, password, name, avatar and bio are erased, upcoming events you host are cancelled and guests are notified, and your messages are removed from shared conversations. Past events remain with a “former member” host and the other person’s conversation remains, so one person leaving does not destroy other people’s data. Reports other members filed about your account remain as evidence for the safety team, and the details of reports you filed yourself are erased.',
           'You can change your interests, bio and profile photo, or switch on private mode, from the profile page at any time.',
         ],
       },
@@ -153,6 +156,7 @@ const CONTENT: Record<
         ],
       },
     ],
+    accountDeletionCta: 'Account deletion page and web request steps',
     back: 'Back to the homepage',
   },
 };
@@ -182,12 +186,23 @@ export function PrivacyPolicy({ lang }: PrivacyPolicyProps) {
         ))}
       </div>
 
-      <Link
-        href={localizedHref(lang, '/')}
-        className="mt-10 inline-flex border-b-2 border-brand pb-1 text-xs font-bold text-brand"
-      >
-        {copy.back}
-      </Link>
+      <div className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-3">
+        <Link
+          href={localizedHref(lang, '/account-deletion')}
+          className="inline-flex border-b-2 border-brand pb-1 text-xs font-bold text-brand"
+        >
+          {copy.accountDeletionCta}
+        </Link>
+        <Link href={localizedHref(lang, '/terms')} className="text-xs font-bold text-ink/70 transition hover:text-brand">
+          {lang === 'fa' ? 'شرایط استفاده' : lang === 'sv' ? 'Användarvillkor' : 'Terms of Service'}
+        </Link>
+        <Link href={localizedHref(lang, '/child-safety')} className="text-xs font-bold text-ink/70 transition hover:text-brand">
+          {lang === 'fa' ? 'ایمنی کودکان' : lang === 'sv' ? 'Barnsäkerhet' : 'Child safety'}
+        </Link>
+        <Link href={localizedHref(lang, '/')} className="text-xs font-bold text-ink/65 transition hover:text-brand">
+          {copy.back}
+        </Link>
+      </div>
     </article>
   );
 }

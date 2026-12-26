@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { Language } from '@/lib/i18n';
 import { localizedHref } from '@/lib/routes';
 import { COMMUNITY_GUIDELINES_VERSION } from '@/lib/guidelines';
+import { SAFETY_EMAIL } from '@/lib/siteConfig';
 
 const COPY = {
   fa: {
@@ -31,8 +32,8 @@ const COPY = {
         body: 'میزبان باید ایونت را درست توصیف کند، تغییر زمان یا مکان را فوراً اطلاع دهد و در صورت لغو، مهمان‌ها را خبر کند. میزبانی با ایمیل تأییدشده یا تأیید دستی تیم ممکن است.',
       },
       {
-        title: '۶. گزارش و پیامد',
-        body: 'هر پروفایل، پیام یا ایونت را می‌توانید گزارش کنید. گزارش‌ها را تیم ایمنی بررسی می‌کند؛ دسترسی ممکن است محدود یا حذف شود. گزارش تکراری و بی‌اساس خودش نقض قواعد است.',
+        title: '۶. گزارش، تحمل صفر و بررسی ۲۴ ساعته',
+        body: 'تیل‌ساماناس هیچ‌گونه تحملی (Zero Tolerance) در برابر محتوای نامناسب، آزار یا سوءاستفاده از کاربران و کودکان (CSAE/CSAM) ندارد و فقط برای افراد ۱۶ سال و بالاتر است. هر پروفایل، پیام یا ایونت را می‌توانید درون برنامه گزارش و کاربر متخلف را بلاک کنید. تیم ایمنی گزارش‌ها را ظرف حداکثر ۲۴ ساعت بررسی کرده، محتوای متخلف را حذف و دسترسی متخلف را محدود یا قطع می‌کند.',
       },
     ],
     report: 'گزارش تخلف',
@@ -66,8 +67,8 @@ const COPY = {
         body: 'Värden ska beskriva evenemanget korrekt, meddela ändrad tid eller plats omedelbart och informera gästerna om evenemanget ställs in. Värdskap kan kräva bekräftad e-post eller manuellt godkännande.',
       },
       {
-        title: '6. Anmälan och konsekvenser',
-        body: 'Du kan anmäla varje profil, meddelande eller evenemang. Anmälningar granskas av säkerhetsteamet; åtkomst kan begränsas eller tas bort. Upprepade eller grundlösa anmälningar bryter också mot reglerna.',
+        title: '6. Anmälan, nolltolerans och åtgärd inom 24 timmar',
+        body: 'Tillsamanas har nolltolerans mot stötande innehåll, trakasserier, missbruk samt sexuella övergrepp och exploatering av barn (CSAE/CSAM), och gäller endast personer från 16 år. Du kan anmäla varje profil, meddelande eller evenemang i appen och blockera användare. Säkerhetsteamet granskar anmälningar inom 24 timmar, tar bort regelvidrigt innehåll och stänger av regelbrytare.',
       },
     ],
     report: 'Anmäl ett brott mot reglerna',
@@ -101,8 +102,8 @@ const COPY = {
         body: 'A host must describe the event accurately, announce a changed time or place immediately, and tell guests if it is cancelled. Hosting may require a confirmed email or manual approval.',
       },
       {
-        title: '6. Reports and consequences',
-        body: 'You can report any profile, message or event. Reports are reviewed by the safety team; access may be limited or removed. Repeated or baseless reports are themselves a breach.',
+        title: '6. Reports, zero tolerance, and 24-hour review',
+        body: 'Tillsamanas maintains zero tolerance for objectionable content, harassment, abusive users, and Child Sexual Abuse and Exploitation (CSAE/CSAM), and is restricted to ages 16+. You can report any profile, message, or event directly in the app and block abusive users. Our safety team reviews reports within 24 hours, removes violating content, and restricts or permanently removes offending accounts.',
       },
     ],
     report: 'Report a violation',
@@ -133,7 +134,13 @@ export function CommunityGuidelines({ lang }: { lang: Language }) {
         <Link href={localizedHref(lang, '/privacy')} className="font-bold text-brand hover:underline">
           {copy.privacy}
         </Link>
-        <a href="mailto:safety@tillsamanas.se" className="text-ink/70 hover:text-ink">
+        <Link href={localizedHref(lang, '/terms')} className="font-bold text-ink/75 hover:text-brand hover:underline">
+          {lang === 'fa' ? 'شرایط استفاده' : lang === 'sv' ? 'Användarvillkor' : 'Terms of Service'}
+        </Link>
+        <Link href={localizedHref(lang, '/child-safety')} className="font-bold text-ink/75 hover:text-brand hover:underline">
+          {lang === 'fa' ? 'ایمنی کودکان' : lang === 'sv' ? 'Barnsäkerhet' : 'Child safety'}
+        </Link>
+        <a href={`mailto:${SAFETY_EMAIL}`} className="text-ink/70 hover:text-ink">
           {copy.contact}
         </a>
       </div>

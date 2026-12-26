@@ -2,10 +2,10 @@
 
 import React from 'react';
 import Image from 'next/image';
-import { X, Calendar, MapPin, Send, CalendarX } from 'lucide-react';
+import { X, Calendar, MapPin, Send, CalendarX } from '@/components/icons';
 import { User, EventItem } from '@/lib/types';
 import { categoryLabel, DICTIONARY, Language } from '@/lib/i18n';
-import { canOptimizeImage } from '@/lib/images';
+import { canOptimizeImage, eventImageSrc } from '@/lib/images';
 import { formatEventDate } from '@/lib/time';
 import { formatLocation } from '@/lib/location';
 import { selectInvitableEvents } from '@/lib/invites';
@@ -63,6 +63,22 @@ const COPY: Record<
   },
 };
 
+/** Decorative 64px cover beside the event title; falls back to the local placeholder. */
+function InviteCover({ event }: { event: EventItem }) {
+  const src = eventImageSrc(event.imageUrl);
+  return (
+    <Image
+      src={src}
+      unoptimized={!canOptimizeImage(src)}
+      alt=""
+      width={64}
+      height={64}
+      sizes="64px"
+      className="w-16 h-16 rounded-lg object-cover shrink-0"
+    />
+  );
+}
+
 export const InviteToEventModal: React.FC<InviteToEventModalProps> = ({
   user,
   events,
@@ -100,7 +116,7 @@ export const InviteToEventModal: React.FC<InviteToEventModalProps> = ({
       <div className="p-5 flex flex-col gap-3">
         {invitable.length === 0 ? (
           <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-ink/20 bg-raised px-6 py-10 text-center">
-            <CalendarX className="h-7 w-7 text-ink/30" aria-hidden="true" />
+            <CalendarX className="h-7 w-7 opacity-60" aria-hidden="true" />
             <p className="text-xs font-semibold text-ink/75">{copy.empty}</p>
             <p className="text-[11px] leading-5 text-ink/60">{copy.emptyHint}</p>
           </div>
@@ -110,15 +126,7 @@ export const InviteToEventModal: React.FC<InviteToEventModalProps> = ({
               key={ev.id}
               className="flex items-center gap-3.5 p-3 rounded-xl bg-raised border border-line hover:border-saffron/40 transition group"
             >
-              <Image
-                src={ev.imageUrl || '/assets/images/event-placeholder.png'}
-                unoptimized={!canOptimizeImage(ev.imageUrl)}
-                alt=""
-                width={64}
-                height={64}
-                sizes="64px"
-                className="w-16 h-16 rounded-lg object-cover shrink-0"
-              />
+              <InviteCover event={ev} />
               <div className="flex-1 min-w-0">
                 <span className="text-[10px] font-bold text-brand block mb-0.5">
                   {categoryLabel(ev.category, lang)}
@@ -128,11 +136,11 @@ export const InviteToEventModal: React.FC<InviteToEventModalProps> = ({
                   {ev.isDemo && <DemoBadge lang={lang} />}
                 </h4>
                 <div className="flex items-center gap-1.5 text-xs text-ink/70 mt-1">
-                  <Calendar className="w-3 h-3 text-ink/70" />
+                  <Calendar className="h-3.5 w-3.5" />
                   <span className="truncate">{formatEventDate(ev.startsAt, lang)}</span>
                 </div>
                 <div className="flex items-center gap-1.5 text-[11px] text-ink/70 mt-0.5">
-                  <MapPin className="w-3 h-3 text-ink/65" />
+                  <MapPin className="h-3.5 w-3.5" />
                   <span>
                     {[
                       formatLocation(undefined, ev.city, lang),

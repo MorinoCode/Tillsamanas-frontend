@@ -3,7 +3,6 @@
 import {
   useCallback,
   useEffect,
-  useRef,
   useState,
   type Dispatch,
   type MutableRefObject,
@@ -26,6 +25,7 @@ import type { NearbyResult } from './useNearby';
 import type { ChatSession } from '@/lib/chatSession';
 import { useSessionActions } from './useSessionActions';
 import { useSessionBootstrap } from './useSessionBootstrap';
+import { needsProfileCompletion } from '@/lib/profileCompleteness';
 
 interface SessionModals {
   setSelectedUser: Dispatch<SetStateAction<User | null>>;
@@ -73,6 +73,7 @@ interface UseSessionOptions {
   nearby: SessionNearby;
   notifications: SessionNotifications;
   modals: SessionModals;
+  sessionEpochRef: MutableRefObject<number>;
 }
 
 /**
@@ -90,6 +91,7 @@ export function useSession({
   nearby,
   notifications,
   modals,
+  sessionEpochRef,
 }: UseSessionOptions) {
   const [currentUser, setCurrentUser] = useState<User>(GUEST_USER);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -99,10 +101,6 @@ export function useSession({
   // Start from the live browser signal instead of a false default; the
   // subscription below keeps it current after the first successful request.
   const [isOnline, setIsOnline] = useState(api.isOnline);
-  // Incremented on every sign-in and sign-out. A slow boot or snapshot from the
-  // previous session must not write into the next one.
-  const sessionEpochRef = useRef(0);
-
   useEffect(() => api.onOnlineChange(setIsOnline), []);
 
   const completeOnboarding = useCallback(() => {
@@ -172,12 +170,15 @@ export function useSession({
   });
 
   const refreshCurrentUser = useCallback(async () => {
+    const epoch = sessionEpochRef.current;
     const fresh = await api.getMe();
     if (!fresh) return null;
+    if (epoch !== sessionEpochRef.current) return null;
     setCurrentUser(fresh);
     setIsAuthenticated(true);
+    setIsOnboarding(needsProfileCompletion(fresh));
     return fresh;
-  }, []);
+  }, [sessionEpochRef]);
 
   return {
     currentUser,
@@ -195,5 +196,6 @@ export function useSession({
     handleLogoutAll: actions.handleLogoutAll,
     handleAcceptGuidelines: actions.handleAcceptGuidelines,
     handleSessionEnded: actions.handleSessionEnded,
+    handleSessionSwitched: actions.handleSessionSwitched,
   };
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Clock3, Wifi, WifiOff } from 'lucide-react';
+import { Clock3, Wifi, WifiOff } from '@/components/icons';
 import { api, type ApiConnectionState, type ApiRateLimit } from '@/lib/api';
 import type { Language } from '@/lib/i18n';
 import { RefreshButton } from '@/components/app/RefreshButton';

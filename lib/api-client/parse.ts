@@ -108,7 +108,12 @@ export function reportShapeError(error: unknown, context: string): void {
 export function asUser(value: unknown, path = 'user'): WireUser {
   const row = asRecord(value, path);
   asString(row.id, `${path}.id`);
-  asString(row.name, `${path}.name`);
+  // OAuth providers (e.g. Apple) may omit a display name on initial creation;
+  // allow an empty string so onboarding can collect the real name, while still
+  // rejecting missing/non-string values.
+  if (typeof row.name !== 'string') {
+    throw new ApiShapeError(`${path}.name`, 'a string');
+  }
   // The hosting gate reads this flag directly; a missing value must not pass as
   // "unverified" without a trace.
   asBoolean(row.isVerified, `${path}.isVerified`);
@@ -208,11 +213,14 @@ export function asBlockRow(value: unknown, path = 'block'): WireBlockRow {
   };
 }
 
-export type RsvpStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+export type RsvpStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'WAITLISTED';
 
 /** Unknown enum values become null so the UI shows no invented status. */
 export function asRsvpStatus(value: unknown): RsvpStatus | null {
-  return value === 'PENDING' || value === 'APPROVED' || value === 'REJECTED'
+  return value === 'PENDING' ||
+    value === 'APPROVED' ||
+    value === 'REJECTED' ||
+    value === 'WAITLISTED'
     ? value
     : null;
 }

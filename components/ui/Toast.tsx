@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { CheckCircle2, AlertCircle } from 'lucide-react';
+import { CheckCircle, AlertCircle } from '@/components/icons';
 
 export interface ToastItem {
   id: string;
@@ -41,7 +41,9 @@ export const Toast: React.FC<ToastProps> = ({ toasts, onDismiss }) => {
       <div
         aria-hidden="true"
         data-testid="toast-stack"
-        className="pointer-events-none fixed bottom-6 start-6 z-50 flex flex-col gap-2"
+        // Phones with the bottom tab bar keep toasts above it; desktop keeps
+        // the compact bottom corner.
+        className="pointer-events-none fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] start-6 z-50 flex flex-col gap-2 lg:bottom-6"
       >
         {toasts.map((toast) => {
           const isError = toast.type === 'error';
@@ -61,7 +63,7 @@ export const Toast: React.FC<ToastProps> = ({ toasts, onDismiss }) => {
                 {isError ? (
                   <AlertCircle className="h-4 w-4" />
                 ) : (
-                  <CheckCircle2 className="h-4 w-4" />
+                  <CheckCircle className="h-4 w-4" />
                 )}
               </span>
               <span className={`text-sm font-semibold ${isError ? 'text-berry' : 'text-ink'}`}>

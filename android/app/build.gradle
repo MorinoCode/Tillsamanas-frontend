@@ -1,0 +1,93 @@
+apply plugin: 'com.android.application'
+
+// Release signing reads the upload keystore from environment variables so no
+// keystore file or password is stored in the repository. See docs/MOBILE.md.
+def releaseSigningEnv = [
+    ANDROID_KEYSTORE_PATH    : System.getenv('ANDROID_KEYSTORE_PATH'),
+    ANDROID_KEYSTORE_PASSWORD: System.getenv('ANDROID_KEYSTORE_PASSWORD'),
+    ANDROID_KEY_ALIAS        : System.getenv('ANDROID_KEY_ALIAS'),
+    ANDROID_KEY_PASSWORD     : System.getenv('ANDROID_KEY_PASSWORD'),
+]
+def missingSigningVars = releaseSigningEnv.findAll { key, value -> !value?.trim() }.keySet()
+def hasReleaseSigning = missingSigningVars.isEmpty()
+if (!hasReleaseSigning && missingSigningVars.size() < releaseSigningEnv.size()) {
+    throw new GradleException(
+        "Missing Android release signing environment variables: ${missingSigningVars.join(', ')}"
+    )
+}
+def releaseStoreFile = hasReleaseSigning ? file(releaseSigningEnv.ANDROID_KEYSTORE_PATH.trim()) : null
+if (hasReleaseSigning && !releaseStoreFile.isFile()) {
+    throw new GradleException("ANDROID_KEYSTORE_PATH is not a readable file: ${releaseStoreFile}")
+}
+
+def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
+def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
+def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
+def junitVersion = rootProject.ext.junitVersion
+def androidxJunitVersion = rootProject.ext.androidxJunitVersion
+def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
+def androidxWebkitVersion = rootProject.ext.androidxWebkitVersion
+def androidxCredentialsVersion = rootProject.ext.androidxCredentialsVersion
+
+android {
+    namespace = "se.tillsamanas.app"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "se.tillsamanas.app"
+        minSdkVersion rootProject.ext.minSdkVersion
+        versionCode 2
+        versionName "1.0.1"
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        release {
+            if (hasReleaseSigning) {
+                storeFile releaseStoreFile
+                storePassword releaseSigningEnv.ANDROID_KEYSTORE_PASSWORD
+                keyAlias releaseSigningEnv.ANDROID_KEY_ALIAS
+                keyPassword releaseSigningEnv.ANDROID_KEY_PASSWORD
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // Without the environment variables above the release build fails
+            // instead of producing an unsigned artifact.
+            signingConfig signingConfigs.release
+        }
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    // Passkeys in WebView: AndroidX WebKit's WebAuthn bridge plus Credential
+    // Manager. See MainActivity.enablePasskeys().
+    implementation "androidx.webkit:webkit:$androidxWebkitVersion"
+    implementation "androidx.credentials:credentials:$androidxCredentialsVersion"
+    implementation "androidx.credentials:credentials-play-services-auth:$androidxCredentialsVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}

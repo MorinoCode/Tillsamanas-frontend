@@ -195,4 +195,18 @@ describe('BlockedMembers', () => {
     expect(await screen.findByText('You have not blocked anyone yet.')).toBeInTheDocument();
     expect(screen.queryByRole('list')).not.toBeInTheDocument();
   });
+
+  it('renders off-host and malformed avatars unoptimized without crashing', async () => {
+    vi.spyOn(api, 'getBlockedUsers').mockResolvedValue([
+      member({ id: 'ext', name: 'External avatar', avatarUrl: 'https://attacker.example/a.png' }),
+      member({ id: 'bad', name: 'Malformed avatar', avatarUrl: 'not a url' }),
+    ]);
+    render(<BlockedMembers lang="en" onBlockChange={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Manage blocked members' }));
+    expect(await screen.findByRole('list', { name: 'Blocked members' })).toBeInTheDocument();
+    expect(
+      document.querySelector('img[src="https://attacker.example/a.png"]')
+    ).toBeInTheDocument();
+    expect(document.querySelector('img[src="not a url"]')).toBeInTheDocument();
+  });
 });

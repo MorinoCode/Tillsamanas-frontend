@@ -47,20 +47,28 @@ const SENTRY_ORIGIN = (() => {
   }
 })();
 
+const GOOGLE_OAUTH_ENABLED = Boolean((process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '').trim());
+const APPLE_OAUTH_ENABLED = Boolean((process.env.NEXT_PUBLIC_APPLE_CLIENT_ID || '').trim());
+
 // `script-src 'unsafe-inline'` is deliberate. The App Router inlines its RSC
 // payload, and these pages are statically generated/ISR, so a per-request nonce
 // (the usual way to drop that directive) cannot match the cached HTML. Inline
 // scripts are still restricted to the document itself: no remote script origin
 // is allowed, so a compromised third-party tag cannot execute here.
+const frameSources = [
+  ...(GOOGLE_OAUTH_ENABLED ? ['https://accounts.google.com'] : []),
+  ...(APPLE_OAUTH_ENABLED ? ['https://appleid.apple.com'] : []),
+];
 const contentSecurityPolicy = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://images.unsplash.com https://plus.unsplash.com https://d8j0ntlcm91z4.cloudfront.net",
+  `script-src 'self' 'unsafe-inline'${GOOGLE_OAUTH_ENABLED ? ' https://accounts.google.com/gsi/client' : ''}${APPLE_OAUTH_ENABLED ? ' https://appleid.cdn-apple.com' : ''}`,
+  `style-src 'self' 'unsafe-inline'${GOOGLE_OAUTH_ENABLED ? ' https://accounts.google.com/gsi/style' : ''}`,
+  `img-src 'self' data: blob: ${API_ORIGIN} https://lh3.googleusercontent.com https://images.unsplash.com https://plus.unsplash.com https://d8j0ntlcm91z4.cloudfront.net`,
   "font-src 'self'",
-  `connect-src 'self' ${API_ORIGIN} ${SOCKET_ORIGIN}${SENTRY_ORIGIN ? ` ${SENTRY_ORIGIN}` : ''}`,
+  "worker-src 'self'",
+  `connect-src 'self' ${API_ORIGIN} ${SOCKET_ORIGIN}${SENTRY_ORIGIN ? ` ${SENTRY_ORIGIN}` : ''}${GOOGLE_OAUTH_ENABLED ? ' https://accounts.google.com' : ''}${APPLE_OAUTH_ENABLED ? ' https://appleid.apple.com' : ''}`,
   "media-src 'self' https://d8j0ntlcm91z4.cloudfront.net",
-  "frame-src 'none'",
+  `frame-src ${frameSources.length > 0 ? frameSources.join(' ') : "'none'"}`,
   "frame-ancestors 'none'",
   "object-src 'none'",
   "base-uri 'self'",
@@ -104,7 +112,13 @@ const nextConfig = {
         key: 'Permissions-Policy',
         value: 'camera=(), microphone=(), geolocation=(), payment=()',
       },
-      { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
+      {
+        key: 'Cross-Origin-Opener-Policy',
+        value:
+          GOOGLE_OAUTH_ENABLED || APPLE_OAUTH_ENABLED
+            ? 'same-origin-allow-popups'
+            : 'same-origin',
+      },
     ];
 
     // A CSP that blocks `eval` breaks the dev server's HMR runtime, so it is
@@ -114,13 +128,35 @@ const nextConfig = {
         key: 'Content-Security-Policy',
         value: contentSecurityPolicy,
       });
+      if (!ALLOW_HTTP_LOCALHOST) {
+        securityHeaders.push({
+          key: 'Strict-Transport-Security',
+          value: 'max-age=63072000; includeSubDomains',
+        });
+      }
     }
 
     return [
       {
         source: '/:path*',
         headers: securityHeaders,
-      }
+      },
+      {
+        source: '/sw.js',
+        headers: [{ key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' }],
+      },
+      {
+        // The hero stills only change with a deploy: keep them cached on repeat
+        // visits instead of revalidating ~440 KB on every landing view.
+        source: '/assets/hero/:path*',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=2592000' }],
+      },
+      {
+        // Share cards, placeholders and other public images also only change
+        // with a deploy; without this they revalidate on every view.
+        source: '/assets/images/:path*',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=2592000' }],
+      },
     ];
   },
 };

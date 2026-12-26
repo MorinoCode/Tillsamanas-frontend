@@ -7,6 +7,7 @@ import { ResetPasswordView } from '@/components/auth/ResetPasswordView';
 import { VerifyEmailView } from '@/components/auth/VerifyEmailView';
 import { useApp } from '@/context/AppContext';
 import { api } from '@/lib/api';
+import { COMMUNITY_GUIDELINES_VERSION } from '@/lib/guidelines';
 import { member, renderWithApp, routerMock } from './support/harness';
 import { stubGuestBoundary, stubMemberBoundary } from './support/boundaries';
 
@@ -42,33 +43,6 @@ describe('auth views', () => {
     login.mockResolvedValue({ user: member, token: 'token' });
     submit();
     await waitFor(() => expect(routerMock.replace).toHaveBeenCalledWith('/en/nearby'));
-  });
-
-  it('asks for the second factor instead of signing in', async () => {
-    vi.spyOn(api, 'login').mockResolvedValue({
-      mfaRequired: true,
-      challengeId: 'challenge-1',
-      expiresAt: '2026-12-13T12:05:00.000Z',
-      methods: ['totp', 'recovery'],
-    });
-    const verify = vi
-      .spyOn(api, 'verifyMfa')
-      .mockResolvedValue({ user: member, token: 'token' });
-    await renderWithApp(<LoginView />, { pathname: '/en/auth/login' });
-    fireEvent.change(screen.getByLabelText('Email Address'), {
-      target: { value: 'sara@example.test' },
-    });
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret123' } });
-    submit();
-
-    await screen.findByText('Two-factor verification');
-    expect(routerMock.replace).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText('6-digit code'), {
-      target: { value: '123456' },
-    });
-    fireEvent.submit(document.querySelector('form') as HTMLFormElement);
-    await waitFor(() => expect(verify).toHaveBeenCalledWith('challenge-1', '123456'));
-    await waitFor(() => expect(routerMock.replace).toHaveBeenCalledWith('/en/events'));
   });
 
   it('rejects an auth-screen redirect and maps suspended and rate-limit failures', async () => {
@@ -111,6 +85,10 @@ describe('auth views', () => {
   });
 
   it.each([
+    [
+      { status: 0, code: 'network', message: 'offline' },
+      'Could not reach the server. Check your connection and try again.',
+    ],
     [
       { status: 403, code: 'ACCOUNT_SUSPENDED', message: '' },
       'This account is suspended. Check the account email for a review link.',
@@ -175,6 +153,27 @@ describe('auth views', () => {
     await waitFor(() => expect(routerMock.replace).toHaveBeenCalledWith('/en/events'));
   });
 
+  it.each([
+    ['/\t/evil.example', '/en/events'],
+    ['https://evil.example/phish', '/en/events'],
+    ['//[', '/en/events'],
+    ['/en/nearby?tab=requests#list', '/en/nearby?tab=requests#list'],
+  ])('resolves the redirect %s safely to %s', async (redirect, expected) => {
+    vi.spyOn(api, 'login').mockResolvedValue({ user: member, token: 'token' });
+    window.history.replaceState(
+      {},
+      '',
+      `/en/auth/login?redirect=${encodeURIComponent(redirect)}`
+    );
+    await renderWithApp(<LoginView />, { pathname: '/en/auth/login' });
+    fireEvent.change(screen.getByLabelText('Email Address'), {
+      target: { value: 'sara@example.test' },
+    });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret123' } });
+    submit();
+    await waitFor(() => expect(routerMock.replace).toHaveBeenCalledWith(expected));
+  });
+
   it('validates every registration branch and reports API failure/success', async () => {
     const register = vi.spyOn(api, 'register').mockResolvedValue(null);
     await renderWithApp(<RegisterView />, { pathname: '/en/auth/register' });
@@ -193,6 +192,9 @@ describe('auth views', () => {
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'longenough' } });
     submit();
     expect(screen.getByText('Please enter your full name.')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Full Name'), { target: { value: 'A' } });
+    submit();
+    expect(screen.getByText('Name must be at least 2 characters.')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Full Name'), { target: { value: 'Nima' } });
     fireEvent.change(screen.getByLabelText('Age'), { target: { value: '10' } });
     submit();
@@ -217,6 +219,84 @@ describe('auth views', () => {
     });
     submit();
     await waitFor(() => expect(register).toHaveBeenCalledTimes(2));
+    expect(register).toHaveBeenLastCalledWith(
+      expect.objectContaining({ guidelinesVersion: COMMUNITY_GUIDELINES_VERSION })
+    );
+  });
+
+  it('asks for a reload when registration meets newer guidelines', async () => {
+    vi.spyOn(api, 'register').mockResolvedValue(null);
+    vi.spyOn(api, 'getAuthError').mockReturnValue({
+      status: 409,
+      code: 'GUIDELINES_OUTDATED',
+      message: 'changed',
+    });
+    vi.spyOn(api, 'getAuthTransportError').mockReturnValue(null);
+    await renderWithApp(<RegisterView />, { pathname: '/en/auth/register' });
+    fireEvent.change(screen.getByLabelText('Email Address'), {
+      target: { value: 'new@example.test' },
+    });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'longenough' } });
+    fireEvent.change(screen.getByLabelText('Full Name'), { target: { value: 'Nima' } });
+    fireEvent.change(screen.getByLabelText('Age'), { target: { value: '30' } });
+    fireEvent.click(screen.getByRole('checkbox'));
+    submit();
+    await waitFor(() =>
+      expect(
+        screen.getByText(
+          'The community guidelines changed. Reload the page and read the current version.'
+        )
+      ).toBeInTheDocument()
+    );
+  });
+
+  it('clears a signed-in session after a successful password reset', async () => {
+    window.history.replaceState({}, '', '/en/auth/reset?token=abc');
+    stubMemberBoundary({ user: member });
+    vi.spyOn(api, 'resetPassword').mockResolvedValue({ success: true });
+    const clear = vi.spyOn(api, 'clearSession');
+    function Probe() {
+      const app = useApp();
+      return <span>{app.isAuthenticated ? 'signed-in' : 'guest'}</span>;
+    }
+    await renderWithApp(
+      <>
+        <ResetPasswordView />
+        <Probe />
+      </>
+      ,
+      { pathname: '/en/auth/reset' }
+    );
+    await waitFor(() => expect(screen.getByText('signed-in')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save new password' })).toBeEnabled());
+    fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'longenough' } });
+    fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'longenough' } });
+    submit();
+    expect(await screen.findByText(/Password saved/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('guest')).toBeInTheDocument());
+    expect(clear).toHaveBeenCalled();
+  });
+
+  it('clears a signed-in session when an email change completes', async () => {
+    const { EmailChangeView } = await import('@/components/auth/EmailChangeView');
+    window.history.replaceState({}, '', '/en/auth/email-change?token=abc');
+    stubMemberBoundary({ user: member });
+    vi.spyOn(api, 'confirmEmailChange').mockResolvedValue('changed');
+    const clear = vi.spyOn(api, 'clearSession');
+    function Probe() {
+      const app = useApp();
+      return <span>{app.isAuthenticated ? 'signed-in' : 'guest'}</span>;
+    }
+    await renderWithApp(
+      <>
+        <EmailChangeView />
+        <Probe />
+      </>,
+      { pathname: '/en/auth/email-change' }
+    );
+    expect(await screen.findByText(/every session was signed out/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('guest')).toBeInTheDocument());
+    expect(clear).toHaveBeenCalled();
   });
 
   it.each([

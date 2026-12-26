@@ -154,6 +154,204 @@
       },
       "tests": 890,
       "files": 143
+    },
+    {
+      "label": "Capacitor native shell preparation pass",
+      "date": "2026-12-25",
+      "branches": {
+        "covered": 5332,
+        "total": 5332
+      },
+      "statements": {
+        "covered": 7260,
+        "total": 7260
+      },
+      "functions": {
+        "covered": 1788,
+        "total": 1788
+      },
+      "lines": {
+        "covered": 6519,
+        "total": 6519
+      },
+      "tests": 1525,
+      "files": 234
+    },
+    {
+      "label": "Capacitor audit fixes: overlay-aware Android Back and bridge rejection handling",
+      "date": "2026-12-25",
+      "branches": {
+        "covered": 5336,
+        "total": 5336
+      },
+      "statements": {
+        "covered": 7266,
+        "total": 7266
+      },
+      "functions": {
+        "covered": 1790,
+        "total": 1790
+      },
+      "lines": {
+        "covered": 6524,
+        "total": 6524
+      },
+      "tests": 1528,
+      "files": 234
+    },
+    {
+      "label": "Capacitor Share plugin: native share in iOS and Android apps",
+      "date": "2026-12-25",
+      "branches": {
+        "covered": 5342,
+        "total": 5342
+      },
+      "statements": {
+        "covered": 7271,
+        "total": 7271
+      },
+      "functions": {
+        "covered": 1790,
+        "total": 1790
+      },
+      "lines": {
+        "covered": 6529,
+        "total": 6529
+      },
+      "tests": 1530,
+      "files": 235
+    },
+    {
+      "label": "Capacitor Share audit fixes: exact cancel match, localized modal title and precedence test",
+      "date": "2026-12-25",
+      "branches": {
+        "covered": 5345,
+        "total": 5345
+      },
+      "statements": {
+        "covered": 7276,
+        "total": 7276
+      },
+      "functions": {
+        "covered": 1790,
+        "total": 1790
+      },
+      "lines": {
+        "covered": 6532,
+        "total": 6532
+      },
+      "tests": 1531,
+      "files": 235
+    },
+    {
+      "label": "Native save/share for profile JSON export and calendar ICS",
+      "date": "2026-12-25",
+      "branches": {
+        "covered": 5361,
+        "total": 5361
+      },
+      "statements": {
+        "covered": 7290,
+        "total": 7290
+      },
+      "functions": {
+        "covered": 1792,
+        "total": 1792
+      },
+      "lines": {
+        "covered": 6543,
+        "total": 6543
+      },
+      "tests": 1541,
+      "files": 237
+    },
+    {
+      "label": "Native file delivery audit fixes: spinner reset on member switch and neutral export copy",
+      "date": "2026-12-25",
+      "branches": {
+        "covered": 5361,
+        "total": 5361
+      },
+      "statements": {
+        "covered": 7294,
+        "total": 7294
+      },
+      "functions": {
+        "covered": 1793,
+        "total": 1793
+      },
+      "lines": {
+        "covered": 6547,
+        "total": 6547
+      },
+      "tests": 1541,
+      "files": 237
+    },
+    {
+      "label": "Mobile release prep: native clipboard, deep links, association files, passkeys and CI",
+      "date": "2026-12-25",
+      "branches": {
+        "covered": 5413,
+        "total": 5413
+      },
+      "statements": {
+        "covered": 7377,
+        "total": 7377
+      },
+      "functions": {
+        "covered": 1804,
+        "total": 1804
+      },
+      "lines": {
+        "covered": 6617,
+        "total": 6617
+      },
+      "tests": 1565,
+      "files": 241
+    },
+    {
+      "label": "Public account deletion page (trilingual) with sitemap, middleware and links",
+      "date": "2026-12-26",
+      "branches": {
+        "covered": 5414,
+        "total": 5414
+      },
+      "statements": {
+        "covered": 7392,
+        "total": 7392
+      },
+      "functions": {
+        "covered": 1812,
+        "total": 1812
+      },
+      "lines": {
+        "covered": 6632,
+        "total": 6632
+      },
+      "tests": 1580,
+      "files": 243
+    },
+    {
+      "label": "Native file delivery verification and coverage closure after MFA removal",
+      "date": "2026-12-26",
+      "branches": {
+        "covered": 5308,
+        "total": 5308
+      },
+      "statements": {
+        "covered": 7188,
+        "total": 7188
+      },
+      "functions": {
+        "covered": 1769,
+        "total": 1769
+      },
+      "lines": {
+        "covered": 6437,
+        "total": 6437
+      },
+      "tests": 1548,
+      "files": 241
     }
   ]
 }

@@ -1,9 +1,11 @@
 'use client';
 
-import type { Dispatch, SetStateAction } from 'react';
+import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import type { User } from '@/lib/types';
 import type { DICTIONARY, Language } from '@/lib/i18n';
 import { api } from '@/lib/api';
+import { COMMUNITY_GUIDELINES_VERSION } from '@/lib/guidelines';
+import { needsProfileCompletion } from '@/lib/profileCompleteness';
 
 interface UseProfileActionsOptions {
   currentUser: User;
@@ -14,6 +16,7 @@ interface UseProfileActionsOptions {
   toastText: (fa: string, sv: string, en: string) => string;
   refreshNearby: () => Promise<void>;
   completeOnboarding: () => void;
+  sessionEpochRef: MutableRefObject<number>;
 }
 
 export function useProfileActions({
@@ -25,12 +28,17 @@ export function useProfileActions({
   toastText,
   refreshNearby,
   completeOnboarding,
+  sessionEpochRef,
 }: UseProfileActionsOptions) {
-  const handleUpdateProfile = async (partial: Partial<User>) => {
+  const handleUpdateProfile = async (
+    partial: Partial<User> & { onboardingCompleted?: boolean }
+  ) => {
     const previous = currentUser;
+    const epoch = sessionEpochRef.current;
     setCurrentUser((current) => ({ ...current, ...partial }));
 
     const result = await api.updateProfile(partial);
+    if (epoch !== sessionEpochRef.current) return;
     if (!result.success) {
       setCurrentUser(previous);
       addToast(
@@ -49,8 +57,10 @@ export function useProfileActions({
   };
 
   const handleTogglePrivateMode = async (enabled: boolean) => {
+    const epoch = sessionEpochRef.current;
     setCurrentUser((current) => ({ ...current, isPrivateMode: enabled }));
     const result = await api.updateProfile({ isPrivateMode: enabled });
+    if (epoch !== sessionEpochRef.current) return;
     if (!result.success) {
       setCurrentUser((current) => ({ ...current, isPrivateMode: !enabled }));
       addToast(
@@ -71,8 +81,10 @@ export function useProfileActions({
   };
 
   const handleToggleHosting = async (enabled: boolean) => {
+    const epoch = sessionEpochRef.current;
     setCurrentUser((current) => ({ ...current, isHosting: enabled }));
     const result = await api.updateProfile({ isHosting: enabled });
+    if (epoch !== sessionEpochRef.current) return;
     if (!result.success) {
       setCurrentUser((current) => ({ ...current, isHosting: !enabled }));
       addToast(
@@ -98,18 +110,45 @@ export function useProfileActions({
    * rendered it. Every new account now gets the same three steps.
    */
   const handleOnboardingComplete = async (data: {
+    name?: string;
+    age?: number;
     city: string;
     interests: string[];
     bio: string;
     avatarUrl: string;
+    acceptGuidelines?: boolean;
   }) => {
+    const epoch = sessionEpochRef.current;
+
+    let acceptedUser: User | undefined;
+    if (data.acceptGuidelines) {
+      const accepted = await api.acceptGuidelines(COMMUNITY_GUIDELINES_VERSION);
+      if (epoch !== sessionEpochRef.current) return;
+      if (!accepted.success) {
+        addToast(
+          toastText(
+            'ثبت پذیرش قواعد جامعه ناموفق بود. دوباره تلاش کنید.',
+            'Kunde inte spara godkännandet av gemenskapsreglerna. Försök igen.',
+            'Could not save community guidelines acceptance. Please try again.'
+          ),
+          'error'
+        );
+        return;
+      }
+      acceptedUser = accepted.user;
+    }
+
     const result = await api.updateProfile({
+      ...(data.name ? { name: data.name } : {}),
+      ...(typeof data.age === 'number' ? { age: data.age } : {}),
       city: data.city,
       interests: data.interests,
       bio: data.bio,
+      onboardingCompleted: true,
       // An empty value means "keep the local placeholder"; the API rejects ''.
       ...(data.avatarUrl ? { avatarUrl: data.avatarUrl } : {}),
     });
+    if (epoch !== sessionEpochRef.current) return;
     if (!result.success) {
       addToast(
         toastText(
@@ -121,14 +160,22 @@ export function useProfileActions({
       );
       return;
     }
-    setCurrentUser((current) => ({
-      ...current,
+
+    const merged: User = {
+      ...currentUser,
+      ...(acceptedUser ?? {}),
+      ...(result.user ?? {}),
+      ...(data.name ? { name: data.name } : {}),
+      ...(typeof data.age === 'number' ? { age: data.age } : {}),
       city: data.city,
       interests: data.interests,
       bio: data.bio,
       ...(data.avatarUrl ? { avatarUrl: data.avatarUrl } : {}),
-    }));
-    completeOnboarding();
+    };
+    setCurrentUser(merged);
+    if (!needsProfileCompletion(merged)) {
+      completeOnboarding();
+    }
     // The account had no coordinates a moment ago, so the nearby answer cached
     // at login is still the empty "city unknown" one. Refresh it before the
     // member can open the radar.

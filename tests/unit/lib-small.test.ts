@@ -4,7 +4,14 @@ import {
   COMMUNITY_GUIDELINES_VERSION,
   REPORT_REASON_LABELS,
 } from '../../lib/guidelines';
-import { canOptimizeImage } from '../../lib/images';
+import {
+  AVATAR_PLACEHOLDER,
+  EVENT_PLACEHOLDER,
+  avatarImage,
+  canOptimizeImage,
+  eventImageSrc,
+  hasCustomEventImage,
+} from '../../lib/images';
 import {
   formatDistance,
   formatLocation,
@@ -61,6 +68,46 @@ describe('canOptimizeImage', () => {
     expect(canOptimizeImage('https://example.test/photo.jpg')).toBe(false);
     expect(canOptimizeImage('not a url')).toBe(false);
     expect(canOptimizeImage('https://images.unsplash.com.evil.test/x')).toBe(false);
+  });
+});
+
+describe('avatarImage', () => {
+  it('falls back to the placeholder and flags off-host avatars unoptimized', () => {
+    expect(avatarImage(undefined)).toEqual({ src: AVATAR_PLACEHOLDER, unoptimized: false });
+    expect(avatarImage('')).toEqual({ src: AVATAR_PLACEHOLDER, unoptimized: false });
+    expect(avatarImage('/assets/images/avatar-placeholder.png')).toEqual({
+      src: '/assets/images/avatar-placeholder.png',
+      unoptimized: false,
+    });
+    expect(avatarImage('https://images.unsplash.com/photo.jpg')).toEqual({
+      src: 'https://images.unsplash.com/photo.jpg',
+      unoptimized: false,
+    });
+    expect(avatarImage('https://attacker.example/a.png')).toEqual({
+      src: 'https://attacker.example/a.png',
+      unoptimized: true,
+    });
+    expect(avatarImage('not a url')).toEqual({ src: 'not a url', unoptimized: true });
+  });
+});
+
+describe('event image helpers', () => {
+  it('falls back to the local placeholder when no cover is supplied', () => {
+    expect(EVENT_PLACEHOLDER).toBe('/assets/images/event-placeholder.png');
+    expect(eventImageSrc()).toBe(EVENT_PLACEHOLDER);
+    expect(eventImageSrc(null)).toBe(EVENT_PLACEHOLDER);
+    expect(eventImageSrc('   ')).toBe(EVENT_PLACEHOLDER);
+    expect(eventImageSrc('  https://cdn.example.test/cover.jpg ')).toBe(
+      'https://cdn.example.test/cover.jpg'
+    );
+  });
+
+  it('treats only a real cover URL as a custom image', () => {
+    expect(hasCustomEventImage()).toBe(false);
+    expect(hasCustomEventImage(null)).toBe(false);
+    expect(hasCustomEventImage('  ')).toBe(false);
+    expect(hasCustomEventImage(` ${EVENT_PLACEHOLDER} `)).toBe(false);
+    expect(hasCustomEventImage('https://cdn.example.test/cover.jpg')).toBe(true);
   });
 });
 

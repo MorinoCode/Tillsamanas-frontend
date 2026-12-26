@@ -55,7 +55,9 @@ export class PeopleClient {
     return null;
   }
 
-  async updateProfile(profile: Partial<User>): Promise<{ success: boolean; user?: User }> {
+  async updateProfile(
+    profile: Partial<User> & { onboardingCompleted?: boolean }
+  ): Promise<{ success: boolean; user?: User }> {
     if (!this.core.getToken()) return { success: false };
     try {
       const res = await this.core.request('/users/me', {
@@ -152,14 +154,18 @@ export class PeopleClient {
   }
 
   async deleteAccount(
-    password: string,
+    passwordOrOptions: string | { password?: string; confirmPhrase?: string },
     lang: Language = 'en'
   ): Promise<{ success: boolean; message?: string }> {
     if (!this.core.getToken()) return { success: false };
+    const payload =
+      typeof passwordOrOptions === 'string'
+        ? { password: passwordOrOptions, lang }
+        : { ...passwordOrOptions, lang };
     try {
       const res = await this.core.request('/users/me', {
         method: 'DELETE',
-        body: JSON.stringify({ password, lang }),
+        body: JSON.stringify(payload),
       });
       const json = await readApiEnvelope(res).catch(() => null);
       if (res.ok && json?.success) {
@@ -209,5 +215,31 @@ export class PeopleClient {
       reportShapeError(err, 'loading blocked members');
     }
     return null;
+  }
+
+  async listFollowing(): Promise<string[] | null> {
+    if (!this.core.getToken()) return null;
+    try {
+      const res = await this.core.request('/users/me/following');
+      const json = await readApiEnvelope(res);
+      if (json.success && Array.isArray(json.body.hostIds)) {
+        return json.body.hostIds.filter((id): id is string => typeof id === 'string');
+      }
+    } catch {
+      // ignore
+    }
+    return null;
+  }
+
+  async setFollowHost(hostId: string, following: boolean): Promise<boolean> {
+    if (!this.core.getToken()) return false;
+    try {
+      const res = await this.core.request(`/users/${encodeURIComponent(hostId)}/follow`, {
+        method: following ? 'POST' : 'DELETE',
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
   }
 }

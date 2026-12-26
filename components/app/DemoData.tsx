@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { FlaskConical } from 'lucide-react';
+import { FlaskConical } from '@/components/icons';
 import { Language } from '@/lib/i18n';
 import { EventItem } from '@/lib/types';
 

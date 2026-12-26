@@ -144,6 +144,98 @@ describe('AppProvider realtime wiring', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('drops socket event detail and feed refreshes that finish after sign-out', async () => {
+    const events = [makeEvent({ id: 'e1' })];
+    vi.mocked(api.getEvents).mockResolvedValue(events);
+    vi.mocked(api.getEventById).mockImplementation(async (id) =>
+      events.find((event) => event.id === id) ?? null
+    );
+    await renderApp('/en/events');
+    await signIn();
+    await act(async () => {
+      app.openEventDetail(events[0]!);
+    });
+    await waitFor(() => expect(api.getEventById).toHaveBeenCalledTimes(1));
+
+    // A detail refresh started for the member resolves after the tab became a guest.
+    let resolveDetail!: (value: typeof events[number] | null) => void;
+    vi.mocked(api.getEventById).mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveDetail = resolve;
+      })
+    );
+    let resolveFeed!: (value: typeof events | null) => void;
+    vi.mocked(api.getEvents).mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveFeed = resolve;
+      })
+    );
+    await act(async () => {
+      notificationHandler?.({ kind: 'event_changed', eventId: 'e1' });
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(api.getEventById).toHaveBeenCalledTimes(2));
+    await act(async () => {
+      app.handleSessionEnded();
+    });
+    await act(async () => {
+      resolveDetail({ ...events[0]!, privateVenue: 'Previous host address' });
+      resolveFeed([makeEvent({ id: 'leaked' })]);
+      await Promise.resolve();
+    });
+    expect(app.selectedEvent).toBeNull();
+    expect(app.events.some((event) => event.id === 'leaked')).toBe(false);
+  });
+
+  it('resets to guest when the server ended the socket and the probe finds no session', async () => {
+    let disconnectHandler: ((reason: string) => void) | null = null;
+    vi.spyOn(socketService, 'setServerDisconnectHandler').mockImplementation((handler) => {
+      disconnectHandler = handler;
+    });
+    const revalidate = vi.spyOn(api, 'revalidateSession').mockResolvedValue(false);
+    await renderApp('/en/events');
+    await signIn();
+    expect(disconnectHandler).toBeTypeOf('function');
+
+    await act(async () => {
+      disconnectHandler?.('io server disconnect');
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(revalidate).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(app.isAuthenticated).toBe(false));
+
+    // A live session stays signed in after the probe.
+    await signIn();
+    revalidate.mockResolvedValueOnce(true);
+    await act(async () => {
+      disconnectHandler?.('io server disconnect');
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(revalidate).toHaveBeenCalledTimes(2));
+    expect(app.isAuthenticated).toBe(true);
+
+    // A probe that answers after a new session began must not reset it.
+    let resolveProbe!: (alive: boolean) => void;
+    revalidate.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveProbe = resolve;
+      })
+    );
+    await act(async () => {
+      disconnectHandler?.('io server disconnect');
+      await Promise.resolve();
+    });
+    revalidate.mockResolvedValue(true);
+    await act(async () => {
+      await app.handleAuthSuccess({ ...app.currentUser, id: 'u3' }, 'new-session');
+    });
+    await act(async () => {
+      resolveProbe(false);
+      await Promise.resolve();
+    });
+    expect(app.isAuthenticated).toBe(true);
+  });
+
   it('ignores a feed refresh that resolves after a newer one', async () => {
     const initial = [makeEvent({ id: 'e1' })];
     vi.mocked(api.getEvents).mockResolvedValue(initial);

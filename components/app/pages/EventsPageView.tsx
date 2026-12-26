@@ -3,11 +3,17 @@
 import React from 'react';
 import { useApp } from '@/context/AppContext';
 import { EventsTab } from '@/components/app/EventsTab';
-import { Plus, Sparkles, UserPlus } from 'lucide-react';
+import { JsonLd } from '@/components/JsonLd';
+import { EVENT_FEED_LINK_LABEL, eventFeedPath } from '@/lib/eventFeed';
+import { eventsItemList } from '@/lib/structuredData';
+import { Plus, Sparkles, UserPlus } from '@/components/icons';
+import { EventsBrowseStrip } from '@/components/app/EventsBrowseStrip';
+import { useEventShareParam } from './useEventShareParam';
 
 export function EventsPageView() {
   const {
     events,
+    selectedEvent,
     isAuthenticated,
     handleToggleRsvp,
     openEventDetail,
@@ -15,10 +21,25 @@ export function EventsPageView() {
     openAuthModal,
     lang,
     t,
+    getSessionEpoch,
   } = useApp();
+  // The modal keeps the detail page's URL shareable: opening a public event
+  // from the list writes `?event=<id>` to the address, closing clears it, and
+  // a shared link opens that event.
+  const openFromList = useEventShareParam(
+    events,
+    selectedEvent,
+    openEventDetail,
+    getSessionEpoch
+  );
+
+  // Server-rendered with the events the page already holds: the ItemList only
+  // names public events that are really on this list.
+  const structuredEvents = eventsItemList(events, lang);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+      {structuredEvents ? <JsonLd data={structuredEvents} /> : null}
       {!isAuthenticated && (
         <div className="mb-7 flex flex-col justify-between gap-4 rounded-2xl border border-saffron/35 bg-saffron-wash/70 p-4 sm:flex-row sm:items-center">
           <div className="flex items-start gap-3">
@@ -30,7 +51,7 @@ export function EventsPageView() {
                 {lang === 'fa'
                   ? 'در حال مشاهده عمومی فهرست رویدادهای سوئد هستید'
                   : lang === 'sv'
-                    ? 'Du ser det publika evenemangslistan'
+                    ? 'Du ser den publika evenemangslistan'
                     : 'Browsing public events in Sweden'}
               </p>
               <p className="mt-1 text-xs leading-6 text-ink/70">
@@ -63,7 +84,7 @@ export function EventsPageView() {
       <div className="mb-6 flex flex-col justify-between gap-4 border-b border-line pb-6 sm:flex-row sm:items-end">
         <div>
           <span className="eyebrow">
-            <Sparkles className="h-3.5 w-3.5 text-saffron-ink" aria-hidden="true" />
+            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             <span>
               {lang === 'fa'
                 ? 'رویدادهای جامعه ایرانیان سوئد'
@@ -80,6 +101,13 @@ export function EventsPageView() {
                 ? 'Upptäck konserter, kulturaftnar, kaffeträffar, naturutflykter och evenemang i Stockholm och hela Sverige.'
                 : 'Discover concerts, cultural gatherings, weekend fikas, and outdoor events across Sweden.'}
           </p>
+          <a
+            href={eventFeedPath(lang)}
+            type="application/atom+xml"
+            className="mt-2 inline-flex text-xs font-semibold text-brand hover:underline"
+          >
+            {EVENT_FEED_LINK_LABEL[lang]}
+          </a>
         </div>
 
         {isAuthenticated && (
@@ -99,10 +127,12 @@ export function EventsPageView() {
         )}
       </div>
 
+      <EventsBrowseStrip lang={lang} />
+
       <EventsTab
         events={events}
         onToggleRsvp={handleToggleRsvp}
-        onOpenDetails={openEventDetail}
+        onOpenDetails={openFromList}
         onOpenCreate={openCreateEvent}
         lang={lang}
       />

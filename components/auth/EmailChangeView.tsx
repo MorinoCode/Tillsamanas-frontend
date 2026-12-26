@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { CheckCircle, AlertTriangle, RefreshCw, ArrowRight, ArrowLeft } from 'lucide-react';
+import { CheckCircle, AlertTriangle, RefreshCw, ArrowRight } from '@/components/icons';
 import { useApp } from '@/context/AppContext';
 import { api } from '@/lib/api';
 import { authHref } from '@/lib/routes';
@@ -48,9 +48,10 @@ const COPY: Record<Language, {
 };
 
 export function EmailChangeView() {
-  const { lang } = useApp();
+  const { lang, handleSessionEnded } = useApp();
   const copy = COPY[lang];
-  const isRtl = lang === 'fa';
+  const handleSessionEndedRef = useRef(handleSessionEnded);
+  handleSessionEndedRef.current = handleSessionEnded;
   const [state, setState] = useState<
     'checking' | 'pending' | 'changed' | 'invalid' | 'error'
   >('checking');
@@ -64,7 +65,13 @@ export function EmailChangeView() {
     }
     let cancelled = false;
     api.confirmEmailChange(token).then((result) => {
-      if (!cancelled) setState(result);
+      if (cancelled) return;
+      if (result === 'changed') {
+        // The server signed every session out; this browser must follow.
+        api.clearSession();
+        handleSessionEndedRef.current();
+      }
+      setState(result);
     });
     return () => {
       cancelled = true;
@@ -112,7 +119,7 @@ export function EmailChangeView() {
           className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl btn-primary py-3 text-xs font-bold text-ink"
         >
           {copy.signIn}
-          {isRtl ? <ArrowLeft className="h-4 w-4" /> : <ArrowRight className="h-4 w-4" />}
+          <ArrowRight className="h-4 w-4" />
         </Link>
       </div>
     </div>

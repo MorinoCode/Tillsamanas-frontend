@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { E2E_INDEXNOW_KEY } from './tests/e2e/support/indexnow';
 import { DEPLOYMENT_SPECS, DESKTOP_SPEC_IGNORE } from './tests/e2e/support/spec-sets';
 
 /**
@@ -69,8 +70,9 @@ export default defineConfig({
     reuseExistingServer: true,
     // Headers are baked at build time. A loopback NEXT_PUBLIC_SITE_URL plus
     // ALLOW_LOCALHOST_SITE_URL=1 (see .env.local) makes the build drop
-    // `upgrade-insecure-requests`; a real HTTPS deployment keeps it.
-    env: { USERFLOW_DOC: '1' },
+    // `upgrade-insecure-requests`; a real HTTPS deployment keeps it. The
+    // fixed IndexNow key lets the public SEO spec read /<key>.txt.
+    env: { USERFLOW_DOC: '1', INDEXNOW_KEY: E2E_INDEXNOW_KEY },
     timeout: 120_000,
   },
 });

@@ -17,11 +17,12 @@ import {
   Info,
   HelpCircle,
   Sparkles,
-} from 'lucide-react';
+} from '@/components/icons';
 import { useApp } from '@/context/AppContext';
 import { BrandMark } from '@/components/ui/BrandMark';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
-import { localizedHref } from '@/lib/routes';
+import { localizedHref, pathWithoutLocale } from '@/lib/routes';
+import { avatarImage } from '@/lib/images';
 import { COUNTRY_LABEL } from '@/lib/i18n';
 import { MobileMenu } from './MobileMenu';
 import { LanguageSwitcher } from './LanguageSwitcher';
@@ -29,7 +30,8 @@ import { LanguageSwitcher } from './LanguageSwitcher';
 const isActiveHref = (pathname: string, href: string) => {
   const target = href.split('#')[0];
   if (target === '/') return false;
-  return pathname === target || pathname.endsWith(target) || pathname.startsWith(`${target}/`);
+  const normalized = pathWithoutLocale(pathname);
+  return normalized === target || normalized.startsWith(`${target}/`);
 };
 
 const isLandingPath = (pathname: string) =>
@@ -145,7 +147,9 @@ export const Navbar: React.FC = () => {
     : 'border-b border-[#152420]/10 bg-[#ece0d8]/92 backdrop-blur-xl';
 
   return (
-    <header className={`sticky top-0 z-40 w-full transition-all duration-300 ${headerSurface}`}>
+    <header
+      className={`sticky top-0 z-40 w-full pt-[env(safe-area-inset-top)] transition-all duration-300 ${headerSurface}`}
+    >
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6">
         {/* Brand */}
         <Link
@@ -203,7 +207,9 @@ export const Navbar: React.FC = () => {
           <NotificationBell onOpen={() => setProfileDropdownOpen(false)} />
 
           {isAuthenticated ? (
-            <div className="relative">
+            // On phones the avatar lives in the bottom tab bar, so the header
+            // keeps only the brand, language switcher, bell and hamburger.
+            <div className="relative hidden sm:block">
               <button
                 ref={profileButtonRef}
                 type="button"
@@ -218,7 +224,7 @@ export const Navbar: React.FC = () => {
                 className="flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-[#152420]/12 bg-white/60 py-1 pe-3 ps-1 text-xs font-bold text-[#152420] backdrop-blur-sm transition hover:border-[#c8101a]/30 hover:bg-white/90"
               >
                 <Image
-                  src={currentUser.avatarUrl || '/assets/images/avatar-placeholder.png'}
+                  {...avatarImage(currentUser.avatarUrl)}
                   alt=""
                   width={28}
                   height={28}
@@ -238,7 +244,7 @@ export const Navbar: React.FC = () => {
                     <div className="flex items-center gap-1 font-bold text-[#152420]">
                       <span>{currentUser.name}</span>
                       {currentUser.isVerified && (
-                        <CheckCircle className="h-3.5 w-3.5 fill-lapis text-lapis" aria-hidden="true" />
+                        <CheckCircle className="h-3.5 w-3.5" aria-hidden="true" />
                       )}
                     </div>
                     <div className="mt-0.5 text-[11px] text-[#152420]/65">

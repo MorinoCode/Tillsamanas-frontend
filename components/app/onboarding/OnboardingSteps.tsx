@@ -3,10 +3,15 @@
 import React, { useState } from 'react';
 import NextImage from 'next/image';
 import { DICTIONARY, Language, interestLabel } from '@/lib/i18n';
-import { Users, ArrowLeft, ArrowRight, CheckCircle, RefreshCw } from 'lucide-react';
+import { Users, ArrowLeft, ArrowRight, CheckCircle, RefreshCw, LogOut } from '@/components/icons';
 import { BrandMark } from '@/components/ui/BrandMark';
+import { ImageUploadField } from '@/components/app/ImageUploadField';
 import { SWEDISH_CITIES } from '@/lib/cities';
 import { AVATAR_PRESETS, PLACEHOLDER_AVATAR } from '@/lib/avatars';
+import { avatarImage } from '@/lib/images';
+import { COMMUNITY_GUIDELINES_VERSION } from '@/lib/guidelines';
+import { localizedHref } from '@/lib/routes';
+import type { User } from '@/lib/types';
 
 const PRESET_INTERESTS = [
   'Coffee / Fika',
@@ -20,22 +25,31 @@ const PRESET_INTERESTS = [
   'Hiking',
 ];
 
+export interface OnboardingCompletionPayload {
+  name?: string;
+  age?: number;
+  city: string;
+  interests: string[];
+  bio: string;
+  avatarUrl: string;
+  acceptGuidelines?: boolean;
+}
+
 interface OnboardingStepsProps {
   lang: Language;
-  onComplete: (data: {
-    city: string;
-    interests: string[];
-    bio: string;
-    avatarUrl: string;
-  }) => Promise<void> | void;
+  /** Signed-in member, used to detect missing identity fields (e.g. OAuth sign-ups). */
+  user?: User;
+  onComplete: (data: OnboardingCompletionPayload) => Promise<void> | void;
+  onSignOut?: () => Promise<boolean> | void;
 }
 
 export const OnboardingSteps: React.FC<OnboardingStepsProps> = ({
   lang,
+  user,
   onComplete,
+  onSignOut,
 }) => {
   const t = DICTIONARY[lang];
-  const isRtl = lang === 'fa';
   const backLabel = lang === 'fa' ? 'بازگشت' : lang === 'sv' ? 'Tillbaka' : 'Back';
   const nextLabel = lang === 'fa' ? 'ادامه' : lang === 'sv' ? 'Nästa' : 'Next';
   const skipPhotoLabel =
@@ -45,12 +59,42 @@ export const OnboardingSteps: React.FC<OnboardingStepsProps> = ({
         ? 'Du kan fortsätta utan foto; då visas en neutral platshållare.'
         : 'You can continue without a photo; a neutral placeholder is shown instead.';
 
+  // OAuth providers (Apple / Google) do not supply age and Apple often omits
+  // name. Ask only for the identity fields that are actually missing so email
+  // sign-ups never repeat what they just entered.
+  const needsName = Boolean(user && (!user.name || user.name.trim().length < 2));
+  const needsAge = Boolean(
+    user &&
+      (typeof user.age !== 'number' ||
+        !Number.isInteger(user.age) ||
+        user.age < 16 ||
+        user.age > 99)
+  );
+  const needsInitialGuidelines = Boolean(user && !user.guidelinesVersion);
+
+  const initialAvatar =
+    user?.avatarUrl && user.avatarUrl !== PLACEHOLDER_AVATAR ? user.avatarUrl : '';
+
   const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [city, setCity] = useState('');
-  const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
-  const [avatarUrl, setAvatarUrl] = useState<string>('');
-  const [bio, setBio] = useState('');
+  const [name, setName] = useState(user?.name?.trim() || '');
+  const [age, setAge] = useState(typeof user?.age === 'number' ? String(user.age) : '');
+  const [city, setCity] = useState(user?.city?.trim() || '');
+  const [selectedInterests, setSelectedInterests] = useState<string[]>(
+    Array.isArray(user?.interests) ? user.interests.filter(Boolean) : []
+  );
+  const [acceptedGuidelines, setAcceptedGuidelines] = useState(false);
+  const [avatarUrl, setAvatarUrl] = useState<string>(initialAvatar);
+  const [bio, setBio] = useState(user?.bio || '');
   const [isLoading, setIsLoading] = useState(false);
+
+  const parsedAge = Number(age);
+  const isNameValid = !needsName || (name.trim().length >= 2 && name.trim().length <= 80);
+  const isAgeValid =
+    !needsAge || (Number.isInteger(parsedAge) && parsedAge >= 16 && parsedAge <= 99);
+  const isGuidelinesValid = !needsInitialGuidelines || acceptedGuidelines;
+  const canProceedStep1 = Boolean(
+    isNameValid && isAgeValid && city && selectedInterests.length > 0 && isGuidelinesValid
+  );
 
   const toggleInterest = (tag: string) => {
     setSelectedInterests((prev) =>
@@ -62,7 +106,7 @@ export const OnboardingSteps: React.FC<OnboardingStepsProps> = ({
   // final `else` needs no additional step check.
   const goNext = () => {
     if (step === 1) {
-      if (!selectedInterests.length) return;
+      if (!canProceedStep1) return;
       setStep(2);
     } else {
       setStep(3);
@@ -76,13 +120,20 @@ export const OnboardingSteps: React.FC<OnboardingStepsProps> = ({
 
   const handleFinish = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canProceedStep1) {
+      setStep(1);
+      return;
+    }
     setIsLoading(true);
     try {
       await onComplete({
+        ...(needsName ? { name: name.trim() } : {}),
+        ...(needsAge ? { age: parsedAge } : {}),
         city,
         interests: selectedInterests,
         bio,
         avatarUrl,
+        ...(needsInitialGuidelines && acceptedGuidelines ? { acceptGuidelines: true } : {}),
       });
     } finally {
       // The provider closes the overlay on success; on failure the user can retry.
@@ -129,16 +180,71 @@ export const OnboardingSteps: React.FC<OnboardingStepsProps> = ({
 
         {isLoading && (
           <div className="flex items-center justify-center py-4 text-xs text-brand">
-            <RefreshCw className="w-4 h-4 animate-spin mr-1.5" />
+            <RefreshCw className="me-1.5 h-4 w-4 animate-spin" />
             {t.finishOnboarding}
           </div>
         )}
 
         {!isLoading && (
           <>
-            {/* STEP 1: City + Interests */}
+            {/* STEP 1: Missing Identity (for OAuth) + City + Interests */}
             {step === 1 && (
               <div className="space-y-5">
+                {(needsName || needsAge) && (
+                  <div className={needsName && needsAge ? 'grid grid-cols-[1fr_5.5rem] gap-3' : 'space-y-3'}>
+                    {needsName && (
+                      <div>
+                        <label
+                          htmlFor="onboarding-name"
+                          className="block text-xs font-medium text-ink/75 mb-1.5"
+                        >
+                          {t.fullName}
+                        </label>
+                        <input
+                          id="onboarding-name"
+                          type="text"
+                          autoComplete="name"
+                          required
+                          minLength={2}
+                          maxLength={80}
+                          value={name}
+                          onChange={(e) => setName(e.target.value)}
+                          placeholder={
+                            lang === 'fa'
+                              ? 'مثال: نیلوفر رضایی'
+                              : lang === 'sv'
+                                ? 't.ex. Niloufar Rezaei'
+                                : 'e.g. Niloufar Rezaei'
+                          }
+                          className="w-full px-3.5 py-2.5 bg-raised border border-line rounded-xl text-sm text-ink placeholder-ink/60 focus:border-saffron outline-none"
+                        />
+                      </div>
+                    )}
+                    {needsAge && (
+                      <div>
+                        <label
+                          htmlFor="onboarding-age"
+                          className="block text-xs font-medium text-ink/75 mb-1.5"
+                        >
+                          {lang === 'fa' ? 'سن' : lang === 'sv' ? 'Ålder' : 'Age'}
+                        </label>
+                        <input
+                          id="onboarding-age"
+                          type="number"
+                          inputMode="numeric"
+                          required
+                          min={16}
+                          max={99}
+                          value={age}
+                          onChange={(e) => setAge(e.target.value)}
+                          placeholder="16-99"
+                          className="w-full px-3 py-2.5 bg-raised border border-line rounded-xl text-sm text-ink placeholder-ink/60 focus:border-saffron outline-none"
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 <div>
                   <label
                     htmlFor="onboarding-city"
@@ -172,7 +278,7 @@ export const OnboardingSteps: React.FC<OnboardingStepsProps> = ({
                     id="onboarding-interests-label"
                     className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-ink/75"
                   >
-                    <Users className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+                    <Users className="h-3.5 w-3.5" aria-hidden="true" />
                     {t.pickInterests}
                   </p>
                   <p id="onboarding-interests-hint" className="mb-3 text-[10px] text-ink/70">
@@ -191,6 +297,7 @@ export const OnboardingSteps: React.FC<OnboardingStepsProps> = ({
                           key={tag}
                           type="button"
                           onClick={() => toggleInterest(tag)}
+                          aria-pressed={isSelected}
                           className={`min-h-11 rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
                             isSelected
                               ? 'bg-saffron/20 border-saffron text-brand'
@@ -204,14 +311,67 @@ export const OnboardingSteps: React.FC<OnboardingStepsProps> = ({
                   </div>
                 </div>
 
+                {needsInitialGuidelines && (
+                  <label className="flex items-start gap-2 rounded-xl border border-line bg-raised p-3 text-[11px] leading-5 text-ink/75">
+                    <input
+                      type="checkbox"
+                      checked={acceptedGuidelines}
+                      onChange={(e) => setAcceptedGuidelines(e.target.checked)}
+                      className="mt-1 h-4 w-4 shrink-0 accent-brand"
+                      required
+                    />
+                    <span>
+                      {lang === 'fa' ? (
+                        <>
+                          <a
+                            href={localizedHref(lang, '/guidelines')}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-bold text-brand hover:underline"
+                          >
+                            قواعد جامعه
+                          </a>{' '}
+                          (نسخه {COMMUNITY_GUIDELINES_VERSION}) را خوانده‌ام و می‌پذیرم.
+                        </>
+                      ) : lang === 'sv' ? (
+                        <>
+                          Jag har läst och godkänner{' '}
+                          <a
+                            href={localizedHref(lang, '/guidelines')}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-bold text-brand hover:underline"
+                          >
+                            gemenskapsreglerna
+                          </a>{' '}
+                          (version {COMMUNITY_GUIDELINES_VERSION}).
+                        </>
+                      ) : (
+                        <>
+                          I have read and accept the{' '}
+                          <a
+                            href={localizedHref(lang, '/guidelines')}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-bold text-brand hover:underline"
+                          >
+                            community guidelines
+                          </a>{' '}
+                          (version {COMMUNITY_GUIDELINES_VERSION}).
+                        </>
+                      )}
+                    </span>
+                  </label>
+                )}
+
                 <div className="flex justify-between mt-6">
                   <button
                     type="button"
-                    disabled={!selectedInterests.length || !city}
+                    disabled={!canProceedStep1}
                     onClick={goNext}
                     className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl btn-primary py-3 text-xs font-bold text-ink shadow-md shadow-ink/10 transition disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {isRtl ? <ArrowLeft className="w-4 h-4" /> : <ArrowRight className="w-4 h-4" />}
+                    <ArrowRight className="w-4 h-4" />
                     {nextLabel}
                   </button>
                 </div>
@@ -223,21 +383,30 @@ export const OnboardingSteps: React.FC<OnboardingStepsProps> = ({
               <div className="space-y-5">
                 <div>
                   <p className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-ink/75">
-                    <Users className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+                    <Users className="h-3.5 w-3.5" aria-hidden="true" />
                     {t.pickAvatar}
                   </p>
                 </div>
 
                 <div className="flex items-center gap-4">
                   <NextImage
-                    src={avatarUrl || PLACEHOLDER_AVATAR}
+                    {...avatarImage(avatarUrl || PLACEHOLDER_AVATAR)}
                     alt=""
                     width={80}
                     height={80}
                     sizes="80px"
                     className="h-20 w-20 rounded-xl border border-line object-cover"
                   />
-                  <p className="max-w-xs text-[11px] leading-5 text-ink/70">{skipPhotoLabel}</p>
+                  <div className="space-y-2">
+                    <p className="max-w-xs text-[11px] leading-5 text-ink/70">{skipPhotoLabel}</p>
+                    <ImageUploadField
+                      kind="avatar"
+                      lang={lang}
+                      currentUrl={avatarUrl || PLACEHOLDER_AVATAR}
+                      onUploaded={setAvatarUrl}
+                      compact
+                    />
+                  </div>
                 </div>
 
                 <div className="flex flex-wrap gap-2">
@@ -283,20 +452,20 @@ export const OnboardingSteps: React.FC<OnboardingStepsProps> = ({
                   </button>
                 </div>
 
-                <div className="flex justify-between mt-6">
+                <div className="mt-6 flex justify-between gap-3">
                   <button
                     type="button"
                     onClick={goBack}
                     className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-line bg-raised py-3 text-xs font-bold text-ink/75 transition hover:bg-raised"
                   >
-                    {isRtl ? <ArrowRight className="w-4 h-4" /> : <ArrowLeft className="w-4 h-4" />} {backLabel}
+                    <ArrowLeft className="w-4 h-4" /> {backLabel}
                   </button>
                   <button
                     type="button"
                     onClick={goNext}
                     className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl btn-primary py-3 text-xs font-bold text-ink shadow-md shadow-ink/10 transition"
                   >
-                    {isRtl ? <ArrowLeft className="w-4 h-4" /> : <ArrowRight className="w-4 h-4" />}{' '}
+                    <ArrowRight className="w-4 h-4" />{' '}
                     {nextLabel}
                   </button>
                 </div>
@@ -316,6 +485,7 @@ export const OnboardingSteps: React.FC<OnboardingStepsProps> = ({
                   <textarea
                     id="onboarding-bio"
                     rows={4}
+                    maxLength={1000}
                     value={bio}
                     onChange={(e) => setBio(e.target.value)}
                     placeholder={t.aboutYouPlaceholder}
@@ -323,24 +493,37 @@ export const OnboardingSteps: React.FC<OnboardingStepsProps> = ({
                   />
                 </div>
 
-                <div className="flex justify-between mt-6">
+                <div className="mt-6 flex justify-between gap-3">
                   <button
                     type="button"
                     onClick={goBack}
                     className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-line bg-raised py-3 text-xs font-bold text-ink/75 transition hover:bg-raised"
                   >
-                    {isRtl ? <ArrowRight className="w-4 h-4" /> : <ArrowLeft className="w-4 h-4" />} {backLabel}
+                    <ArrowLeft className="w-4 h-4" /> {backLabel}
                   </button>
                   <button
                     type="submit"
                     disabled={isLoading}
-                    className="w-full py-3 rounded-xl btn-primary text-ink text-xs font-bold shadow-md shadow-ink/10 transition disabled:opacity-50 flex items-center justify-center gap-2"
+                    className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl btn-primary py-3 text-xs font-bold text-ink shadow-md shadow-ink/10 transition disabled:opacity-50"
                   >
                     <CheckCircle className="w-4 h-4" />
                     {t.finishOnboarding}
                   </button>
                 </div>
               </form>
+            )}
+
+            {onSignOut && (
+              <div className="mt-6 border-t border-line pt-4 text-center">
+                <button
+                  type="button"
+                  onClick={() => void onSignOut()}
+                  className="inline-flex min-h-11 items-center gap-1.5 px-3 text-xs font-semibold text-ink/65 transition hover:text-berry"
+                >
+                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{t.logout}</span>
+                </button>
+              </div>
             )}
           </>
         )}

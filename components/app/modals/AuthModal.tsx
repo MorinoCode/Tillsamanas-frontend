@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   X,
@@ -8,12 +8,11 @@ import {
   Lock,
   User as UserIcon,
   ArrowRight,
-  ArrowLeft,
   RefreshCw,
-} from 'lucide-react';
+} from '@/components/icons';
 import { BrandMark } from '@/components/ui/BrandMark';
 import { Modal } from '@/components/ui/Modal';
-import { MfaChallenge } from '@/components/auth/MfaChallenge';
+import { SocialAuthButtons } from '@/components/auth/SocialAuthButtons';
 import { User } from '@/lib/types';
 import { DICTIONARY, Language } from '@/lib/i18n';
 import { api } from '@/lib/api';
@@ -29,13 +28,16 @@ const COPY: Record<
     passwordRequired: string;
     passwordShort: string;
     nameRequired: string;
+    nameShort: string;
     ageInvalid: string;
     guidelinesRequired: string;
     createFailed: string;
     loginInvalid: string;
+    networkError: string;
     accountSuspended: string;
     rateLimited: string;
     emailTaken: string;
+    guidelinesOutdated: string;
     close: string;
     atLeast8: string;
     registerIntro: string;
@@ -49,14 +51,18 @@ const COPY: Record<
     passwordRequired: 'لطفاً رمز عبور خود را وارد کنید',
     passwordShort: 'رمز عبور باید حداقل ۸ کاراکتر باشد',
     nameRequired: 'لطفاً نام خود را وارد کنید',
+    nameShort: 'نام باید حداقل ۲ کاراکتر باشد.',
     ageInvalid: 'سن باید بین ۱۶ تا ۹۹ سال باشد.',
     guidelinesRequired: 'برای ساخت حساب، قواعد جامعه را بپذیرید.',
     createFailed: 'خطا در ایجاد حساب کاربری',
     loginInvalid: 'ایمیل یا رمز عبور نادرست است',
+    networkError: 'ارتباط با سرور برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.',
             accountSuspended:
           'این حساب تعلیق شده است. ایمیل این حساب را برای لینک درخواست بازبینی بررسی کنید.',
     rateLimited: 'تلاش‌های زیادی انجام شد. کمی بعد دوباره تلاش کنید.',
     emailTaken: 'حسابی با این ایمیل وجود دارد. وارد شوید.',
+    guidelinesOutdated:
+      'قواعد جامعه تغییر کرده است. صفحه را دوباره بارگذاری کنید و نسخهٔ تازه را بخوانید.',
     close: 'بستن',
     atLeast8: 'حداقل ۸ کاراکتر',
     registerIntro: 'حساب کاربری جدید بسازید و به جامعه بپیوندید.',
@@ -69,14 +75,18 @@ const COPY: Record<
     passwordRequired: 'Ange ditt lösenord.',
     passwordShort: 'Lösenordet måste vara minst 8 tecken.',
     nameRequired: 'Ange ditt namn.',
+    nameShort: 'Namnet måste vara minst 2 tecken.',
     ageInvalid: 'Åldern måste vara mellan 16 och 99.',
     guidelinesRequired: 'Du måste godkänna gemenskapsreglerna.',
     createFailed: 'Det gick inte att skapa kontot.',
     loginInvalid: 'Fel e-postadress eller lösenord.',
+    networkError: 'Kunde inte nå servern. Kontrollera anslutningen och försök igen.',
             accountSuspended:
           'Kontot är avstängt. Kontrollera kontots e-post för en länk till omprövning.',
     rateLimited: 'För många försök. Försök igen om en stund.',
     emailTaken: 'Det finns redan ett konto med den här adressen. Logga in.',
+    guidelinesOutdated:
+      'Gemenskapsreglerna har ändrats. Ladda om sidan och läs den aktuella versionen.',
     close: 'Stäng',
     atLeast8: 'Minst 8 tecken',
     registerIntro: 'Skapa ett nytt konto och gå med i gemenskapen.',
@@ -89,14 +99,18 @@ const COPY: Record<
     passwordRequired: 'Please enter your password',
     passwordShort: 'Password must be at least 8 characters',
     nameRequired: 'Please enter your name',
+    nameShort: 'Name must be at least 2 characters.',
     ageInvalid: 'Age must be between 16 and 99.',
     guidelinesRequired: 'You must accept the community guidelines.',
     createFailed: 'Failed to create account',
     loginInvalid: 'Invalid email or password',
+    networkError: 'Could not reach the server. Check your connection and try again.',
             accountSuspended:
           'This account is suspended. Check the account email for a review link.',
     rateLimited: 'Too many attempts. Try again in a moment.',
     emailTaken: 'An account with this email already exists. Sign in instead.',
+    guidelinesOutdated:
+      'The community guidelines changed. Reload the page and read the current version.',
     close: 'Close',
     atLeast8: 'At least 8 characters',
     registerIntro: 'Create a new account and join the community.',
@@ -122,7 +136,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 }) => {
   const t = DICTIONARY[lang];
   const copy = COPY[lang];
-  const isRtl = lang === 'fa';
 
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
   const [email, setEmail] = useState('');
@@ -132,27 +145,56 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [acceptedGuidelines, setAcceptedGuidelines] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [mfaChallenge, setMfaChallenge] = useState<import('@/lib/api-client/auth').MfaChallengePayload | null>(null);
+  const attemptRef = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
+
+  // A response for an attempt that was closed, switched or replaced must never
+  // write tokens or replace the current session.
+  const cancelPendingAuth = useCallback(() => {
+    attemptRef.current += 1;
+    abortRef.current?.abort();
+    abortRef.current = null;
+  }, []);
+
+  const beginAttempt = useCallback(() => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const attempt = ++attemptRef.current;
+    return {
+      signal: controller.signal,
+      isCurrent: () => attemptRef.current === attempt && !controller.signal.aborted,
+    };
+  }, []);
+
+  // Invalidate before passive effects can run: a response microtask must never
+  // be accepted after the dialog is dismissed or unmounted.
+  useLayoutEffect(() => cancelPendingAuth, [cancelPendingAuth]);
+
+  const handleClose = () => {
+    cancelPendingAuth();
+    onClose();
+  };
 
   // Never keep a typed password around after the dialog is dismissed.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!isOpen) {
+      cancelPendingAuth();
       setPassword('');
       setErrorMessage(null);
-      setMfaChallenge(null);
     }
-  }, [isOpen]);
+  }, [isOpen, cancelPendingAuth]);
 
   // The modal stays mounted, so opening it for "register" after a previous
   // "login" must switch the visible form, not only the first time.
   useEffect(() => {
     if (isOpen) {
+      cancelPendingAuth();
       setMode(initialMode);
       setErrorMessage(null);
       setAcceptedGuidelines(false);
-      setMfaChallenge(null);
     }
-  }, [isOpen, initialMode]);
+  }, [isOpen, initialMode, cancelPendingAuth]);
 
   if (!isOpen) return null;
 
@@ -160,7 +202,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     const transport = api.getAuthTransportError();
     if (transport) return transport;
     const failure = api.getAuthError();
+    if (failure?.code === 'network') return copy.networkError;
     if (failure?.code === 'ACCOUNT_SUSPENDED') return copy.accountSuspended;
+    if (failure?.code === 'GUIDELINES_OUTDATED') return copy.guidelinesOutdated;
     if (failure?.status === 429) return copy.rateLimited;
     if (failure?.status === 409) return copy.emailTaken;
     return fallback;
@@ -183,6 +227,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setErrorMessage(copy.nameRequired);
       return;
     }
+    if (fullName.trim().length < 2) {
+      setErrorMessage(copy.nameShort);
+      return;
+    }
     const ageNumber = Number(age);
     if (!Number.isInteger(ageNumber) || ageNumber < 16 || ageNumber > 99) {
       setErrorMessage(copy.ageInvalid);
@@ -194,17 +242,23 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       return;
     }
 
+    const guard = beginAttempt();
     setIsLoading(true);
     setErrorMessage(null);
 
-    const result = await api.register({
-      email: email.trim(),
-      password,
-      name: fullName.trim(),
-      age: ageNumber,
-      lang,
-      acceptGuidelines: true,
-    });
+    const result = await api.register(
+      {
+        email: email.trim(),
+        password,
+        name: fullName.trim(),
+        age: ageNumber,
+        lang,
+        acceptGuidelines: true,
+        guidelinesVersion: COMMUNITY_GUIDELINES_VERSION,
+      },
+      guard
+    );
+    if (!guard.isCurrent()) return;
     setIsLoading(false);
 
     if (result) {
@@ -227,17 +281,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       return;
     }
 
+    const guard = beginAttempt();
     setIsLoading(true);
     setErrorMessage(null);
 
-    const result = await api.login({ email: email.trim(), password });
+    const result = await api.login({ email: email.trim(), password }, guard);
+    if (!guard.isCurrent()) return;
     setIsLoading(false);
 
     if (result) {
-      if ('mfaRequired' in result) {
-        setMfaChallenge(result);
-        return;
-      }
       onSuccess(result.user, result.token);
       onClose();
     } else {
@@ -253,15 +305,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   };
 
   const switchMode = (nextMode: 'login' | 'register') => {
+    cancelPendingAuth();
+    setIsLoading(false);
     setMode(nextMode);
     setErrorMessage(null);
-    setMfaChallenge(null);
   };
 
   return (
     <Modal
       open={isOpen}
-      onClose={onClose}
+      onClose={handleClose}
       // The dialog is "Sign in" / "Create account", not the product name; a
       // screen reader should hear what the dialog is for.
       label={mode === 'login' ? t.login : t.register}
@@ -278,7 +331,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </div>
         </div>
         <button
-          onClick={onClose}
+          onClick={handleClose}
           aria-label={copy.close}
           className="flex h-11 w-11 items-center justify-center rounded-full bg-ink/5 text-ink/75 transition hover:bg-ink/10 hover:text-ink"
         >
@@ -325,16 +378,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </div>
         )}
 
-        {mfaChallenge ? (
-          <MfaChallenge
-            challenge={mfaChallenge}
-            lang={lang}
-            onSuccess={(user, token) => {
-              onSuccess(user, token);
-              onClose();
-            }}
-          />
-        ) : (
         <form noValidate onSubmit={handleSubmit} className="space-y-4">
           <div>
             <h4 className="mb-1 text-base font-bold text-ink">
@@ -465,6 +508,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   id="auth-modal-name"
                   type="text"
                   autoComplete="name"
+                  minLength={2}
                   maxLength={80}
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
@@ -502,12 +546,33 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             ) : (
               <>
                 <span>{mode === 'register' ? t.register : t.login}</span>
-                {isRtl ? <ArrowLeft className="h-4 w-4" /> : <ArrowRight className="h-4 w-4" />}
+                <ArrowRight className="h-4 w-4" />
               </>
             )}
           </button>
+
+          <SocialAuthButtons
+            mode={mode}
+            lang={lang}
+            acceptGuidelines={acceptedGuidelines}
+            disabled={isLoading}
+            onSuccess={(user, token, isNewUser) => {
+              onSuccess(user, token, isNewUser);
+              onClose();
+            }}
+            onError={setErrorMessage}
+          />
+
+          <p className="pt-2 text-center text-[10px] leading-5 text-ink/60">
+            <Link href={localizedHref(lang, '/terms')} onClick={onClose} className="underline hover:text-brand">
+              {lang === 'fa' ? 'شرایط استفاده' : lang === 'sv' ? 'Användarvillkor' : 'Terms of Service'}
+            </Link>
+            {' · '}
+            <Link href={localizedHref(lang, '/privacy')} onClick={onClose} className="underline hover:text-brand">
+              {t.privacy}
+            </Link>
+          </p>
         </form>
-        )}
       </div>
     </Modal>
   );

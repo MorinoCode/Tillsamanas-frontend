@@ -44,7 +44,7 @@ describe('AppProvider onboarding and session end', () => {
     expect(app.isOnboarding).toBe(true);
 
     const nearbyCalls = vi.mocked(api.getNearbyUsers).mock.calls.length;
-    profile.mockResolvedValueOnce({ success: true, user: { ...fresh, city: 'Stockholm' } });
+    profile.mockResolvedValueOnce({ success: true });
     fireEvent.click(screen.getByRole('button', { name: /done/i }));
     await waitFor(() => expect(app.isOnboarding).toBe(false));
     expect(app.currentUser.city).toBe('Stockholm');
@@ -55,6 +55,7 @@ describe('AppProvider onboarding and session end', () => {
       city: 'Stockholm',
       interests: ['Coffee / Fika'],
       bio: 'Hello',
+      onboardingCompleted: true,
     });
 
     app.openCreateEvent();
@@ -152,6 +153,65 @@ describe('AppProvider onboarding and session end', () => {
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Cancel event' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  });
+
+  it('adopts the account a sibling tab switched to in the shared cookie', async () => {
+    let switchSession: (() => void) | null = null;
+    vi.spyOn(api, 'onSessionSwitch').mockImplementation((listener) => {
+      switchSession = listener;
+    });
+    await renderApp();
+    await waitFor(() => expect(switchSession).not.toBeNull());
+
+    vi.mocked(api.initAuth).mockRejectedValueOnce(new Error('offline'));
+    await act(async () => {
+      switchSession?.();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(app.isAuthenticated).toBe(false);
+    expect(app.currentUser.id).toBe('guest');
+
+    vi.mocked(api.initAuth).mockResolvedValueOnce({ token: 'switched-token', user: member });
+    await act(async () => {
+      switchSession?.();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    await waitFor(() => expect(app.isAuthenticated).toBe(true));
+    expect(app.currentUser.id).toBe(member.id);
+  });
+
+  it('ignores a silent session switch that resolves after the session ended', async () => {
+    let switchSession: (() => void) | null = null;
+    let endSession: (() => void) | null = null;
+    vi.spyOn(api, 'onSessionSwitch').mockImplementation((listener) => {
+      switchSession = listener;
+    });
+    vi.spyOn(api, 'onSessionEnded').mockImplementation((listener) => {
+      endSession = listener;
+    });
+    await renderApp();
+    await waitFor(() => expect(switchSession && endSession).toBeTruthy());
+
+    let resolveAuth!: (value: Awaited<ReturnType<typeof api.initAuth>>) => void;
+    vi.mocked(api.initAuth).mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveAuth = resolve;
+      })
+    );
+    act(() => {
+      switchSession?.();
+    });
+    await act(async () => {
+      endSession?.();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    await act(async () => {
+      resolveAuth({ token: 'stale-token', user: member });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(app.isAuthenticated).toBe(false);
+    expect(app.currentUser.id).toBe('guest');
   });
 
   it('resets host data when another tab ends the shared session', async () => {
@@ -825,4 +885,5 @@ describe('AppProvider onboarding and session end', () => {
     );
     expect(app.currentUser.avatarUrl).toBe(AVATAR_PRESETS[1]);
   });
+
 });

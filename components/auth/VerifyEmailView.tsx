@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { CheckCircle, AlertTriangle, RefreshCw, ArrowRight, ArrowLeft } from 'lucide-react';
+import { CheckCircle, AlertTriangle, RefreshCw, ArrowRight } from '@/components/icons';
 import { useApp } from '@/context/AppContext';
 import { api } from '@/lib/api';
 import { authHref, localizedHref } from '@/lib/routes';
@@ -54,7 +54,6 @@ const COPY: Record<Language, {
 export function VerifyEmailView() {
   const { lang, isAuthenticated, refreshCurrentUser } = useApp();
   const copy = COPY[lang];
-  const isRtl = lang === 'fa';
   const [state, setState] = useState<
     'checking' | 'success' | 'invalid' | 'missing' | 'error'
   >('checking');
@@ -113,7 +112,7 @@ export function VerifyEmailView() {
           className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl btn-primary py-3 text-xs font-bold text-ink"
         >
           {isAuthenticated ? copy.events : copy.signIn}
-          {isRtl ? <ArrowLeft className="h-4 w-4" /> : <ArrowRight className="h-4 w-4" />}
+          <ArrowRight className="h-4 w-4" />
         </Link>
       </div>
     </div>

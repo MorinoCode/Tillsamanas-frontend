@@ -1,6 +1,8 @@
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { LandingClient } from '@/components/app/LandingClient';
+import { JsonLd } from '@/components/JsonLd';
+import { siteGraph } from '@/lib/structuredData';
 import { landingAlternates, isPrefixedLocale, PREFIXED_LOCALES } from '@/lib/routes';
 import { prefixedLandingMetadata } from '@/lib/siteMetadata';
 
@@ -27,5 +29,10 @@ export default async function LocaleLandingPage({
   const { locale } = await params;
   if (!isPrefixedLocale(locale)) notFound();
 
-  return <LandingClient lang={locale} />;
+  return (
+    <>
+      <JsonLd data={siteGraph(locale)} />
+      <LandingClient lang={locale} />
+    </>
+  );
 }

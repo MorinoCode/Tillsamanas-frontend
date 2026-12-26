@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useApp } from '@/context/AppContext';
 import { InvitesTab } from '@/components/app/InvitesTab';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
-import { Mail } from 'lucide-react';
+import { Mail } from '@/components/icons';
 import { localizedHref } from '@/lib/routes';
 
 export function InvitesPageView() {
@@ -27,7 +27,7 @@ export function InvitesPageView() {
       <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
         <div className="mb-6 border-b border-line pb-6">
           <span className="eyebrow">
-            <Mail className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+            <Mail className="h-3.5 w-3.5" aria-hidden="true" />
             <span>
               {lang === 'fa'
                 ? 'مرکز مدیریت دعوت‌نامه‌ها'

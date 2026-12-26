@@ -2,10 +2,11 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
-import { Ban, RefreshCw } from 'lucide-react';
+import { Ban, RefreshCw } from '@/components/icons';
 import { api } from '@/lib/api';
 import type { Language } from '@/lib/i18n';
 import type { User } from '@/lib/types';
+import { avatarImage } from '@/lib/images';
 
 interface BlockedCopy {
   title: string;
@@ -160,7 +161,7 @@ export const BlockedMembers: React.FC<BlockedMembersProps> = ({ lang, onBlockCha
     <div id="blocked-members" className="border-t border-line pt-3">
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
-          <Ban className="h-4 w-4 shrink-0 text-berry" aria-hidden="true" />
+          <Ban className="h-4 w-4 shrink-0" aria-hidden="true" />
           <div className="min-w-0">
             <span id="blocked-members-title" className="block font-bold text-ink">
               {copy.title}
@@ -234,7 +235,7 @@ export const BlockedMembers: React.FC<BlockedMembersProps> = ({ lang, onBlockCha
                 >
                   <div className="flex items-start gap-2.5">
                     <Image
-                      src={member.avatarUrl || '/assets/images/avatar-placeholder.png'}
+                      {...avatarImage(member.avatarUrl)}
                       alt=""
                       width={36}
                       height={36}

@@ -3,12 +3,28 @@
 import React from 'react';
 import Link from 'next/link';
 import { DICTIONARY, Language } from '@/lib/i18n';
+import { CITY_HUBS, cityHubPath } from '@/lib/cities';
+import { EVENT_FEED_LINK_LABEL, eventFeedPath } from '@/lib/eventFeed';
 import { localizedHref } from '@/lib/routes';
 import { BrandMark } from '@/components/ui/BrandMark';
 
 interface FooterProps {
   lang: Language;
 }
+
+/** Footer link label for the guides index, one word per language. */
+const GUIDES_LABEL: Record<Language, string> = {
+  fa: 'راهنماها',
+  sv: 'Guider',
+  en: 'Guides',
+};
+
+/** Footer link label for the public account-deletion page. */
+const ACCOUNT_DELETION_LABEL: Record<Language, string> = {
+  fa: 'حذف حساب',
+  sv: 'Radera konto',
+  en: 'Delete account',
+};
 
 export const Footer: React.FC<FooterProps> = ({ lang }) => {
   const t = DICTIONARY[lang];
@@ -37,14 +53,20 @@ export const Footer: React.FC<FooterProps> = ({ lang }) => {
             aria-label={t.footerNavigation}
             className="grid grid-cols-2 gap-x-10 gap-y-3 text-xs font-semibold text-ink/70 sm:grid-cols-3"
           >
-            <Link href={localizedHref(lang, '/#about')} className="transition hover:text-brand">
+            <Link href={localizedHref(lang, '/about')} className="transition hover:text-brand">
               {t.aboutUs}
+            </Link>
+            <Link href={localizedHref(lang, '/guides')} className="transition hover:text-brand">
+              {GUIDES_LABEL[lang]}
             </Link>
             <Link href={localizedHref(lang, '/#how')} className="transition hover:text-brand">
               {t.howItWorks}
             </Link>
             <Link href={localizedHref(lang, '/#faq')} className="transition hover:text-brand">
               {t.faq}
+            </Link>
+            <Link href={localizedHref('fa', '/')} hrefLang="fa" lang="fa" className="transition hover:text-brand">
+              فارسی
             </Link>
             <Link href={localizedHref('sv', '/')} hrefLang="sv" lang="sv" className="transition hover:text-brand">
               Svenska
@@ -55,8 +77,31 @@ export const Footer: React.FC<FooterProps> = ({ lang }) => {
             <Link href={localizedHref(lang, '/events')} className="transition hover:text-brand">
               {t.events}
             </Link>
+            <Link href={localizedHref(lang, '/contact')} className="transition hover:text-brand">
+              {t.contact}
+            </Link>
             <Link href={localizedHref(lang, '/privacy')} className="transition hover:text-brand">
               {t.privacy}
+            </Link>
+            <Link href={localizedHref(lang, '/terms')} className="transition hover:text-brand">
+              {lang === 'fa'
+                ? 'شرایط استفاده'
+                : lang === 'sv'
+                  ? 'Användarvillkor'
+                  : 'Terms of Service'}
+            </Link>
+            <Link href={localizedHref(lang, '/child-safety')} className="transition hover:text-brand">
+              {lang === 'fa'
+                ? 'ایمنی کودکان'
+                : lang === 'sv'
+                  ? 'Barnsäkerhet'
+                  : 'Child safety'}
+            </Link>
+            <Link
+              href={localizedHref(lang, '/account-deletion')}
+              className="transition hover:text-brand"
+            >
+              {ACCOUNT_DELETION_LABEL[lang]}
             </Link>
             <Link href={localizedHref(lang, '/guidelines')} className="transition hover:text-brand">
               {lang === 'fa'
@@ -65,6 +110,13 @@ export const Footer: React.FC<FooterProps> = ({ lang }) => {
                   ? 'Gemenskapsregler'
                   : 'Community guidelines'}
             </Link>
+            <a
+              href={eventFeedPath(lang)}
+              type="application/atom+xml"
+              className="transition hover:text-brand"
+            >
+              {EVENT_FEED_LINK_LABEL[lang]}
+            </a>
           </nav>
 
           <div className="text-xs text-ink/65">
@@ -74,7 +126,17 @@ export const Footer: React.FC<FooterProps> = ({ lang }) => {
         </div>
 
         <div className="mt-10 flex flex-col gap-2 border-t border-line pt-5 text-[10px] font-semibold uppercase tracking-[0.18em] text-ink/65 sm:flex-row sm:items-center sm:justify-between">
-          <span>Stockholm · Göteborg · Malmö · Uppsala</span>
+          <nav aria-label={t.citiesNav} className="flex flex-wrap gap-x-4 gap-y-1">
+            {CITY_HUBS.map((hub) => (
+              <Link
+                key={hub.slug}
+                href={localizedHref(lang, cityHubPath(hub.slug))}
+                className="transition hover:text-brand"
+              >
+                {hub.city}
+              </Link>
+            ))}
+          </nav>
           <span className="normal-case tracking-normal">با هم · Tillsammans</span>
         </div>
       </div>

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Lock, ArrowRight, ArrowLeft, RefreshCw, CheckCircle, AlertTriangle } from 'lucide-react';
+import { Lock, ArrowRight, RefreshCw, CheckCircle, AlertTriangle } from '@/components/icons';
 import { useApp } from '@/context/AppContext';
 import { api } from '@/lib/api';
 import { authHref } from '@/lib/routes';
@@ -68,9 +68,8 @@ const COPY: Record<Language, {
 };
 
 export function ResetPasswordView() {
-  const { lang, t } = useApp();
+  const { lang, t, handleSessionEnded } = useApp();
   const copy = COPY[lang];
-  const isRtl = lang === 'fa';
   // `undefined` means "not read yet"; an empty string means the URL has no
   // token. Starting at null showed the invalid-link alert on first paint.
   const [token, setToken] = useState<string | undefined>(undefined);
@@ -100,7 +99,13 @@ export function ResetPasswordView() {
     setError(null);
     const result = await api.resetPassword(activeToken, password);
     setIsLoading(false);
-    if (result.success) setDone(true);
+    if (result.success) {
+      // The server consumed the token and revoked every session. Drop local
+      // tokens and cached private state so this browser is honest about it.
+      api.clearSession();
+      handleSessionEnded();
+      setDone(true);
+    }
     else if (api.isRateLimited('/auth/reset-password')) setError(copy.rate);
     else setError(result.message?.includes('invalid') ? copy.invalidLink : copy.failed);
   };
@@ -127,7 +132,7 @@ export function ResetPasswordView() {
               className="flex w-full items-center justify-center gap-2 rounded-xl btn-primary py-3 text-xs font-bold text-ink"
             >
               {copy.signIn}
-              {isRtl ? <ArrowLeft className="h-4 w-4" /> : <ArrowRight className="h-4 w-4" />}
+              <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
         ) : token === undefined ? null : token === '' ? (

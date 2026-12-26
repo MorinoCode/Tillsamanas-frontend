@@ -13,6 +13,9 @@ const PAGES = [
   { path: '/en/events', lang: 'en', dir: 'ltr', canonical: '/en/events' },
   { path: '/sv/events', lang: 'sv', dir: 'ltr', canonical: '/sv/events' },
   { path: '/en/privacy', lang: 'en', dir: 'ltr', canonical: '/en/privacy' },
+  { path: '/account-deletion', lang: 'fa', dir: 'rtl', canonical: '/account-deletion' },
+  { path: '/sv/account-deletion', lang: 'sv', dir: 'ltr', canonical: '/sv/account-deletion' },
+  { path: '/en/account-deletion', lang: 'en', dir: 'ltr', canonical: '/en/account-deletion' },
   // The sign-in screens are localized too: a guest redirected from `/sv/nearby`
   // must land on a Swedish address instead of a 404 or a Persian form.
   { path: '/auth/login', lang: 'fa', dir: 'rtl', canonical: '/auth/login' },
@@ -65,6 +68,7 @@ const RAW_PAGES: Array<{ path: string; lang: string; dir: string; status?: numbe
   { path: '/chat', lang: 'fa', dir: 'rtl' },
   { path: '/profile', lang: 'fa', dir: 'rtl' },
   { path: '/privacy', lang: 'fa', dir: 'rtl' },
+  { path: '/account-deletion', lang: 'fa', dir: 'rtl' },
   { path: '/auth/login', lang: 'fa', dir: 'rtl' },
   { path: '/auth/register', lang: 'fa', dir: 'rtl' },
 
@@ -75,6 +79,7 @@ const RAW_PAGES: Array<{ path: string; lang: string; dir: string; status?: numbe
   { path: '/en/chat', lang: 'en', dir: 'ltr' },
   { path: '/en/profile', lang: 'en', dir: 'ltr' },
   { path: '/en/privacy', lang: 'en', dir: 'ltr' },
+  { path: '/en/account-deletion', lang: 'en', dir: 'ltr' },
   { path: '/en/auth/login', lang: 'en', dir: 'ltr' },
   { path: '/en/auth/register', lang: 'en', dir: 'ltr' },
 
@@ -85,6 +90,7 @@ const RAW_PAGES: Array<{ path: string; lang: string; dir: string; status?: numbe
   { path: '/sv/chat', lang: 'sv', dir: 'ltr' },
   { path: '/sv/profile', lang: 'sv', dir: 'ltr' },
   { path: '/sv/privacy', lang: 'sv', dir: 'ltr' },
+  { path: '/sv/account-deletion', lang: 'sv', dir: 'ltr' },
   { path: '/sv/auth/login', lang: 'sv', dir: 'ltr' },
   { path: '/sv/auth/register', lang: 'sv', dir: 'ltr' },
 
@@ -168,10 +174,16 @@ test('sitemap and robots describe the same origin', async ({ request, baseURL })
   expect(xml).not.toContain('/en/chat');
   // Auth screens are noindex, so they are never advertised either.
   expect(xml).not.toContain('/auth/');
+  // Every URL carries its hreflang cluster for non-HTML consumers.
+  expect(xml).toContain('xhtml:link');
+  expect(xml).toContain('hreflang="x-default"');
 
   const robots = await request.get('/robots.txt');
   expect(robots.status()).toBe(200);
   const body = await robots.text();
   expect(body).toContain(`Sitemap: ${baseURL}/sitemap.xml`);
-  expect(body).toContain('/en/nearby');
+  expect(body).toContain('Allow: /');
+  // noindex screens stay crawlable so Google can read their noindex tag;
+  // blocking them here could leave them indexed without a snippet.
+  expect(body).not.toContain('Disallow:');
 });

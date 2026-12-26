@@ -12,8 +12,8 @@ import {
   Info,
   HelpCircle,
   Sparkles,
-} from 'lucide-react';
-import { localizedHref } from '@/lib/routes';
+} from '@/components/icons';
+import { localizedHref, pathWithoutLocale } from '@/lib/routes';
 
 interface MobileMenuProps {
   lang: 'fa' | 'sv' | 'en';
@@ -33,7 +33,8 @@ interface MobileMenuProps {
 const isActiveHref = (pathname: string, href: string) => {
   const target = href.split('#')[0];
   if (target === '/') return false;
-  return pathname === target || pathname.endsWith(target) || pathname.startsWith(`${target}/`);
+  const normalized = pathWithoutLocale(pathname);
+  return normalized === target || normalized.startsWith(`${target}/`);
 };
 
 export const MobileMenu: React.FC<MobileMenuProps> = ({

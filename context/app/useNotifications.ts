@@ -1,10 +1,10 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type MutableRefObject } from 'react';
 import type { NotificationItem } from '@/lib/types';
 import { api } from '@/lib/api';
 
-export function useNotifications() {
+export function useNotifications(sessionEpochRef: MutableRefObject<number>) {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   // The server counts every unread row; the list is capped at 50. Keeping the
   // server number stops the bell from showing "50" when 60 are unread.
@@ -15,12 +15,15 @@ export function useNotifications() {
   const [notificationsError, setNotificationsError] = useState(false);
 
   const refreshNotifications = useCallback(async () => {
+    const epoch = sessionEpochRef.current;
     const result = await api.getNotifications();
+    // A sign-out or account switch owns the bell now; drop the stale snapshot.
+    if (epoch !== sessionEpochRef.current) return;
     if (result) {
       setNotifications(result.items);
       setUnreadCount(result.unreadCount);
     }
-  }, []);
+  }, [sessionEpochRef]);
 
   /**
    * Mark one row read immediately, then keep that state only if the server
@@ -32,6 +35,7 @@ export function useNotifications() {
       const target = notifications.find((item) => item.id === id);
       if (!target || target.readAt) return true;
 
+      const epoch = sessionEpochRef.current;
       const optimisticReadAt = new Date().toISOString();
       setNotifications((previous) =>
         previous.map((item) =>
@@ -43,6 +47,7 @@ export function useNotifications() {
       setUnreadCount((previous) => Math.max(0, previous - 1));
 
       const saved = await api.markNotificationRead(id);
+      if (epoch !== sessionEpochRef.current) return false;
       if (saved) return true;
 
       setNotifications((previous) =>
@@ -55,11 +60,13 @@ export function useNotifications() {
       setUnreadCount((previous) => previous + 1);
       return false;
     },
-    [notifications]
+    [notifications, sessionEpochRef]
   );
 
   const markAllNotificationsRead = useCallback(async (): Promise<boolean> => {
+    const epoch = sessionEpochRef.current;
     const ok = await api.markAllNotificationsRead();
+    if (epoch !== sessionEpochRef.current) return false;
     if (!ok) return false;
     const now = new Date().toISOString();
     setNotifications((previous) =>
@@ -67,7 +74,7 @@ export function useNotifications() {
     );
     setUnreadCount(0);
     return true;
-  }, []);
+  }, [sessionEpochRef]);
 
   const resetNotifications = useCallback(() => {
     setNotifications([]);

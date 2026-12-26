@@ -6,7 +6,16 @@ import { expect, test } from '@playwright/test';
  * visitor reaches before signing in. Rows are reported individually so a
  * failure names the rule and the element instead of "something is wrong".
  */
-const PAGES = ['/', '/en', '/sv', '/events', '/en/events', '/en/privacy', '/this-page-does-not-exist'];
+const PAGES = [
+  '/',
+  '/en',
+  '/sv',
+  '/events',
+  '/en/events',
+  '/en/privacy',
+  '/en/account-deletion',
+  '/this-page-does-not-exist',
+];
 
 for (const path of PAGES) {
   test(`no serious axe violations on ${path}`, async ({ page }) => {

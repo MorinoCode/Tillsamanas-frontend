@@ -9,6 +9,7 @@ import { socketService } from '@/lib/socket';
 import { GUEST_USER } from './constants';
 import type { NearbyResult } from './useNearby';
 import { loadMemberSnapshot } from './sessionData';
+import { needsProfileCompletion } from '@/lib/profileCompleteness';
 
 interface UseSessionActionsOptions {
   t: (typeof DICTIONARY)['fa'];
@@ -71,7 +72,12 @@ export function useSessionActions({
   openConversations,
   sessionEpochRef,
 }: UseSessionActionsOptions) {
-  const handleAuthSuccess = async (newUser: User, token: string, isNewUser?: boolean) => {
+  const handleAuthSuccess = async (
+    newUser: User,
+    token: string,
+    isNewUser?: boolean,
+    silent = false
+  ) => {
     // Any request from the previous session is now stale.
     const sessionEpoch = ++sessionEpochRef.current;
     const authFeedRequest = ++feedRefreshIdRef.current;
@@ -87,7 +93,7 @@ export function useSessionActions({
     // Sign-in is an account boundary: one handshake without the previous
     // member's rooms. The token listener handles refresh separately.
     socketService.connect(token);
-    addToast(t.authSuccessToast || 'ورود با موفقیت انجام شد!');
+    if (!silent) addToast(t.authSuccessToast || 'ورود با موفقیت انجام شد!');
 
     if (isNewUser) {
       setIsOnboarding(true);
@@ -106,9 +112,10 @@ export function useSessionActions({
       return;
     }
 
-    // A returning account can also be mid-onboarding (for example it reloaded
-    // after registering but before choosing a city).
-    setIsOnboarding(!newUser.city?.trim());
+    // Always verify every required profile field (name, age, city, interests)
+    // on every sign-in — including returning OAuth or email accounts that
+    // closed the tab mid-onboarding.
+    setIsOnboarding(needsProfileCompletion(newUser));
 
     try {
       await loadMemberSnapshot({
@@ -163,7 +170,11 @@ export function useSessionActions({
     // Cookie mode cannot clear the HttpOnly credential locally. Only paint the
     // signed-out state after the server confirms revocation; otherwise keep the
     // session and report the failure instead of lying to the member.
+    const epoch = sessionEpochRef.current;
     const signedOut = await api.logout();
+    // A sign-in or sign-out moved this tab to a newer session while logout
+    // was in flight; a late completion must not reset the newer session.
+    if (epoch !== sessionEpochRef.current) return false;
     if (!signedOut) {
       // A blocking consent dialog owns its own inline failure, so its sign-out
       // path must not add a toast hidden behind the overlay.
@@ -182,7 +193,9 @@ export function useSessionActions({
 
   /** Revoke every session, including this one, then show the signed-out state. */
   const handleLogoutAll = async () => {
+    const epoch = sessionEpochRef.current;
     const result = await api.logoutAll();
+    if (epoch !== sessionEpochRef.current) return 'failed';
     if (result === 'failed') return 'failed';
     resetToGuest();
     // A 401 proves only this session ended. Never claim the other devices did.
@@ -220,6 +233,17 @@ export function useSessionActions({
     resetToGuest();
   };
 
+  // A sibling tab switched the shared cookie account. This tab was already
+  // reset to guest; adopt the account the cookie now belongs to, quietly.
+  const handleSessionSwitched = async () => {
+    const epoch = sessionEpochRef.current;
+    const auth = await api.initAuth().catch(() => null);
+    // A login, logout or another switch during initAuth is a newer session
+    // boundary; a late result for the old switch must not replace it.
+    if (!auth || epoch !== sessionEpochRef.current) return;
+    await handleAuthSuccess(auth.user, auth.token, false, true);
+  };
+
   return {
     handleAuthSuccess,
     handleLogout,
@@ -227,5 +251,6 @@ export function useSessionActions({
     handleLogoutAll,
     handleAcceptGuidelines,
     handleSessionEnded,
+    handleSessionSwitched,
   };
 }

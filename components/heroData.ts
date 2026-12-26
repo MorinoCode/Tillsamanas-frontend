@@ -3,27 +3,17 @@ import type { Language } from '@/lib/i18n';
 export const FILM_URL =
   'https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261219_063446_68ccfd5d-9635-4181-b37a-ae3913d6ea50.mp4';
 
+/**
+ * The five hero stills used to come from CloudFront (~1.5 MB of 2688px WebP).
+ * They are self-hosted at 1280px (~440 KB together, 62 KB for frame 0) so the
+ * first frame paints from the same origin without a third-party lookup.
+ */
 export const STILL_FRAMES: ReadonlyArray<{ frame: number; url: string }> = [
-  {
-    frame: 0,
-    url: 'https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261219_063028_cde83321-6f22-4294-b90f-82648cc8ccf8_min.webp',
-  },
-  {
-    frame: 121,
-    url: 'https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261219_063121_9820d9ed-f58a-436f-a516-14f60dab80fe_min.webp',
-  },
-  {
-    frame: 183,
-    url: 'https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261219_063120_472f37d8-4676-4b47-92c5-c2ea2a90af2f_min.webp',
-  },
-  {
-    frame: 264,
-    url: 'https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261219_063120_3c689b1f-7eda-444d-980d-f3218b484a0c_min.webp',
-  },
-  {
-    frame: 360,
-    url: 'https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261219_063028_51cd073d-8a98-4824-86e3-5b2390afe7b8_min.webp',
-  },
+  { frame: 0, url: '/assets/hero/frame-0.webp' },
+  { frame: 121, url: '/assets/hero/frame-1.webp' },
+  { frame: 183, url: '/assets/hero/frame-2.webp' },
+  { frame: 264, url: '/assets/hero/frame-3.webp' },
+  { frame: 360, url: '/assets/hero/frame-4.webp' },
 ];
 
 export const FILM_FPS = 24;

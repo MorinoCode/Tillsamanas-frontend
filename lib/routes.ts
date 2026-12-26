@@ -1,5 +1,8 @@
 import type { Metadata } from 'next';
+import { CITY_HUBS, cityHubPath, isCityHubPath } from './cities';
+import { GUIDE_SLUGS, guidePath, isGuidePath } from './guides';
 import type { Language } from './i18n';
+import { shareCards } from './siteMetadata';
 
 /**
  * URL model
@@ -24,22 +27,41 @@ export function isLanguage(value: string | undefined): value is Language {
   return value === 'fa' || value === 'sv' || value === 'en';
 }
 
-/** The in-app screens that exist in all three languages. */
-export const APP_ROUTES = ['events', 'nearby', 'invites', 'chat', 'profile', 'privacy', 'guidelines'] as const;
+/** The screens that exist in all three languages. */
+export const APP_ROUTES = [
+  'events',
+  'nearby',
+  'invites',
+  'chat',
+  'profile',
+  'privacy',
+  'terms',
+  'child-safety',
+  'account-deletion',
+  'guidelines',
+  'about',
+  'contact',
+] as const;
 export type AppRoute = (typeof APP_ROUTES)[number];
 
 export function isAppRoute(value: string | undefined): value is AppRoute {
   return !!value && (APP_ROUTES as readonly string[]).includes(value);
 }
 
-const ROUTE_PATH: Record<AppRoute, string> = {
+/** Unprefixed path of each screen in every language. */
+export const ROUTE_PATH: Record<AppRoute, string> = {
   events: '/events',
   nearby: '/nearby',
   invites: '/invites',
   chat: '/chat',
   profile: '/profile',
   privacy: '/privacy',
+  terms: '/terms',
+  'child-safety': '/child-safety',
+  'account-deletion': '/account-deletion',
   guidelines: '/guidelines',
+  about: '/about',
+  contact: '/contact',
 };
 
 /**
@@ -101,8 +123,28 @@ export function isKnownScreenPath(path: string): boolean {
   return path === '/' || Object.values(ROUTE_PATH).includes(path) || AUTH_ROUTE_PATHS.includes(path);
 }
 
+/** One unprefixed event detail page: `/events/<id>`. */
+export function isEventPagePath(path: string): boolean {
+  return /^\/events\/[^/]+$/.test(path);
+}
+
+/** Event ids are UUIDs or seeded slugs; anything else is never looked up. */
+const EVENT_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
+
+export function isSafeEventId(id: string): boolean {
+  return EVENT_ID_PATTERN.test(id);
+}
+
 /**
- * The same screen in another language, for the language switcher.
+ * Request header the middleware sets on event detail pages. The page decides
+ * 200 or `notFound()`; if it calls `notFound()`, the locale `not-found.tsx`
+ * boundary reads this header to show the 404 copy in the address's language.
+ */
+export const REQUEST_LOCALE_HEADER = 'x-tillsamanas-locale';
+
+/**
+ * The same screen in another language, for the language switcher. Event detail
+ * pages keep the event id, so switching language stays on the same event.
  *
  * On a 404 the current path is not a screen at all, so switching would point at
  * another 404 (and Next prefetches it). Unknown paths therefore fall back to the
@@ -114,7 +156,9 @@ export function languageSwitchHref(
   search = ''
 ): string {
   const path = pathWithoutLocale(pathname);
-  const href = localizedHref(target, isKnownScreenPath(path) ? path : '/');
+  const known =
+    isKnownScreenPath(path) || isEventPagePath(path) || isCityHubPath(path) || isGuidePath(path);
+  const href = localizedHref(target, known ? path : '/');
   if (!search) return href;
   // A reset/verify token or a login redirect must survive the language switch.
   return `${href}${search.startsWith('?') ? search : `?${search}`}`;
@@ -219,6 +263,57 @@ const ROUTE_META: Record<AppRoute, Record<Language, Copy>> = {
         'What we collect, why we collect it, who can see it, and how you can remove it.',
     },
   },
+  terms: {
+    fa: {
+      title: 'شرایط استفاده (EULA)',
+      description:
+        'شرایط استفاده از تیل‌ساماناس: شرط سنی ۱۶+، سیاست تحمل صفر در برابر سوءاستفاده، بررسی ۲۴ ساعته گزارش‌ها و قوانین دورهمی‌های حضوری.',
+    },
+    sv: {
+      title: 'Användarvillkor (EULA)',
+      description:
+        'Användarvillkor för Tillsamanas: åldersgräns 16+, nolltolerans mot missbruk, granskning inom 24 timmar och regler för fysiska träffar.',
+    },
+    en: {
+      title: 'Terms of Service (EULA)',
+      description:
+        'Tillsamanas Terms of Service: 16+ age requirement, zero tolerance for objectionable content and abuse, 24-hour moderation review, and in-person event rules.',
+    },
+  },
+  'child-safety': {
+    fa: {
+      title: 'استانداردهای ایمنی کودکان (CSAE)',
+      description:
+        'سیاست تحمل صفر تیل‌ساماناس در برابر سوءاستفاده از کودکان (CSAE/CSAM)، محدودیت سنی ۱۶+، گزارش درون‌برنامه‌ای و تماس فوری با تیم ایمنی.',
+    },
+    sv: {
+      title: 'Barnsäkerhetsstandarder (CSAE)',
+      description:
+        'Tillsamanas nolltolerans mot sexuella övergrepp och exploatering av barn (CSAE/CSAM), åldersgräns 16+, anmälan i appen och kontaktpunkt för barnsäkerhet.',
+    },
+    en: {
+      title: 'Child Safety Standards (CSAE)',
+      description:
+        'Tillsamanas zero-tolerance policy against Child Sexual Abuse and Exploitation (CSAE/CSAM), 16+ enforcement, in-app reporting, and safety contact.',
+    },
+  },
+  'account-deletion': {
+    fa: {
+      title: 'حذف حساب کاربری',
+      description:
+        'روش حذف حساب تیل‌ساماناس از داخل اپ یا با درخواست وب از ایمیل ثبت‌شده به safety@tillsamanas.se؛ چه داده‌ای پاک می‌شود و چه چیزی می‌ماند.',
+    },
+    sv: {
+      title: 'Radera konto och uppgifter',
+      description:
+        'Radera ditt konto på Tillsamanas i appen eller via en webbförfrågan från din registrerade e-post till safety@tillsamanas.se. Se vad som raderas och sparas.',
+    },
+    en: {
+      title: 'Delete your account',
+      description:
+        'Delete your Tillsamanas account in the app or by a web request from your registered email to safety@tillsamanas.se. See what is erased and what remains.',
+    },
+  },
   guidelines: {
     fa: {
       title: 'قواعد جامعه',
@@ -231,6 +326,40 @@ const ROUTE_META: Record<AppRoute, Record<Language, Copy>> = {
     en: {
       title: 'Community guidelines',
       description: 'Rules for respect, meetup safety, privacy and reporting at Tillsamanas.',
+    },
+  },
+  about: {
+    fa: {
+      title: 'دربارهٔ ما، ایمنی و بازبینی ایونت‌ها',
+      description:
+        'تیل‌ساماناس را چه کسی می‌گرداند، تیم ایمنی چطور گزارش‌ها و تعلیق‌ها را بررسی می‌کند و ایونت‌ها پیش از انتشار و بعد از گزارش چه قواعدی دارند.',
+    },
+    sv: {
+      title: 'Om oss, säkerhet och granskning av evenemang',
+      description:
+        'Vilka som driver Tillsamanas, hur säkerhetsteamet hanterar anmälningar och avstängningar och vilka regler som gäller för evenemang.',
+    },
+    en: {
+      title: 'About us, safety and how events are reviewed',
+      description:
+        'Who runs Tillsamanas, how the safety team handles reports and suspensions, and which rules every event follows before and after it is reported.',
+    },
+  },
+  contact: {
+    fa: {
+      title: 'ارتباط با تیم ایمنی تیل‌ساماناس',
+      description:
+        'راه‌های تماس با تیم تیل‌ساماناس: ایمیل ایمنی safety@tillsamanas.se، گزارش پروفایل، پیام یا ایونت در اپ، درخواست بازبینی میزبان و اعتراض به تعلیق حساب.',
+    },
+    sv: {
+      title: 'Kontakta oss och säkerhetsteamet',
+      description:
+        'Så når du Tillsamanas säkerhetsteam: e-post till safety@tillsamanas.se, anmälan i appen för profil, meddelande eller evenemang, värdgranskning och överklagan.',
+    },
+    en: {
+      title: 'Contact Tillsamanas and the safety team',
+      description:
+        'How to reach the Tillsamanas safety team: email safety@tillsamanas.se, report a profile, message or event in the app, request a host review or appeal a suspension.',
     },
   },
 };
@@ -318,12 +447,6 @@ const PRIVATE_ROUTES: ReadonlySet<AppRoute> = new Set<AppRoute>([
   'profile',
 ]);
 
-const OG_LOCALE: Record<Language, string> = {
-  fa: 'fa_IR',
-  sv: 'sv_SE',
-  en: 'en_US',
-};
-
 /**
  * Canonical + hreflang for one screen. Search engines get one canonical URL per
  * language and the full set of alternates, so `/events` and `/en/events` are
@@ -342,17 +465,7 @@ export function appRouteMetadata(route: AppRoute, lang: Language): Metadata {
     // out of the index also avoids crawlers hitting the login redirect.
     ...(PRIVATE_ROUTES.has(route) ? { robots: { index: false, follow: false } } : {}),
     alternates: alternatesFor(path, lang),
-    openGraph: {
-      type: 'website',
-      siteName: 'Tillsamanas',
-      locale: OG_LOCALE[lang],
-      title,
-      description: copy.description,
-      url: canonical,
-      // Child metadata replaces the parent's `openGraph` object wholesale, so
-      // the share image has to be repeated here or these pages lose it.
-      images: ['/assets/images/og/tillsamanas-og.jpg'],
-    },
+    ...shareCards(lang, canonical, title, copy.description),
   };
 }
 
@@ -366,14 +479,28 @@ export function sitemapEntries(): Array<{ path: string; priority: number }> {
   const publicRoutes: Array<{ route: AppRoute | null; priority: number }> = [
     { route: null, priority: 1 },
     { route: 'events', priority: 0.8 },
+    { route: 'about', priority: 0.5 },
+    { route: 'contact', priority: 0.4 },
     { route: 'privacy', priority: 0.3 },
+    { route: 'terms', priority: 0.3 },
+    { route: 'child-safety', priority: 0.3 },
+    { route: 'account-deletion', priority: 0.3 },
     { route: 'guidelines', priority: 0.3 },
   ];
 
-  return LANGUAGES.flatMap((lang) =>
-    publicRoutes.map(({ route, priority }) => ({
+  return LANGUAGES.flatMap((lang) => [
+    ...publicRoutes.map(({ route, priority }) => ({
       path: localizedHref(lang, route ? ROUTE_PATH[route] : '/'),
       priority,
-    }))
-  );
+    })),
+    { path: localizedHref(lang, '/guides'), priority: 0.5 },
+    ...GUIDE_SLUGS.map((slug) => ({
+      path: localizedHref(lang, guidePath(slug)),
+      priority: 0.5,
+    })),
+    ...CITY_HUBS.map((hub) => ({
+      path: localizedHref(lang, cityHubPath(hub.slug)),
+      priority: 0.6,
+    })),
+  ]);
 }

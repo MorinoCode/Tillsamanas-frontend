@@ -23,7 +23,7 @@ vi.mock('next/navigation', () => ({
     (globalThis as typeof globalThis & { __nextRouter: typeof routerMock }).__nextRouter,
   usePathname: () =>
     (globalThis as typeof globalThis & { __nextPathname: string }).__nextPathname,
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(window.location.search),
   redirect: vi.fn(),
   notFound: vi.fn(),
 }));

@@ -8,6 +8,7 @@ import { DICTIONARY } from '@/lib/i18n';
 import { api } from '@/lib/api';
 import { socketService } from '@/lib/socket';
 import { ChatSession } from '@/lib/chatSession';
+import { pathWithoutLocale } from '@/lib/routes';
 
 interface UseChatSessionOptions {
   currentUserIdRef: MutableRefObject<string>;
@@ -21,6 +22,7 @@ interface UseChatSessionOptions {
     }
   ) => void;
   setInvitesError?: (failed: boolean) => void;
+  sessionEpochRef: MutableRefObject<number>;
 }
 
 /**
@@ -35,6 +37,7 @@ export function useChatSession({
   addToast,
   setInvites,
   setInvitesError,
+  sessionEpochRef,
 }: UseChatSessionOptions) {
   const [conversations, setConversations] = useState<ChatConversation[]>([]);
   const [activeConvId, setActiveConvId] = useState<string | null>(null);
@@ -65,7 +68,7 @@ export function useChatSession({
         setMessagePages,
       },
       getCurrentUserId: () => currentUserIdRef.current,
-      isChatRoute: () => pathnameRef.current === '/chat',
+      isChatRoute: () => pathWithoutLocale(pathnameRef.current) === '/chat',
       notify: addToast,
       sendFailedMessage: () => DICTIONARY[langRef.current].chatUi.sendFailed,
       loadOlderFailedMessage: () => DICTIONARY[langRef.current].chatUi.loadOlderFailed,
@@ -94,14 +97,18 @@ export function useChatSession({
   );
 
   const refreshConversations = useCallback(async () => {
+    const epoch = sessionEpochRef.current;
     const conversations = await chatSession.refreshConversations();
+    if (epoch !== sessionEpochRef.current) return;
     setConversationsError(!conversations);
-  }, [chatSession]);
+  }, [chatSession, sessionEpochRef]);
 
   const refreshInvites = useCallback(async () => {
+    const epoch = sessionEpochRef.current;
     const invites = await chatSession.refreshInvites();
+    if (epoch !== sessionEpochRef.current) return;
     setInvitesError?.(!invites);
-  }, [chatSession, setInvitesError]);
+  }, [chatSession, sessionEpochRef, setInvitesError]);
 
   const resetChat = useCallback(() => {
     chatSession.reset();

@@ -27,10 +27,10 @@ const CHECK = process.argv.includes('--check');
 const EXCLUDED = [
   {
     file: 'components/auth/LoginView.tsx',
-    line: 85,
+    line: 93,
     hint: 'next',
     reason:
-      'Effects never run during server rendering, and in the browser `window` is always defined; the else path cannot execute.',
+      'The redirect target resolves in a `useState` initializer: server rendering has no `window`, and every browser render after hydration has `location`; the fallback return runs only on the server.',
   },
   {
     file: 'lib/sentry.ts',

@@ -1,6 +1,6 @@
 'use client';
 
-import type { Dispatch, SetStateAction } from 'react';
+import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import type { ChatConversation, EventItem, InviteItem, User } from '@/lib/types';
 import type { Language } from '@/lib/i18n';
 import { DICTIONARY } from '@/lib/i18n';
@@ -17,6 +17,8 @@ interface UseSafetyActionsOptions {
   setSelectedUser: Dispatch<SetStateAction<User | null>>;
   setSelectedEvent: Dispatch<SetStateAction<EventItem | null>>;
   refreshNearby: () => Promise<void>;
+  sessionEpochRef: MutableRefObject<number>;
+  feedRefreshIdRef: MutableRefObject<number>;
 }
 
 export function useSafetyActions({
@@ -30,14 +32,22 @@ export function useSafetyActions({
   setSelectedUser,
   setSelectedEvent,
   refreshNearby,
+  sessionEpochRef,
+  feedRefreshIdRef,
 }: UseSafetyActionsOptions) {
   /**
    * The server changes the feed and invites on both block and unblock. One
    * helper keeps the refetch and the local safety filter in one place.
    */
-  const refreshAfterBlockChange = async (userId: string, filterBlocked: boolean) => {
+  const refreshAfterBlockChange = async (
+    userId: string,
+    filterBlocked: boolean,
+    epoch: number
+  ) => {
+    const feedRequest = feedRefreshIdRef.current;
     const [evs, invs] = await Promise.all([api.getEvents(), api.getInvites()]);
-    if (evs) {
+    if (epoch !== sessionEpochRef.current) return;
+    if (evs && feedRequest === feedRefreshIdRef.current) {
       setEvents(filterBlocked ? evs.filter((event) => event.hostId !== userId) : evs);
     }
     if (invs) {
@@ -53,7 +63,9 @@ export function useSafetyActions({
   };
 
   const handleBlockUser = async (userId: string, shouldBlock: boolean) => {
+    const epoch = sessionEpochRef.current;
     const ok = shouldBlock ? await api.blockUser(userId) : await api.unblockUser(userId);
+    if (epoch !== sessionEpochRef.current) return false;
     if (!ok) {
       addToast(DICTIONARY[lang].blockFailedToast, 'error');
       return false;
@@ -63,7 +75,8 @@ export function useSafetyActions({
       setNearbyUsers((previous) => previous.filter((user) => user.id !== userId));
       // The server also removes the blocker's RSVP from third-party events
       // where the blocked member attends, so a local host filter is not enough.
-      await refreshAfterBlockChange(userId, true);
+      await refreshAfterBlockChange(userId, true, epoch);
+      if (epoch !== sessionEpochRef.current) return false;
       setSelectedEvent((previous) => {
         if (!previous) return previous;
         // A host-only detail dialog must not stay open with private data after
@@ -86,13 +99,18 @@ export function useSafetyActions({
       );
       // Unblocking must restore the people and events the block removed from
       // this session; otherwise they stay invisible until a full reload.
-      await refreshAfterBlockChange(userId, false);
+      await refreshAfterBlockChange(userId, false, epoch);
+      if (epoch !== sessionEpochRef.current) return false;
       void refreshNearby();
     }
     setConversations((previous) =>
       previous.map((conversation) =>
         conversation.participant?.id === userId
-          ? { ...conversation, isBlocked: shouldBlock, blockedByMe: shouldBlock }
+          ? {
+              ...conversation,
+              isBlocked: shouldBlock || Boolean(conversation.blockedMe),
+              blockedByMe: shouldBlock,
+            }
           : conversation
       )
     );

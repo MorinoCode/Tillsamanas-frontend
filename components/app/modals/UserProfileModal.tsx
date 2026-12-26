@@ -2,8 +2,9 @@
 
 import React from 'react';
 import Image from 'next/image';
-import { X, CheckCircle, MapPin, Ticket, Coffee, Ban, Flag } from 'lucide-react';
+import { X, CheckCircle, MapPin, Ticket, Coffee, Ban, Flag } from '@/components/icons';
 import { User } from '@/lib/types';
+import { avatarImage } from '@/lib/images';
 import { DICTIONARY, Language, interestLabel } from '@/lib/i18n';
 import { formatDistance } from '@/lib/location';
 import { Modal } from '@/components/ui/Modal';
@@ -42,7 +43,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
         <button
           onClick={onClose}
           aria-label={lang === 'fa' ? 'بستن' : lang === 'sv' ? 'Stäng' : 'Close'}
-          className="absolute top-4 end-4 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-ink/50 text-paper/85 backdrop-blur-md transition hover:text-paper"
+          className="absolute top-4 end-4 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-paper/90 shadow-md backdrop-blur-md transition hover:bg-paper"
         >
           <X className="w-4 h-4" />
         </button>
@@ -50,7 +51,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
         {/* Profile Header Media */}
         <div className="relative h-64 w-full bg-ink/10">
           <Image
-            src={user.avatarUrl || '/assets/images/avatar-placeholder.png'}
+            {...avatarImage(user.avatarUrl)}
             alt=""
             fill
             sizes="(max-width: 640px) 100vw, 448px"
@@ -65,7 +66,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   {user.age ? `, ${user.age}` : ''}
                 </h3>
                 {user.isVerified && (
-                  <CheckCircle className="w-5 h-5 text-lapis fill-lapis" />
+                  <CheckCircle className="w-5 h-5" />
                 )}
               </div>
               <div className="flex items-center gap-1.5 text-xs text-saffron-light mt-0.5">
@@ -131,7 +132,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
               }}
               className="flex-1 py-3 px-4 rounded-xl bg-raised hover:bg-surface border border-line text-ink text-xs font-bold flex items-center justify-center gap-1.5 transition"
             >
-              <Ticket className="w-4 h-4 text-brand" />
+              <Ticket className="w-4 h-4" />
               <span>{t.inviteToEvent}</span>
             </button>
             <button
@@ -168,9 +169,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   );
                   if (confirmed) onBlock(user.id, next);
                 }}
-                className="inline-flex items-center gap-1 hover:text-berry"
+                className="group inline-flex items-center gap-1 hover:text-berry"
               >
-                <Ban className="h-3.5 w-3.5" aria-hidden="true" />
+                <Ban className="icon-quiet h-3.5 w-3.5" aria-hidden="true" />
                 {user.isBlockedByMe
                   ? lang === 'fa'
                     ? 'برداشتن بلاک'
@@ -191,9 +192,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   onClose();
                   onReport(user);
                 }}
-                className="inline-flex items-center gap-1 hover:text-berry"
+                className="group inline-flex items-center gap-1 hover:text-berry"
               >
-                <Flag className="h-3.5 w-3.5" aria-hidden="true" />
+                <Flag className="icon-quiet h-3.5 w-3.5" aria-hidden="true" />
                 {lang === 'fa'
                   ? 'گزارش پروفایل'
                   : lang === 'sv'

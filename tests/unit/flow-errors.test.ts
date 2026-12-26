@@ -58,6 +58,15 @@ describe('flowErrorMessage', () => {
     expect(flowErrorMessage('RECIPIENT_PRIVATE', 'sv', undefined, 'fallback')).toBe(
       'Den här medlemmen tar inte emot inbjudningar just nu.'
     );
+    expect(flowErrorMessage('EXCLUSIVE_CATEGORY_RESERVED', 'en', undefined, 'fallback')).toBe(
+      'The Tillsamanas Exclusive category is only for Tillsamanas events.'
+    );
+    expect(flowErrorMessage('EXCLUSIVE_CATEGORY_RESERVED', 'fa', undefined, 'fallback')).toBe(
+      'دستهٔ «ویژهٔ تیل‌ساماناس» فقط برای رویدادهای خود پلتفرم است.'
+    );
+    expect(flowErrorMessage('EXCLUSIVE_CATEGORY_RESERVED', 'sv', undefined, 'fallback')).toBe(
+      'Kategorin "Tillsamanas exclusive" är bara för Tillsamanas egna evenemang.'
+    );
   });
 
   it('falls back to the API message, then to the action fallback', () => {

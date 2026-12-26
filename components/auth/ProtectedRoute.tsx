@@ -2,7 +2,7 @@
 
 import React, { useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { Lock, LogIn, UserPlus } from 'lucide-react';
+import { Lock, LogIn, UserPlus } from '@/components/icons';
 import { useApp } from '@/context/AppContext';
 import { authHref, localeFromPathname } from '@/lib/routes';
 
@@ -18,9 +18,11 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
   useEffect(() => {
     if (!isAuthLoading && !isAuthenticated) {
       // Keep the language of the screen the guest was on: `/sv/nearby` must send
-      // a Swedish visitor to `/sv/auth/login`, not to the Persian form.
+      // a Swedish visitor to `/sv/auth/login`, not to the Persian form. Preserve
+      // query params and hash so deep links survive sign-in.
       const loginPath = authHref(localeFromPathname(pathname), 'login');
-      router.replace(`${loginPath}?redirect=${encodeURIComponent(pathname)}`);
+      const fullPath = `${pathname}${window.location.search}${window.location.hash}`;
+      router.replace(`${loginPath}?redirect=${encodeURIComponent(fullPath)}`);
     }
   }, [isAuthLoading, isAuthenticated, pathname, router]);
 

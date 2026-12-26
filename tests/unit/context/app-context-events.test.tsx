@@ -910,6 +910,28 @@ describe('AppProvider guest and event lifecycle', () => {
     await toast('Could not update your RSVP.');
   });
 
+  it('offers the exclusive category in the create dialog only to official accounts', async () => {
+    await renderApp();
+    await signIn();
+
+    app.openCreateEvent();
+    const regularDialog = await screen.findByRole('dialog');
+    const regularSelect = within(regularDialog).getByLabelText('Category') as HTMLSelectElement;
+    expect(Array.from(regularSelect.options).map((option) => option.value)).not.toContain(
+      'EXCLUSIVE'
+    );
+    await closeDialog();
+
+    await act(async () => {
+      await app.handleAuthSuccess({ ...member, canHostExclusive: true }, 'token-2');
+    });
+    app.openCreateEvent();
+    const officialDialog = await screen.findByRole('dialog');
+    const officialSelect = within(officialDialog).getByLabelText('Category') as HTMLSelectElement;
+    expect(Array.from(officialSelect.options).map((option) => option.value)[0]).toBe('EXCLUSIVE');
+    expect(officialSelect.options[0].textContent).toBe('Tillsamanas Exclusive');
+  });
+
   it('reports sparse event, decision and block failures', async () => {
     const events = eventFeed();
     await renderApp();
@@ -939,6 +961,20 @@ describe('AppProvider guest and event lifecycle', () => {
     });
     await toast('Could not create the event. Please try again.');
 
+    vi.mocked(api.createEvent).mockResolvedValueOnce({
+      error: 'Reserved category',
+      code: 'EXCLUSIVE_CATEGORY_RESERVED',
+    });
+    await act(async () => {
+      expect(
+        await app.handleCreateEvent({
+          title: 'Not a platform event',
+          startsAt: new Date(Date.now() + 86_400_000).toISOString(),
+        })
+      ).toBe(false);
+    });
+    await toast('The Tillsamanas Exclusive category is only for Tillsamanas events.');
+
     vi.mocked(api.createEvent).mockResolvedValueOnce({});
     const minimal = await app.handleCreateEvent({
       startsAt: new Date(Date.now() + 86_400_000).toISOString(),
@@ -952,6 +988,16 @@ describe('AppProvider guest and event lifecycle', () => {
     });
     expect(update).toHaveBeenLastCalledWith('e1', { category: 'MUSIC' });
     await toast('Could not update the event.');
+
+    update.mockResolvedValueOnce({
+      success: false,
+      message: 'Reserved category',
+      code: 'EXCLUSIVE_CATEGORY_RESERVED',
+    });
+    await act(async () => {
+      expect(await app.handleUpdateEvent('e1', { category: 'EXCLUSIVE' })).toBe(false);
+    });
+    await toast('The Tillsamanas Exclusive category is only for Tillsamanas events.');
 
     update.mockResolvedValueOnce({ success: false, message: 'Denied' });
     await act(async () => {

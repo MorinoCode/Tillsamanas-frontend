@@ -2,12 +2,14 @@
 
 import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
-import { X, Check } from 'lucide-react';
+import { X, Check } from '@/components/icons';
 import { User } from '@/lib/types';
 import { Language, interestLabel, interestValue } from '@/lib/i18n';
 import { Modal } from '@/components/ui/Modal';
 import { AVATAR_PRESETS } from '@/lib/avatars';
 import { SWEDISH_CITIES } from '@/lib/cities';
+import { avatarImage } from '@/lib/images';
+import { ImageUploadField } from '@/components/app/ImageUploadField';
 
 interface EditProfileModalProps {
   user: User;
@@ -191,6 +193,23 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
             <label className="text-xs font-semibold text-ink/75 block mb-2">
               {copy.picture}
             </label>
+            <div className="mb-2.5 flex items-center gap-3">
+              <Image
+                {...avatarImage(avatarUrl)}
+                alt=""
+                width={48}
+                height={48}
+                sizes="48px"
+                className="h-12 w-12 shrink-0 rounded-full border border-line object-cover"
+              />
+              <ImageUploadField
+                kind="avatar"
+                lang={lang}
+                currentUrl={avatarUrl}
+                onUploaded={setAvatarUrl}
+                compact
+              />
+            </div>
             <div className="flex items-center gap-2.5 overflow-x-auto pb-1">
               {AVATAR_PRESETS.map((url, idx) => {
                 const selected = avatarUrl === url;

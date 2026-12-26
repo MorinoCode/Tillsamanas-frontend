@@ -12,7 +12,8 @@ afterEach(() => vi.restoreAllMocks());
 
 describe('member load errors', () => {
   it('marks a failed nearby lookup as an error and clears it on retry', async () => {
-    const { result } = renderHook(() => useNearby());
+    const sessionEpochRef = { current: 0 };
+    const { result } = renderHook(() => useNearby(sessionEpochRef));
     vi.spyOn(api, 'getNearbyUsers').mockResolvedValueOnce(null);
 
     await act(async () => {
@@ -39,6 +40,7 @@ describe('member load errors', () => {
         addToast: vi.fn(),
         setInvites: vi.fn(),
         setInvitesError: vi.fn(),
+        sessionEpochRef: { current: 0 },
       })
     );
     vi.spyOn(api, 'getConversations').mockResolvedValueOnce(null);

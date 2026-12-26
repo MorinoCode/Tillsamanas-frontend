@@ -1,4 +1,5 @@
 import { io, Socket } from 'socket.io-client';
+import type { EventChatMessageItem } from './types';
 import type { SocketNotificationFrame, SocketRealtimeMessage } from './api-client/wire';
 
 const SOCKET_URL = (
@@ -8,6 +9,7 @@ const SOCKET_URL = (
 ).replace(/\/$/, '');
 
 type MessageHandler = (msg: SocketRealtimeMessage) => void;
+type EventChatHandler = (msg: EventChatMessageItem) => void;
 type NotificationHandler = (notification: SocketNotificationFrame) => void;
 type MessageHiddenHandler = (payload: { messageId?: string }) => void;
 type MessageRestoredHandler = (payload: {
@@ -28,10 +30,23 @@ class SocketService {
   private socket: Socket | null = null;
   private token: string | null = null;
   private joinedConversations = new Set<string>();
+  private emittedConversations = new Set<string>();
+  private joinedEventChats = new Set<string>();
+  private emittedEventChats = new Set<string>();
   private messageHandlers = new Set<MessageHandler>();
+  private eventChatHandlers = new Set<EventChatHandler>();
   private notificationHandlers = new Set<NotificationHandler>();
   private messageHiddenHandlers = new Set<MessageHiddenHandler>();
   private messageRestoredHandlers = new Set<MessageRestoredHandler>();
+  private serverDisconnectHandler: ((reason: string) => void) | null = null;
+
+  /**
+   * Registers the session probe for a socket the server ended (for example a
+   * revoked session). A network drop is not a session end and is not reported.
+   */
+  setServerDisconnectHandler(handler: ((reason: string) => void) | null): void {
+    this.serverDisconnectHandler = handler;
+  }
 
   connect(token?: string, preserveRooms = false) {
     const cleanToken =
@@ -75,11 +90,21 @@ class SocketService {
 
     socket.on('disconnect', (reason) => {
       console.log('⚡ Socket.IO disconnected:', reason);
+      this.emittedConversations.clear();
+      this.emittedEventChats.clear();
+      // The server only closes an authenticated socket with disconnect(true)
+      // when its session ended; a transport drop lets Socket.IO reconnect.
+      if (reason === 'io server disconnect' && this.token) {
+        this.serverDisconnectHandler?.(reason);
+      }
     });
 
     // Bound once per socket; the service fans out to every registered handler.
     socket.on('receive_message', (msg) => {
       this.messageHandlers.forEach((handler) => handler(msg));
+    });
+    socket.on('event_chat_message', (msg: EventChatMessageItem) => {
+      this.eventChatHandlers.forEach((handler) => handler(msg));
     });
     socket.on('message_hidden', (payload) => {
       this.messageHiddenHandlers.forEach((handler) => handler(payload));
@@ -119,22 +144,56 @@ class SocketService {
   /** Socket.IO forgets rooms across reconnects; re-join them explicitly. */
   private rejoinConversations() {
     if (!this.socket?.connected) return;
+    this.emittedConversations.clear();
     this.joinedConversations.forEach((conversationId) => {
       this.socket?.emit('join_conversation', conversationId);
+      this.emittedConversations.add(conversationId);
     });
+    this.emittedEventChats.clear();
+    this.joinedEventChats.forEach((eventId) => {
+      this.socket?.emit('join_event_chat', eventId);
+      this.emittedEventChats.add(eventId);
+    });
+  }
+
+  joinEventChat(eventId: string) {
+    if (!eventId) return;
+    this.joinedEventChats.add(eventId);
+    if (this.socket?.connected && !this.emittedEventChats.has(eventId)) {
+      this.socket.emit('join_event_chat', eventId);
+      this.emittedEventChats.add(eventId);
+    }
+  }
+
+  leaveEventChat(eventId: string) {
+    if (!eventId) return;
+    this.joinedEventChats.delete(eventId);
+    this.emittedEventChats.delete(eventId);
+    if (this.socket?.connected) {
+      this.socket.emit('leave_event_chat', eventId);
+    }
+  }
+
+  onEventChatMessage(callback: EventChatHandler): () => void {
+    this.eventChatHandlers.add(callback);
+    return () => {
+      this.eventChatHandlers.delete(callback);
+    };
   }
 
   joinConversation(conversationId: string) {
     if (!conversationId) return;
     this.joinedConversations.add(conversationId);
-    if (this.socket?.connected) {
+    if (this.socket?.connected && !this.emittedConversations.has(conversationId)) {
       this.socket.emit('join_conversation', conversationId);
+      this.emittedConversations.add(conversationId);
     }
   }
 
   leaveConversation(conversationId: string) {
     if (!conversationId) return;
     this.joinedConversations.delete(conversationId);
+    this.emittedConversations.delete(conversationId);
     if (this.socket?.connected) {
       this.socket.emit('leave_conversation', conversationId);
     }
@@ -181,7 +240,12 @@ class SocketService {
   private teardown(preserveRooms = false) {
     this.socket?.disconnect();
     this.socket = null;
-    if (!preserveRooms) this.joinedConversations.clear();
+    this.emittedConversations.clear();
+    this.emittedEventChats.clear();
+    if (!preserveRooms) {
+      this.joinedConversations.clear();
+      this.joinedEventChats.clear();
+    }
   }
 
   disconnect() {

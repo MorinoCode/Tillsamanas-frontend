@@ -94,6 +94,11 @@ const COPY: Record<string, Record<Language, string>> = {
     sv: 'Värden har avslagit din förfrågan.',
     en: 'The host declined your request.',
   },
+  EXCLUSIVE_CATEGORY_RESERVED: {
+    fa: 'دستهٔ «ویژهٔ تیل‌ساماناس» فقط برای رویدادهای خود پلتفرم است.',
+    sv: 'Kategorin "Tillsamanas exclusive" är bara för Tillsamanas egna evenemang.',
+    en: 'The Tillsamanas Exclusive category is only for Tillsamanas events.',
+  },
 };
 
 export function flowErrorMessage(

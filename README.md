@@ -18,6 +18,19 @@ npm run build && npm start   # بیلد تولیدی
 
 `backend` یک seed توسعه دارد که با `npm run db:seed` در مخزن بک‌اند اجرا می‌شود و چند ایونت و عضو نمونه می‌سازد. این داده‌ها **فقط برای توسعه‌اند**: اسکریپت seed اگر `DATABASE_URL` لوکال نباشد یا `NODE_ENV=production` باشد اجرا نمی‌شود (مگر با `ALLOW_DESTRUCTIVE_SEED=1`)، و روی استیج/تولید نباید اجرا شود.
 
+## اپ موبایل (Capacitor)
+
+اپ iOS و Android با Capacitor 9 در `android/` و `ios/` آماده شده است. چون این برنامهٔ Next.js رندر سمت سرور دارد (SSR/ISR، middleware و route handlerها)، پوستهٔ Capacitor سایت HTTPS را در WebView بارگذاری می‌کند (`server.url`؛ پیش‌فرض `https://tillsamanas.se` و قابل تغییر با `CAPACITOR_SERVER_URL`) و خروجی استاتیک گرفته نمی‌شود.
+
+```bash
+npm ci
+npm run mobile:sync          # بعد از npm install یا تغییر config/پلاگین
+npm run mobile:open:android  # Android Studio
+npm run mobile:open:ios      # Xcode (فقط macOS)
+```
+
+دستورهای Capacitor به Node 24 یا بالاتر نیاز دارند (CI وب همچنان Node 22 است). آیکون‌ها و اسپلش‌های بومی از لوگوی سایت ساخته شده‌اند. دکمهٔ Back اندروید در `components/NativeAppBridge.tsx` و دکمهٔ اشتراک بومی در `components/app/EventShareNative.tsx` (با `@capacitor/share` در اپ و Web Share در مرورگر) مدیریت می‌شوند. دانلود خروجی داده و فایل تقویم هم در اپ از طریق ذخیره/اشتراک سیستمی (`@capacitor/filesystem` + `@capacitor/share`) انجام می‌شود. پیش‌نیازها، هدف staging، ساخت نسخهٔ انتشار و کارهای باقی‌مانده (دیپ‌لینک، Push، امضای فروشگاه و ریسک بررسی App Store) در [docs/MOBILE.md](docs/MOBILE.md) آمده است.
+
 ### متغیرهای محیطی
 
 | متغیر | کاربرد |
@@ -42,7 +55,10 @@ npm run build && npm start   # بیلد تولیدی
 | `/invites` | `/sv/invites` | `/en/invites` | دعوت‌ها |
 | `/chat` | `/sv/chat` | `/en/chat` | گفت‌وگوها |
 | `/profile` | `/sv/profile` | `/en/profile` | پروفایل |
+| `/about` | `/sv/about` | `/en/about` | دربارهٔ ما، ایمنی و بازبینی ایونت‌ها |
+| `/contact` | `/sv/contact` | `/en/contact` | ارتباط با تیم ایمنی |
 | `/privacy` | `/sv/privacy` | `/en/privacy` | حریم خصوصی و داده |
+| `/account-deletion` | `/sv/account-deletion` | `/en/account-deletion` | حذف حساب و روش درخواست وب (لینک عمومی حذف حساب برای Google Play) |
 | `/auth/login` | `/sv/auth/login` | `/en/auth/login` | ورود |
 | `/auth/register` | `/sv/auth/register` | `/en/auth/register` | ثبت‌نام و آنبوردینگ |
 | `/auth/forgot` | `/sv/auth/forgot` | `/en/auth/forgot` | درخواست بازیابی رمز |
@@ -122,6 +138,8 @@ npm run test:e2e:cookie  # اثبات انتقال کوکی؛ API با AUTH_REFR
 
 هر pull request وورک‌فلوی `.github/workflows/pr.yml` را اجرا می‌کند: lint، typecheck، unit + coverage، بررسی inventory پوشش، بیلد تولیدی، قرارداد API کلاینت و تست‌های auth/session. همان دستورها را محلی هم اجرا کنید: `npm run lint`، `npm run typecheck`، `npm run test:coverage`، `npm run coverage:arms:check`، `npm run build`، `npm run test:contract` و `npm run test:authorization`. Playwright همچنان به API زنده نیاز دارد و در CI شبانه (مرحله بعد) اجرا می‌شود. اسکریپت `scripts/run-deployment-browser-proofs.sh` با `DATABASE_URL`/`REDIS_URL` همان بررسی‌های cookie، mismatch و CORS را اجرا می‌کند.
 
+وورک‌فلوی جداگانهٔ `.github/workflows/dependency-security.yml` در هر pull request، merge-queue، push به `main`، زمان‌بندی روزانه (03:43 UTC) و اجرای دستی اجرا می‌شود: lockfile را با `npm ci --ignore-scripts --no-audit --no-fund` نصب و هم‌خوانی/سلامت آن را بررسی می‌کند، هر آسیب‌پذیری `npm audit --audit-level=low` یا OSV-Scanner v2.8.1 را fail می‌کند و در مخازن عمومی روی pull requestها GitHub dependency review را در همهٔ scopeها و شدت‌ها اجرا می‌کند. هر یافته check با نام `Dependency audit and OSV scan` را fail می‌کند. این check باید در branch protection اجباری باشد و branchها باید به‌روز باشند یا merge queue فعال باشد تا جلوی ادغام را بگیرد.
+
 سوئیت شامل: زبان/جهت/`canonical`/`hreflang` برای ده مسیر (شامل ورود و ثبت‌نام)، بررسی HTML خام (بدون JS) برای `lang`/`dir` همهٔ ۳۱ حالت (۹ مسیر × ۳ زبان + ۴ نوع ۴۰۴)، ۴۰۴ به زبان آدرس (بدون soft-404)، انتقال مهمان از صفحهٔ خصوصی به فرم ورود هم‌زبان، `sitemap`/`robots`، اسکن axe، skip link، disclosure منوی پروفایل، مودال ورود با کیبورد، و تست‌هایی که تضمین می‌کنند فید مهمان فقط از API می‌آید، fixture جعلی برنمی‌گردد، و هر ردیف دمو (`isDemo`) در هر سه زبان برچسب می‌خورد.
 
 سفرهای کامل کاربر که در مرورگر اجرا می‌شوند: ثبت‌نام از مودال ورود تا onboarding، تأیید ایمیل از فایل `.eml` واقعی، RSVP با ورود و کارت‌های invite-only، میزبانی با تاریخ/ساعت واقعی، **پیشنهاد فیکا از کارت همسایه در `/nearby` تا دریافت دعوت توسط طرف مقابل**، **پذیرش/رد دعوت از خود صفحهٔ `/invites` و باز شدن چت از همان ردیف**، **گزارش یک پیام چت، بلاک کردن طرف مقابل، دیدن بسته شدن گفت‌وگو و بازکردن دوبارهٔ آن از همان صفحهٔ چت (با تأیید ردیف گزارش در دیتابیس و لیست بلاک سرور)**، **دانلود خروجی داده و حذف حساب با تأیید رمز (شامل شاخهٔ رمز اشتباه)**، بازنشانی رمز از ایمیل واقعی تا ورود با رمز جدید و خروج، و سه سناریوی کنسول مدیر با MFA. پول کردن ایمیل‌ها در `tests/e2e/support/mailbox.ts` است و فقط با `MAIL_TRANSPORT=file` کار می‌کند.
@@ -134,7 +152,7 @@ npm run test:e2e:cookie  # اثبات انتقال کوکی؛ API با AUTH_REFR
   - ریسک پیش‌فرض: هر XSS می‌تواند توکن را بخواند. کاهش ریسک: CSP بالا (بدون اسکریپت خارجی)، عدم استفاده از `dangerouslySetInnerHTML` برای محتوای کاربر، عمر کوتاه access token و ابطال نشست در خروج/تغییر رمز.
   - **مسیر سخت‌شده (runtime):** اگر API با `AUTH_REFRESH_COOKIE=1` اجرا شود، refresh token فقط در کوکی `HttpOnly; Secure; SameSite=Strict` با مسیر `/api/v1/auth` قرار می‌گیرد و در بدنهٔ ورود/refresh برنمی‌گردد. وب هیچ فلگ build برای این حالت ندارد؛ در boot از `GET /api/v1/auth/capabilities` می‌خواند، access token را فقط در حافظه نگه می‌دارد، با `credentials: 'include'` بی‌صدا تازه می‌کند و پس از reload نشست را از کوکی بازیابی می‌کند؛ `localStorage`/`sessionStorage` هیچ توکنی ندارند. کوکی/بدنهٔ ناهماهنگ، Origin نامجاز یا نبود `X-Requested-With: fetch` رد می‌شود. این حالت نیازمند same-site بودن وب و API است؛ دستور `npm run deploy:check` در مخزن بک‌اند جفت ناسازگار را قبل از انتشار رد می‌کند.
   - **بازگشت:** فقط `AUTH_REFRESH_COOKIE=0` را روی API تنظیم کنید؛ build وب لازم نیست، چون حالت را در runtime می‌خواند. جزئیات در مستندات مخزن بک‌اند است: AUTH_DEPLOYMENT_SAFETY و TOKEN_STORAGE_ADR.
-- صفحهٔ `/privacy` (و نسخه‌های sv/en) دقیقاً همان داده‌هایی را توضیح می‌دهد که سرور ذخیره می‌کند؛ حذف حساب و خروجی JSON از بخش «حساب من» در پروفایل انجام می‌شود.
+- صفحهٔ `/privacy` (و نسخه‌های sv/en) دقیقاً همان داده‌هایی را توضیح می‌دهد که سرور ذخیره می‌کند؛ حذف حساب و خروجی JSON از بخش «اطلاعات حساب کاربری» در پروفایل انجام می‌شود. صفحهٔ عمومی `/account-deletion` (و نسخه‌های sv/en و ردیف‌های آن در `sitemap.xml`) هر دو روش حذف داخل اپ و درخواست وب از ایمیل ثبت‌شده به `safety@tillsamanas.se` را توضیح می‌دهد و از فوتر، حریم خصوصی و صفحهٔ تماس لینک دارد.
 - `error.tsx` و `global-error.tsx` در هر دو layout ریشه وجود دارند؛ یک chunk خراب دیگر کاربر را به صفحهٔ پیش‌فرض Next نمی‌اندازد. عمداً `loading.tsx` نداریم: Suspense آن پاسخ ۴۰۴ را استریم می‌کرد و کد ۲۰۰ برمی‌گشت؛ اسکلت `AppLoading` به‌صورت کامپوننت باقی مانده است.
 
 ## نسخهٔ استاتیک قدیمی (آرشیو)

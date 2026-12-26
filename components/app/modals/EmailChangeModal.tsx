@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { CheckCircle, Mail, RefreshCw } from 'lucide-react';
+import { CheckCircle, Mail, RefreshCw } from '@/components/icons';
 import { isValidEmail } from '@/lib/email';
 import { DICTIONARY, type Language } from '@/lib/i18n';
 import { api } from '@/lib/api';
@@ -115,7 +115,7 @@ export function EmailChangeModal({
             role="status"
             className="rounded-xl border border-forest/25 bg-forest/10 p-4 text-xs leading-6 text-ink/80"
           >
-            <CheckCircle className="mb-2 h-6 w-6 text-forest" aria-hidden="true" />
+            <CheckCircle className="mb-2 h-6 w-6" aria-hidden="true" />
             <h4 className="font-bold text-ink">{copy.pendingTitle}</h4>
             <p className="mt-1">{copy.pendingBody}</p>
           </div>

@@ -1,13 +1,12 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState, useEffect, useLayoutEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useApp } from '@/context/AppContext';
-import { ArrowRight, ArrowLeft, RefreshCw, Mail, Lock } from 'lucide-react';
+import { ArrowRight, RefreshCw, Mail, Lock } from '@/components/icons';
 import { BrandMark } from '@/components/ui/BrandMark';
-import { MfaChallenge } from '@/components/auth/MfaChallenge';
-import type { MfaChallengePayload } from '@/lib/api-client/auth';
+import { SocialAuthButtons } from '@/components/auth/SocialAuthButtons';
 import { api } from '@/lib/api';
 import { authHref, localizedHref, pathWithoutLocale } from '@/lib/routes';
 import type { Language } from '@/lib/i18n';
@@ -68,32 +67,46 @@ const COPY: Record<Language, {
 export function LoginView() {
   const router = useRouter();
   const { lang, t, isAuthenticated, isAuthLoading, handleAuthSuccess } = useApp();
-  const isRtl = lang === 'fa';
   const copy = COPY[lang];
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  // Non-null after a correct password when the account has a confirmed factor.
-  const [mfaChallenge, setMfaChallenge] = useState<MfaChallengePayload | null>(null);
+  const attemptRef = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
+
+  const cancelPendingAuth = useCallback(() => {
+    attemptRef.current += 1;
+    abortRef.current?.abort();
+    abortRef.current = null;
+  }, []);
+
+  // Layout cleanup aborts a pending login request synchronously on unmount,
+  // before a response microtask can store tokens for a page the member left.
+  useLayoutEffect(() => cancelPendingAuth, [cancelPendingAuth]);
   // Defaults to the same language the form is served in, so signing in from
   // `/sv/auth/login` continues to `/sv/events` instead of the Persian screen.
   // Resolve the target before the first render. A separate effect let the
   // already-signed-in effect navigate to the default /events first.
   const [redirectTo] = useState(() => {
+    const fallback = localizedHref(lang, '/events');
     /* v8 ignore next -- the server render has no location */
-    if (typeof window === 'undefined') return localizedHref(lang, '/events');
+    if (typeof window === 'undefined') return fallback;
     const redir = new URLSearchParams(window.location.search).get('redirect');
-    // A protocol-relative path (`//evil.example`) also starts with "/" and
-    // would navigate off-site after login. An auth screen would loop.
-    if (!redir || !redir.startsWith('/') || redir.startsWith('//') || redir.startsWith('/\\')) {
-      return localizedHref(lang, '/events');
+    // Only same-origin destinations are allowed. Parsing with the page origin
+    // also strips tab/newline characters that used to turn "/\t/evil.example"
+    // into a protocol-relative external redirect.
+    if (!redir) return fallback;
+    let target: URL;
+    try {
+      target = new URL(redir, window.location.origin);
+    } catch {
+      return fallback;
     }
-    if (pathWithoutLocale(redir.split('?')[0]).startsWith('/auth/')) {
-      return localizedHref(lang, '/events');
-    }
-    return redir;
+    if (target.origin !== window.location.origin) return fallback;
+    if (pathWithoutLocale(target.pathname).startsWith('/auth/')) return fallback;
+    return `${target.pathname}${target.search}${target.hash}`;
   });
 
   useEffect(() => {
@@ -112,16 +125,21 @@ export function LoginView() {
       setErrorMsg(copy.passwordRequired);
       return;
     }
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const attempt = ++attemptRef.current;
+    const guard = {
+      signal: controller.signal,
+      isCurrent: () => attemptRef.current === attempt && !controller.signal.aborted,
+    };
     setIsLoading(true);
     setErrorMsg(null);
 
-    const res = await api.login({ email: email.trim(), password });
+    const res = await api.login({ email: email.trim(), password }, guard);
+    if (!guard.isCurrent()) return;
     setIsLoading(false);
     if (res) {
-      if ('mfaRequired' in res) {
-        setMfaChallenge(res);
-        return;
-      }
       // The isAuthenticated effect below performs the single navigation.
       await handleAuthSuccess(res.user, res.token);
     } else {
@@ -158,13 +176,6 @@ export function LoginView() {
           </div>
         )}
 
-        {mfaChallenge ? (
-          <MfaChallenge
-            challenge={mfaChallenge}
-            lang={lang}
-            onSuccess={handleAuthSuccess}
-          />
-        ) : (
         <form onSubmit={handleLogin} className="space-y-4">
           <div>
             <label htmlFor="login-email" className="block text-xs font-medium text-ink/75 mb-1.5">
@@ -223,22 +234,36 @@ export function LoginView() {
             ) : (
               <>
                 <span>{t.login}</span>
-                {isRtl ? (
-                  <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-                ) : (
-                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                )}
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </>
             )}
           </button>
+
+          <SocialAuthButtons
+            mode="login"
+            lang={lang}
+            disabled={isLoading}
+            onSuccess={(user, token, isNewUser) => {
+              void handleAuthSuccess(user, token, isNewUser);
+            }}
+            onError={setErrorMsg}
+          />
         </form>
-        )}
 
         <div className="mt-6 pt-5 border-t border-line text-center text-xs text-ink/70">
           {copy.noAccount}{' '}
           <Link href={authHref(lang, 'register')} className="text-brand font-bold hover:underline">
             {copy.createAccount}
           </Link>
+          <div className="mt-3 text-[11px] text-ink/60">
+            <Link href={localizedHref(lang, '/terms')} className="underline hover:text-brand">
+              {lang === 'fa' ? 'شرایط استفاده' : lang === 'sv' ? 'Användarvillkor' : 'Terms of Service'}
+            </Link>
+            {' · '}
+            <Link href={localizedHref(lang, '/privacy')} className="underline hover:text-brand">
+              {t.privacy}
+            </Link>
+          </div>
         </div>
       </div>
     </div>

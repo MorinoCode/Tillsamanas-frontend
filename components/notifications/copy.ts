@@ -99,6 +99,16 @@ export const NOTIFICATION_TEXT: Record<NotificationType, Record<Language, Copy>>
     sv: (data) => `Din begäran till “${data.eventTitle || 'evenemanget'}” avslogs`,
     en: (data) => `Your request for “${data.eventTitle || 'the event'}” was declined`,
   },
+  EVENT_WAITLIST_PROMOTED: {
+    fa: (data) => `ظرفیت «${data.eventTitle || 'رویداد'}» باز شد و حضور شما تأیید شد!`,
+    sv: (data) => `En plats öppnades på “${data.eventTitle || 'evenemanget'}” — du är med!`,
+    en: (data) => `A spot opened for “${data.eventTitle || 'the event'}” — you are confirmed!`,
+  },
+  HOST_NEW_EVENT: {
+    fa: (data) => `میزبان دنبال‌شده رویداد جدیدی منتشر کرد: «${data.eventTitle || 'رویداد'}»`,
+    sv: (data) => `En värd du följer skapade “${data.eventTitle || 'ett nytt evenemang'}”`,
+    en: (data) => `A host you follow posted “${data.eventTitle || 'a new event'}”`,
+  },
   REPORT_RESOLVED: {
     fa: () => 'گزارش شما بررسی شد و اقدام لازم انجام گرفت',
     sv: () => 'Din anmälan granskades och åtgärder vidtogs',
@@ -128,6 +138,8 @@ export const NOTIFICATION_HREF: Record<NotificationType, string> = {
   EVENT_RSVP_REQUESTED: '/events',
   EVENT_RSVP_APPROVED: '/events',
   EVENT_RSVP_REJECTED: '/events',
+  EVENT_WAITLIST_PROMOTED: '/events',
+  HOST_NEW_EVENT: '/events',
   INVITE_RECEIVED: '/invites',
   INVITE_ACCEPTED: '/chat',
   REPORT_RESOLVED: '/profile',

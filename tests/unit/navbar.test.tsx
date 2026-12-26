@@ -629,4 +629,26 @@ describe('Navbar', () => {
     expect(document.getElementById('profile-disclosure')).not.toBeInTheDocument();
     expect(document.getElementById('notifications-panel')).toBeInTheDocument();
   });
+
+  it('uses the translucent landing header for guests before and after scrolling', async () => {
+    stubGuest();
+    const scrollDescriptor = Object.getOwnPropertyDescriptor(window, 'scrollY');
+    const setScrollY = (value: number) => {
+      Object.defineProperty(window, 'scrollY', { configurable: true, value });
+    };
+    setScrollY(100);
+    try {
+      await renderWithApp(<Navbar />, { pathname: '/en' });
+      const header = document.querySelector('header') as HTMLElement;
+      expect(header.className).toContain('bg-[#ece0d8]/88');
+      setScrollY(0);
+      act(() => {
+        window.dispatchEvent(new Event('scroll'));
+      });
+      expect(header.className).toContain('bg-[#e4d9d4]/88');
+    } finally {
+      if (scrollDescriptor) Object.defineProperty(window, 'scrollY', scrollDescriptor);
+      else delete (window as unknown as Record<string, unknown>).scrollY;
+    }
+  });
 });

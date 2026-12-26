@@ -15,6 +15,7 @@ import { wireChatSession, type ChatSession } from '@/lib/chatSession';
 import { mergeSelectedEvent } from './helpers';
 import { loadMemberSnapshot } from './sessionData';
 import type { NearbyResult } from './useNearby';
+import { needsProfileCompletion } from '@/lib/profileCompleteness';
 
 interface UseSessionBootstrapOptions {
   initialEvents?: EventItem[];
@@ -112,10 +113,10 @@ export function useSessionBootstrap({
         currentUserIdRef.current = auth.user.id;
         setCurrentUser(auth.user);
         setIsAuthenticated(true);
-        // An account without a city has not finished onboarding. Inferring it
-        // from the server row closes the reload bypass that React state alone
-        // allowed after registration.
-        setIsOnboarding(!auth.user.city?.trim());
+        // Any account missing required profile data (name, age, city, or
+        // interests) must finish onboarding. Inferring this from the server row
+        // closes any reload or re-login bypass after OAuth or email sign-up.
+        setIsOnboarding(needsProfileCompletion(auth.user));
         // Connect before the data arrives so joining rooms below lands on a
         // live socket; queued joins are re-emitted on connect anyway.
         socketService.connect(auth.token);
@@ -178,6 +179,19 @@ export function useSessionBootstrap({
     // missed. The exported glue is what the regression suite tests.
     const unwireChatSession = wireChatSession(socketService, chatSession);
 
+    // Socket frames carry no session identity. Capture the session epoch and
+    // the open-detail request token before the request so a late response from
+    // the previous member can never replace the next member's dialog.
+    const refreshOpenEventDetail = (eventId: string) => {
+      const epoch = sessionEpochRef.current;
+      const request = ++eventOpenRequest.current;
+      void api.getEventById(eventId).then((fresh) => {
+        if (!fresh) return;
+        if (epoch !== sessionEpochRef.current || request !== eventOpenRequest.current) return;
+        setSelectedEvent((current) => mergeSelectedEvent(current, fresh));
+      });
+    };
+
     // Persistent notification bell: event changes also refresh the feed so a
     // cancelled or moved event cannot linger in a stale card.
     const unwireNotifications = socketService.onNewNotification((notification) => {
@@ -211,15 +225,16 @@ export function useSessionBootstrap({
           void chatSession.refreshInvites();
           void refreshNotifications();
         }
+        const epoch = sessionEpochRef.current;
         const refreshId = ++feedRefreshIdRef.current;
         void api.getEvents().then((evs) => {
-          if (evs && refreshId === feedRefreshIdRef.current) setEvents(evs);
+          if (evs && epoch === sessionEpochRef.current && refreshId === feedRefreshIdRef.current) {
+            setEvents(evs);
+          }
         });
         setSelectedEvent((previous) => {
           if (previous && notification?.eventId === previous.id) {
-            void api.getEventById(previous.id).then((fresh) => {
-              if (fresh) setSelectedEvent((current) => mergeSelectedEvent(current, fresh));
-            });
+            refreshOpenEventDetail(previous.id);
           }
           return previous;
         });
@@ -233,11 +248,7 @@ export function useSessionBootstrap({
       ) {
         if (kind === 'event_notification') {
           setSelectedEvent((previous) => {
-            if (previous) {
-              void api.getEventById(previous.id).then((fresh) => {
-                if (fresh) setSelectedEvent((current) => mergeSelectedEvent(current, fresh));
-              });
-            }
+            if (previous) refreshOpenEventDetail(previous.id);
             return previous;
           });
         }

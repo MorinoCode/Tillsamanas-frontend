@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthModal } from '@/components/app/modals/AuthModal';
 import { api } from '@/lib/api';
+import { COMMUNITY_GUIDELINES_VERSION } from '@/lib/guidelines';
 import { member } from './support/harness';
 
 function renderModal(overrides: Partial<React.ComponentProps<typeof AuthModal>> = {}) {
@@ -45,29 +46,6 @@ describe('AuthModal', () => {
     expect(onSuccess).not.toHaveBeenCalled();
   });
 
-  it('completes a password login through the second factor', async () => {
-    vi.spyOn(api, 'login').mockResolvedValue({
-      mfaRequired: true,
-      challengeId: 'challenge-1',
-      expiresAt: '2026-12-13T12:05:00.000Z',
-      methods: ['totp'],
-    });
-    vi.spyOn(api, 'verifyMfa').mockResolvedValue({ user: member, token: 'token' });
-    const { onSuccess, onClose } = renderModal();
-    fireEvent.change(screen.getByLabelText('Email Address'), {
-      target: { value: 'sara@example.test' },
-    });
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret123' } });
-    submit();
-
-    await screen.findByText('Two-factor verification');
-    expect(onSuccess).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText('6-digit code'), { target: { value: '123456' } });
-    fireEvent.submit(document.querySelector('form') as HTMLFormElement);
-    await waitFor(() => expect(onSuccess).toHaveBeenCalledWith(member, 'token'));
-    expect(onClose).toHaveBeenCalled();
-  });
-
   it('maps suspended, rate-limited and duplicate-email failures', async () => {
     vi.spyOn(api, 'login').mockResolvedValue(null);
     vi.spyOn(api, 'register').mockResolvedValue(null);
@@ -81,6 +59,14 @@ describe('AuthModal', () => {
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('API mismatch'));
 
     transport.mockReturnValue(null);
+    failure.mockReturnValue({ status: 0, code: 'network', message: '' });
+    submit();
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Could not reach the server. Check your connection and try again.'
+      )
+    );
+
     failure.mockReturnValue({ status: 403, code: 'ACCOUNT_SUSPENDED', message: '' });
     submit();
     await waitFor(() =>
@@ -122,10 +108,16 @@ describe('AuthModal', () => {
     submit();
 
     await waitFor(() => expect(onSuccess).toHaveBeenCalledWith(member, 'access-token'));
-    expect(api.login).toHaveBeenCalledWith({
-      email: 'sara@example.test',
-      password: 'secret123',
-    });
+    expect(api.login).toHaveBeenCalledWith(
+      {
+        email: 'sara@example.test',
+        password: 'secret123',
+      },
+      expect.objectContaining({
+        signal: expect.any(AbortSignal),
+        isCurrent: expect.any(Function),
+      })
+    );
     expect(onClose).toHaveBeenCalled();
   });
 
@@ -150,6 +142,10 @@ describe('AuthModal', () => {
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'longenough' } });
     submitRegister();
     expect(screen.getByRole('alert')).toHaveTextContent('Please enter your name');
+
+    fireEvent.change(screen.getByLabelText('Full Name'), { target: { value: 'A' } });
+    submitRegister();
+    expect(screen.getByRole('alert')).toHaveTextContent('Name must be at least 2 characters.');
 
     fireEvent.change(screen.getByLabelText('Full Name'), { target: { value: 'Niloofar' } });
     fireEvent.change(screen.getByLabelText('Age'), { target: { value: '15' } });
@@ -186,14 +182,21 @@ describe('AuthModal', () => {
     await waitFor(() =>
       expect(onSuccess).toHaveBeenCalledWith({ ...member, id: 'u2' }, 'new-token', true)
     );
-    expect(register).toHaveBeenCalledWith({
-      email: 'new@example.test',
-      password: 'longenough',
-      name: 'Niloofar',
-      age: 32,
-      lang: 'en',
-      acceptGuidelines: true,
-    });
+    expect(register).toHaveBeenCalledWith(
+      {
+        email: 'new@example.test',
+        password: 'longenough',
+        name: 'Niloofar',
+        age: 32,
+        lang: 'en',
+        acceptGuidelines: true,
+        guidelinesVersion: COMMUNITY_GUIDELINES_VERSION,
+      },
+      expect.objectContaining({
+        signal: expect.any(AbortSignal),
+        isCurrent: expect.any(Function),
+      })
+    );
   });
 
   it('ignores a second submit while the first login is pending', async () => {
@@ -347,6 +350,28 @@ describe('AuthModal', () => {
       )
     );
     expect(login).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for a reload when the guidelines changed during registration', async () => {
+    vi.spyOn(api, 'register').mockResolvedValue(null);
+    vi.spyOn(api, 'getAuthTransportError').mockReturnValue(null);
+    vi.spyOn(api, 'getAuthError').mockReturnValue({
+      status: 409,
+      code: 'GUIDELINES_OUTDATED',
+      message: 'changed',
+    });
+    renderModal({ initialMode: 'register' });
+    fireEvent.change(screen.getByLabelText('Email Address'), { target: { value: 'new@example.test' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'longenough' } });
+    fireEvent.change(screen.getByLabelText('Full Name'), { target: { value: 'Niloofar' } });
+    fireEvent.change(screen.getByLabelText('Age'), { target: { value: '32' } });
+    fireEvent.click(screen.getByRole('checkbox'));
+    submit();
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'The community guidelines changed. Reload the page and read the current version.'
+      )
+    );
   });
 
   it('switches modes, clears errors, and closes from its buttons', () => {

@@ -214,6 +214,15 @@ textarea:focus-visible {
     overflow: hidden;
   }
 
+  /* The signed-in bottom tab bar (57px) floats over the page on phones and
+     tablets; main's pb-16 covers the bar and this adds the breathing room plus
+     the phone's home-indicator inset. Guests have no bar and keep pb-16. */
+  @media (max-width: 1023px) {
+    body:has([data-mobile-nav]) main {
+      padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+    }
+  }
+
   /* Faint girih lattice for hero/footer fields. */
   .tile-field {
     background-image: var(--tile-pattern);
@@ -266,6 +275,25 @@ textarea:focus-visible {
   .btn-ghost:hover {
     background: rgba(21, 36, 32, 0.05);
     border-color: rgba(21, 36, 32, 0.24);
+  }
+
+  /* 3D icons have a fixed palette and an inline drop-shadow filter, so text
+     colour and grayscale utilities cannot mute them. Quiet row actions dim
+     with opacity instead and wake up on hover or keyboard focus. */
+  .icon-quiet {
+    opacity: 0.6;
+    transition: opacity 0.18s ease;
+  }
+
+  .group:hover .icon-quiet,
+  .group:focus-visible .icon-quiet {
+    opacity: 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .icon-quiet {
+      transition: none;
+    }
   }
 
   .field {
@@ -365,4 +393,17 @@ textarea:focus-visible {
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Directional 3D icons mirror once under right-to-left text. Glyphs flagged
+   `directional` in components/icons/catalog.json render
+   data-directional="true"; call sites always pass the logical LTR glyph and
+   never swap icons or add rotate/scale classes themselves. `:dir(ltr)` keeps
+   an LTR sample nested inside an RTL page (like /dev/icons) unmirrored. */
+[dir='rtl'] [data-directional='true'] {
+  transform: scaleX(-1);
+}
+
+[data-directional='true']:dir(ltr) {
+  transform: none;
 }

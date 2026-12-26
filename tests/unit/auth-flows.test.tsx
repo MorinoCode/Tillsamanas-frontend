@@ -249,6 +249,23 @@ describe('ProtectedRoute', () => {
     expect(await screen.findByRole('dialog', { name: /Skapa konto/ })).toBeInTheDocument();
   });
 
+  it('keeps the current query and hash in the login redirect', async () => {
+    stubGuestBoundary();
+    window.history.replaceState({}, '', '/en/nearby?tab=requests#list');
+    routerMock.replace.mockClear();
+    await renderWithApp(
+      <ProtectedRoute>
+        <p>Private area</p>
+      </ProtectedRoute>,
+      { pathname: '/en/nearby' }
+    );
+    await waitFor(() =>
+      expect(routerMock.replace).toHaveBeenCalledWith(
+        '/en/auth/login?redirect=%2Fen%2Fnearby%3Ftab%3Drequests%23list'
+      )
+    );
+  });
+
   it('renders children for a signed-in member without redirecting', async () => {
     stubMemberBoundary();
     routerMock.replace.mockClear();

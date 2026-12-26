@@ -1,6 +1,6 @@
 'use client';
 
-import type { Dispatch, SetStateAction } from 'react';
+import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import type { ChatConversation, EventItem, InviteItem, InvitePlan, User } from '@/lib/types';
 import type { DICTIONARY, Language } from '@/lib/i18n';
 import { api } from '@/lib/api';
@@ -22,6 +22,8 @@ interface UseInviteActionsOptions {
   toastText: (fa: string, sv: string, en: string) => string;
   applyConversations: (conversations: ChatConversation[]) => void;
   selectConversation: (conversationId: string | null) => Promise<void>;
+  sessionEpochRef: MutableRefObject<number>;
+  feedRefreshIdRef: MutableRefObject<number>;
 }
 
 export function useInviteActions({
@@ -39,6 +41,8 @@ export function useInviteActions({
   toastText,
   applyConversations,
   selectConversation,
+  sessionEpochRef,
+  feedRefreshIdRef,
 }: UseInviteActionsOptions) {
   const findUser = (userId: string) =>
     nearbyUsers.find((user) => user.id === userId) ??
@@ -147,6 +151,7 @@ export function useInviteActions({
   const handleAcceptInvite = async (inviteId: string): Promise<boolean> => {
     const target = invites.received.find((invite) => invite.id === inviteId);
     if (!target || !target.sender) return false;
+    const epoch = sessionEpochRef.current;
 
     setInvites((previous) => ({
       ...previous,
@@ -159,6 +164,7 @@ export function useInviteActions({
     // `conv_<userId>`, so every message sent from the unlocked thread hit a
     // non-existent conversation (404) until the page was reloaded.
     const result = await api.acceptInvite(inviteId);
+    if (epoch !== sessionEpochRef.current) return false;
     if (!result.success) {
       setInvites((previous) => ({
         ...previous,
@@ -186,17 +192,21 @@ export function useInviteActions({
     // cached card still said "join" until a reload; re-read the feed so the
     // button and attendee count match the new relationship.
     if (target.type === 'EVENT' && target.event?.id) {
+      const feedRequest = feedRefreshIdRef.current;
       const refreshedEvents = await api.getEvents();
-      if (refreshedEvents) setEvents(refreshedEvents);
+      if (epoch !== sessionEpochRef.current) return false;
+      if (refreshedEvents && feedRequest === feedRefreshIdRef.current) setEvents(refreshedEvents);
     }
 
     const convs = await api.getConversations();
+    if (epoch !== sessionEpochRef.current) return false;
     if (convs) applyConversations(convs);
 
     const convId =
       result.conversationId ||
       convs?.find((conversation) => conversation.participant?.id === target.sender?.id)?.id;
     if (convId) await selectConversation(convId);
+    if (epoch !== sessionEpochRef.current) return false;
 
     addToast(t.inviteAcceptedToast);
     return true;

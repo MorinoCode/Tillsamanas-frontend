@@ -112,8 +112,12 @@ test('hosting uses real date/time pickers and renders the date in the page langu
   // string: the English page must show an English month and the local time.
   const card = await searchEventCard(page, title);
   await expect(card.getByText(/19:00/)).toBeVisible();
-  // Target the date span specifically, not the button with the event title
-  await expect(card.locator('span.truncate').getByText(/Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec/i)).toBeVisible();
+  // Target the date stat specifically, not the title button.
+  await expect(
+    card
+      .locator('.rmc-inkl .rmc-sv')
+      .filter({ hasText: /Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec/i })
+  ).toBeVisible();
 
   // The stored endsAt must be the next day's 01:00, not dropped and not a
   // same-day instant before the start.

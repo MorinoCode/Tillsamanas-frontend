@@ -30,6 +30,7 @@ function toChatMessage(
     senderId: m.senderId,
     text: m.text,
     time: formatMessageTime(m.createdAt, m.timestamp),
+    createdAt: m.createdAt || undefined,
     isFromMe: !!m.isFromCurrentUser,
     clientMessageId: m.clientMessageId || undefined,
   };
@@ -42,26 +43,24 @@ export class ChatClient {
     if (!this.core.getToken()) {
       return [];
     }
-    if (this.core.isOnline && this.core.getToken()) {
-      try {
-        const res = await this.core.request('/chat/conversations');
-        const json = await readApiEnvelope(res);
-        if (json.success && Array.isArray(json.data)) {
-          return json.data.map((raw, index) => {
-            const c = asConversation(raw, `data[${index}]`);
-            return {
-              ...c,
-              participant: normalizeUser(c.participant),
-              // The API sends an ISO instant; the sidebar used to print it raw.
-              lastMessageTime: c.lastMessageTime
-                ? formatMessageTime(c.lastMessageTime, c.lastMessageTime)
-                : '',
-            };
-          });
-        }
-      } catch (err) {
-        reportShapeError(err, 'loading conversations');
+    try {
+      const res = await this.core.request('/chat/conversations');
+      const json = await readApiEnvelope(res);
+      if (json.success && Array.isArray(json.data)) {
+        return json.data.map((raw, index) => {
+          const c = asConversation(raw, `data[${index}]`);
+          return {
+            ...c,
+            participant: normalizeUser(c.participant),
+            // The API sends an ISO instant; the sidebar used to print it raw.
+            lastMessageTime: c.lastMessageTime
+              ? formatMessageTime(c.lastMessageTime, c.lastMessageTime)
+              : '',
+          };
+        });
       }
+    } catch (err) {
+      reportShapeError(err, 'loading conversations');
     }
     return null;
   }
@@ -78,7 +77,6 @@ export class ChatClient {
   ): Promise<ChatMessagePage | null> {
     // Messages only exist for a signed-in participant; a guest has no thread.
     if (!this.core.getToken()) return { messages: [], hasMore: false, nextCursor: null };
-    if (!this.core.isOnline) return null;
     try {
       const query = new URLSearchParams();
       query.set('limit', String(options.limit ?? CHAT_PAGE_SIZE));
@@ -114,26 +112,25 @@ export class ChatClient {
     text: string,
     clientMessageId?: string
   ): Promise<ChatMessage | null> {
-    if (this.core.isOnline && this.core.getToken()) {
-      try {
-        const res = await this.core.request(`/chat/conversations/${conversationId}/messages`, {
-          method: 'POST',
-          // A stable id makes retries idempotent and lets every device dedupe
-          // the real-time echo of this exact message.
-          body: JSON.stringify({ text, clientMessageId }),
-        });
-        const json = await readApiEnvelope(res);
-        if (json.success && json.data) {
-          const saved = toChatMessage(json.data, 'data', conversationId);
-          return {
-            ...saved,
-            isFromMe: true,
-            clientMessageId: saved.clientMessageId || clientMessageId,
-          };
-        }
-      } catch {
-        // Silent failure; caller treats null as a send failure and restores the draft
+    if (!this.core.getToken()) return null;
+    try {
+      const res = await this.core.request(`/chat/conversations/${conversationId}/messages`, {
+        method: 'POST',
+        // A stable id makes retries idempotent and lets every device dedupe
+        // the real-time echo of this exact message.
+        body: JSON.stringify({ text, clientMessageId }),
+      });
+      const json = await readApiEnvelope(res);
+      if (json.success && json.data) {
+        const saved = toChatMessage(json.data, 'data', conversationId);
+        return {
+          ...saved,
+          isFromMe: true,
+          clientMessageId: saved.clientMessageId || clientMessageId,
+        };
       }
+    } catch {
+      // Silent failure; caller treats null as a send failure and restores the draft
     }
     return null;
   }

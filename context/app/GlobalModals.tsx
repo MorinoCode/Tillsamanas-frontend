@@ -101,9 +101,21 @@ export function GlobalModals({
                   })
               : undefined
           }
+          onReportMember={
+            app.isAuthenticated
+              ? (userId, label) =>
+                  app.openReport({
+                    targetType: 'PROFILE',
+                    targetId: userId,
+                    label,
+                  })
+              : undefined
+          }
           onDecideAttendee={app.isAuthenticated ? onDecideAttendee : undefined}
           viewerIsAuthenticated={app.isAuthenticated}
+          currentUserId={app.isAuthenticated ? app.currentUser.id : undefined}
           lang={app.lang}
+          getSessionEpoch={app.getSessionEpoch}
           notice={connectionNotice}
         />
       </Suspense>
@@ -116,6 +128,7 @@ export function GlobalModals({
           event={editingEvent}
           onUpdate={app.handleUpdateEvent}
           defaultCity={app.currentUser.city || ''}
+          canHostExclusive={app.currentUser.canHostExclusive === true}
           lang={app.lang}
         />
       </Suspense>

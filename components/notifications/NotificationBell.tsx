@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Bell, Loader2 } from 'lucide-react';
+import { Bell, Loader2 } from '@/components/icons';
 import { useApp } from '@/context/AppContext';
 import { focusMainHeading } from '@/context/app/helpers';
 import { localizedHref } from '@/lib/routes';
@@ -221,7 +221,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onOpen }) =>
           ref={notificationsPanelRef}
           role="region"
           aria-label={label}
-          className="fixed inset-x-2 top-16 z-50 animate-scale-up rounded-2xl border border-line bg-surface p-1.5 text-xs shadow-xl sm:absolute sm:inset-x-auto sm:end-0 sm:top-full sm:mt-2 sm:w-[min(20rem,calc(100vw-1rem))]"
+          className="fixed inset-x-2 top-[calc(4rem+env(safe-area-inset-top))] z-50 animate-scale-up rounded-2xl border border-line bg-surface p-1.5 text-xs shadow-xl sm:absolute sm:inset-x-auto sm:end-0 sm:top-full sm:mt-2 sm:w-[min(20rem,calc(100vw-1rem))]"
         >
           <div className="flex min-h-11 items-center justify-between gap-2 border-b border-line p-1.5 ps-2.5">
             <span className="font-bold text-ink">{label}</span>

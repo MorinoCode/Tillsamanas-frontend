@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   formatEventDate,
+  formatEventDay,
+  formatEventTime,
   formatInviteTime,
   formatMessageTime,
   hasEventEnded,
@@ -24,6 +26,25 @@ describe('formatEventDate', () => {
     expect(en).toMatch(/15:00/);
     expect(formatEventDate(iso, 'sv')).not.toBe('');
     expect(formatEventDate(iso, 'fa')).not.toBe('');
+  });
+});
+
+describe('formatEventDay and formatEventTime', () => {
+  it('returns empty strings for missing or invalid instants', () => {
+    expect(formatEventDay(null)).toBe('');
+    expect(formatEventDay('bad')).toBe('');
+    expect(formatEventTime(undefined)).toBe('');
+    expect(formatEventTime('bad')).toBe('');
+  });
+
+  it('renders the compact venue-local day and clock in each language', () => {
+    const iso = '2026-12-12T14:00:00Z';
+    expect(formatEventDay(iso, 'en')).toBe('12 Dec');
+    expect(formatEventDay(iso, 'sv')).toBe('12 dec.');
+    expect(formatEventDay(iso, 'fa')).toBe('۲۱ آذر');
+    expect(formatEventTime(iso, 'en')).toBe('15:00');
+    expect(formatEventTime(iso, 'sv')).toBe('15:00');
+    expect(formatEventTime(iso, 'fa')).toBe('۱۵:۰۰');
   });
 });
 

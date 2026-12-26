@@ -38,6 +38,12 @@ export function normalizeSiteUrl(raw: string | undefined): string | null {
 
 function resolveSiteUrl(): string {
   const configured = normalizeSiteUrl(process.env.NEXT_PUBLIC_SITE_URL);
+  // The guards below are build-time checks. This module is also bundled into
+  // client components (share metadata, event structured data), and a browser
+  // loading a local production preview with a loopback origin must not throw
+  // during hydration. `next build` still runs them on the server and fails
+  // loudly there.
+  const isServer = typeof window === 'undefined';
 
   if (configured) {
     // A production build pointing at loopback is the same failure as no value at
@@ -45,6 +51,7 @@ function resolveSiteUrl(): string {
     // `ALLOW_LOCALHOST_SITE_URL=1` is the explicit opt-in for a local run of the
     // production build (it lives in the untracked .env.local, never in CI).
     if (
+      isServer &&
       process.env.NODE_ENV === 'production' &&
       isLoopbackOrigin(configured) &&
       process.env.ALLOW_LOCALHOST_SITE_URL !== '1'
@@ -62,7 +69,7 @@ function resolveSiteUrl(): string {
 
   // `next build` and `next start` run with NODE_ENV=production. Reaching one of
   // them without an origin means every preview card would be broken.
-  if (process.env.NODE_ENV === 'production') {
+  if (isServer && process.env.NODE_ENV === 'production') {
     throw new Error(
       [
         'NEXT_PUBLIC_SITE_URL is missing or invalid.',
@@ -76,3 +83,9 @@ function resolveSiteUrl(): string {
 }
 
 export const SITE_URL = resolveSiteUrl();
+
+/** Registered company name shown in the footer copyright and Organization schema. */
+export const LEGAL_NAME = 'Tillsamanas AB';
+
+/** Published inbox of the safety team: guidelines, contact page and Organization schema. */
+export const SAFETY_EMAIL = 'safety@tillsamanas.se';

@@ -287,6 +287,76 @@ describe('CreateEventModal', () => {
     ).toBeInTheDocument();
   });
 
+  it('offers regular hosts every public category and never the exclusive one', () => {
+    renderModal();
+    const select = screen.getByLabelText('Category') as HTMLSelectElement;
+    expect(Array.from(select.options).map((option) => option.value)).toEqual([
+      'PARTY',
+      'CULTURE',
+      'NIGHTLIFE',
+      'FIKA',
+      'SPORTS',
+      'GAMES',
+    ]);
+    expect(Array.from(select.options).map((option) => option.textContent)).toEqual([
+      'Party & Music',
+      'Culture & Art',
+      'Nightlife',
+      'Fika & Coffee',
+      'Sports & Outdoors',
+      'Games & Mafia',
+    ]);
+  });
+
+  it('lets an official Tillsamanas host publish in the exclusive category', async () => {
+    const { onCreate } = renderModal({ canHostExclusive: true });
+    const select = screen.getByLabelText('Category') as HTMLSelectElement;
+    expect(Array.from(select.options).map((option) => option.value)[0]).toBe('EXCLUSIVE');
+    expect(select.options[0].textContent).toBe('Tillsamanas Exclusive');
+    // The exclusive option does not become the default for every platform event.
+    expect(select.value).toBe('CULTURE');
+
+    fillRequired();
+    fireEvent.change(select, { target: { value: 'EXCLUSIVE' } });
+    submit();
+    await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(1));
+    expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ category: 'EXCLUSIVE' }));
+  });
+
+  it('keeps an exclusive category on edit even without the official flag', async () => {
+    const onUpdate = vi.fn().mockResolvedValue(true);
+    const onClose = vi.fn();
+    renderModal({
+      event: makeEvent({ title: 'Platform night', category: 'EXCLUSIVE' }),
+      onUpdate,
+      onClose,
+    });
+    const select = screen.getByLabelText('Category') as HTMLSelectElement;
+    expect(select.value).toBe('EXCLUSIVE');
+    expect(Array.from(select.options).map((option) => option.value)).toContain('EXCLUSIVE');
+    submit(/save changes/i);
+    await waitFor(() => expect(onUpdate).toHaveBeenCalledTimes(1));
+    expect(onUpdate).toHaveBeenCalledWith(
+      'e1',
+      expect.objectContaining({ category: 'EXCLUSIVE' })
+    );
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('keeps a legacy stored category on edit instead of remapping it', async () => {
+    const onUpdate = vi.fn().mockResolvedValue(true);
+    renderModal({
+      event: makeEvent({ title: 'Legacy cafe', category: 'CAFE' }),
+      onUpdate,
+    });
+    const select = screen.getByLabelText('Category') as HTMLSelectElement;
+    expect(select.value).toBe('CAFE');
+    expect(Array.from(select.options).map((option) => option.textContent)).toContain('CAFE');
+    submit(/save changes/i);
+    await waitFor(() => expect(onUpdate).toHaveBeenCalledTimes(1));
+    expect(onUpdate).toHaveBeenCalledWith('e1', expect.objectContaining({ category: 'CAFE' }));
+  });
+
   it('closes without saving from the close control', () => {
     const { onClose } = renderModal();
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));

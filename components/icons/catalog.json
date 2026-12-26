@@ -1,0 +1,357 @@
+{
+  "Activity": {
+    "group": "status",
+    "palette": ["teal", "tealDeep"],
+    "minSize": 12,
+    "use": "Live activity pulse: admin overview and recent-activity cards."
+  },
+  "AlertCircle": {
+    "group": "status",
+    "palette": ["berry", "berryDeep"],
+    "minSize": 12,
+    "use": "Error or failed action in a toast or inline message. Use AlertTriangle for warnings."
+  },
+  "AlertTriangle": {
+    "group": "status",
+    "palette": ["gold", "goldDeep"],
+    "minSize": 12,
+    "use": "Warning, caution or risk note that is not an error. Use AlertCircle for errors."
+  },
+  "ArrowLeft": {
+    "group": "navigation",
+    "directional": true,
+    "palette": ["teal", "tealDeep"],
+    "minSize": 12,
+    "use": "Back or previous action. Mirrors automatically in RTL."
+  },
+  "ArrowRight": {
+    "group": "navigation",
+    "directional": true,
+    "palette": ["teal", "tealDeep"],
+    "minSize": 12,
+    "use": "Forward, next or continue link. Mirrors automatically in RTL."
+  },
+  "ArrowUpRight": {
+    "group": "navigation",
+    "directional": true,
+    "palette": ["teal", "tealDeep"],
+    "minSize": 12,
+    "use": "External link or open a separate page. Mirrors automatically in RTL."
+  },
+  "Ban": {
+    "group": "actions",
+    "palette": ["red", "redDeep"],
+    "minSize": 12,
+    "use": "Blocked, banned or restricted member. Use X to close or dismiss."
+  },
+  "Bell": {
+    "group": "communication",
+    "palette": ["gold", "goldDeep", "porcelain"],
+    "minSize": 14,
+    "use": "Notifications inbox and unread alerts."
+  },
+  "Calendar": {
+    "group": "time",
+    "palette": ["gold", "goldDeep", "teal", "tealDeep", "porcelain"],
+    "minSize": 14,
+    "use": "A date, event or schedule. Use CalendarX for cancelled or empty states."
+  },
+  "CalendarX": {
+    "group": "time",
+    "palette": ["gold", "goldDeep", "teal", "tealDeep", "porcelain", "berry", "berryDeep"],
+    "minSize": 14,
+    "use": "Cancelled event or empty archive state. Use Calendar for normal dates."
+  },
+  "Check": {
+    "group": "actions",
+    "palette": ["forest", "forestDeep"],
+    "minSize": 12,
+    "use": "Inline tick: approved, selected or joined. Use CheckCircle for a success state."
+  },
+  "CheckCircle": {
+    "group": "status",
+    "palette": ["forest", "forestDeep"],
+    "minSize": 12,
+    "use": "Success confirmation badge or completed state. Use Check for a bare tick."
+  },
+  "ClipboardList": {
+    "group": "objects",
+    "palette": ["gold", "goldDeep", "porcelain", "teal", "tealDeep", "ink"],
+    "minSize": 14,
+    "use": "Checklist, audit log, moderation queue or request list."
+  },
+  "Clock3": {
+    "group": "time",
+    "palette": ["teal", "tealDeep", "porcelain", "ink", "gold", "goldDeep"],
+    "minSize": 14,
+    "use": "Time of day, duration or schedule detail."
+  },
+  "Coffee": {
+    "group": "time",
+    "palette": ["teal", "porcelain", "porcelainDeep", "gold", "goldDeep", "coffee", "coffeeDeep"],
+    "minSize": 14,
+    "use": "Casual meetup category (coffee or fika)."
+  },
+  "Compass": {
+    "group": "navigation",
+    "palette": ["gold", "goldDeep", "porcelain", "red", "teal"],
+    "minSize": 14,
+    "use": "Discovery, explore nearby or suggestions."
+  },
+  "Dinner": {
+    "group": "time",
+    "palette": ["porcelain", "porcelainDeep", "gold", "goldDeep", "berry", "berryDeep"],
+    "minSize": 14,
+    "use": "Meal or dinner meetup category."
+  },
+  "Download": {
+    "group": "navigation",
+    "directional": true,
+    "palette": ["teal", "tealDeep"],
+    "minSize": 12,
+    "use": "Download a file or calendar entry. Mirrors automatically in RTL."
+  },
+  "Drink": {
+    "group": "time",
+    "palette": ["gold", "goldDeep", "porcelain", "porcelainDeep", "berry", "teal"],
+    "minSize": 14,
+    "use": "Drinks or nightlife meetup category."
+  },
+  "Eye": {
+    "group": "objects",
+    "palette": ["teal", "tealDeep", "porcelain", "ink"],
+    "minSize": 14,
+    "use": "Preview or view details."
+  },
+  "Flag": {
+    "group": "objects",
+    "palette": ["red", "redDeep", "ink", "inkDeep", "gold", "goldDeep"],
+    "minSize": 14,
+    "use": "Report content or flag something for review."
+  },
+  "FlaskConical": {
+    "group": "security",
+    "palette": ["porcelain", "porcelainDeep", "teal", "mint"],
+    "minSize": 14,
+    "use": "Experiments, labs or test-only features."
+  },
+  "Gavel": {
+    "group": "security",
+    "palette": ["gold", "goldDeep", "teal", "tealDeep"],
+    "minSize": 14,
+    "use": "Rule enforcement, appeals or moderation decisions."
+  },
+  "Globe2": {
+    "group": "navigation",
+    "palette": ["lapis", "lapisDeep", "forest"],
+    "minSize": 14,
+    "use": "Language, country, time zone or public web."
+  },
+  "HelpCircle": {
+    "group": "status",
+    "palette": ["gold", "goldDeep"],
+    "minSize": 12,
+    "use": "Help, FAQ or guidance link."
+  },
+  "Home": {
+    "group": "navigation",
+    "palette": ["porcelain", "porcelainDeep", "teal", "gold", "red", "redDeep"],
+    "minSize": 12,
+    "use": "Home destination in navigation."
+  },
+  "Info": {
+    "group": "status",
+    "palette": ["lapis", "lapisDeep"],
+    "minSize": 12,
+    "use": "Neutral information or hint. Use AlertTriangle for a warning."
+  },
+  "KeyRound": {
+    "group": "security",
+    "palette": ["gold", "goldDeep"],
+    "minSize": 14,
+    "use": "Access key, invite code or two-factor authenticator."
+  },
+  "LayoutDashboard": {
+    "group": "navigation",
+    "palette": ["teal", "tealDeep", "gold", "goldDeep", "berry", "berryDeep"],
+    "minSize": 14,
+    "use": "Dashboard or overview page (admin navigation)."
+  },
+  "Loader2": {
+    "group": "actions",
+    "palette": ["porcelainDeep", "teal", "tealDeep", "gold", "goldDeep"],
+    "minSize": 12,
+    "use": "Spinner while a request is in flight; add animate-spin."
+  },
+  "Lock": {
+    "group": "security",
+    "palette": ["gold", "goldDeep", "teal", "tealDeep", "porcelain"],
+    "minSize": 14,
+    "use": "Private, locked or members-only content; the only lock glyph."
+  },
+  "LogIn": {
+    "group": "navigation",
+    "directional": true,
+    "palette": ["teal", "tealDeep", "gold", "goldDeep"],
+    "minSize": 12,
+    "use": "Sign in entry. Mirrors automatically in RTL."
+  },
+  "LogOut": {
+    "group": "navigation",
+    "directional": true,
+    "palette": ["teal", "tealDeep", "red", "redDeep"],
+    "minSize": 12,
+    "use": "Sign out action. Mirrors automatically in RTL."
+  },
+  "Mail": {
+    "group": "communication",
+    "palette": ["gold", "goldDeep", "porcelain", "berry", "berryDeep"],
+    "minSize": 14,
+    "use": "Email address, invitation or email confirmation."
+  },
+  "MapPin": {
+    "group": "navigation",
+    "palette": ["red", "redDeep", "porcelain"],
+    "minSize": 14,
+    "use": "City, address or location chip."
+  },
+  "Menu": {
+    "group": "navigation",
+    "palette": ["teal", "tealDeep", "gold", "goldDeep", "red", "redDeep"],
+    "minSize": 12,
+    "use": "Mobile navigation menu trigger."
+  },
+  "MessageCircle": {
+    "group": "communication",
+    "palette": ["teal", "tealDeep"],
+    "minSize": 14,
+    "use": "Chat, conversation or comments."
+  },
+  "MonitorSmartphone": {
+    "group": "communication",
+    "palette": ["gold", "goldDeep", "teal", "tealDeep", "porcelain"],
+    "minSize": 14,
+    "use": "Devices, sessions or multi-device access."
+  },
+  "Pencil": {
+    "group": "objects",
+    "palette": ["teal", "tealDeep", "berry", "porcelain", "ink"],
+    "minSize": 14,
+    "use": "Edit an event or profile; the only edit glyph."
+  },
+  "Plus": {
+    "group": "actions",
+    "palette": ["teal", "tealDeep"],
+    "minSize": 12,
+    "use": "Create or add."
+  },
+  "RefreshCw": {
+    "group": "actions",
+    "palette": ["teal", "tealDeep"],
+    "minSize": 12,
+    "use": "Refresh or retry a list; add animate-spin while busy."
+  },
+  "RotateCcw": {
+    "group": "actions",
+    "palette": ["teal", "tealDeep", "gold", "goldDeep"],
+    "minSize": 12,
+    "use": "Reset or restore a value or filter."
+  },
+  "Search": {
+    "group": "navigation",
+    "palette": ["gold", "goldDeep", "teal", "tealDeep", "lapis"],
+    "minSize": 12,
+    "use": "Search field or search action."
+  },
+  "Send": {
+    "group": "navigation",
+    "directional": true,
+    "palette": ["lapis", "lapisDeep", "mint"],
+    "minSize": 12,
+    "use": "Send a message, invite or suggestion. Mirrors automatically in RTL."
+  },
+  "Settings": {
+    "group": "objects",
+    "palette": ["teal", "tealDeep", "gold", "goldDeep"],
+    "minSize": 14,
+    "use": "Preferences or settings."
+  },
+  "Shield": {
+    "group": "security",
+    "palette": ["lapis", "lapisDeep"],
+    "minSize": 14,
+    "use": "Privacy or protection guarantee (lapis). Use ShieldCheck for verified security."
+  },
+  "ShieldAlert": {
+    "group": "security",
+    "palette": ["gold", "goldDeep"],
+    "minSize": 14,
+    "use": "Enforcement or risk queue (gold); admin moderation only."
+  },
+  "ShieldCheck": {
+    "group": "security",
+    "palette": ["teal", "tealDeep"],
+    "minSize": 14,
+    "use": "Verified, two-factor or security confirmed (teal)."
+  },
+  "Sparkles": {
+    "group": "objects",
+    "palette": ["gold", "goldDeep", "teal", "tealDeep", "berry", "berryDeep"],
+    "minSize": 14,
+    "use": "Suggestions, highlights or new features."
+  },
+  "Ticket": {
+    "group": "objects",
+    "palette": ["gold", "goldDeep", "teal", "tealDeep"],
+    "minSize": 14,
+    "use": "Ticket, RSVP or event entry."
+  },
+  "Trash2": {
+    "group": "objects",
+    "palette": ["gold", "goldDeep", "berry", "berryDeep"],
+    "minSize": 14,
+    "use": "Delete permanently or remove an item."
+  },
+  "User": {
+    "group": "people",
+    "palette": ["teal", "tealDeep", "peach", "peachDeep"],
+    "minSize": 14,
+    "use": "Single member or profile."
+  },
+  "UserPlus": {
+    "group": "people",
+    "palette": ["teal", "tealDeep", "peach", "peachDeep", "gold", "goldDeep"],
+    "minSize": 14,
+    "use": "Invite or add a member."
+  },
+  "Users": {
+    "group": "people",
+    "palette": ["gold", "goldDeep", "peach", "peachDeep", "teal", "tealDeep"],
+    "minSize": 14,
+    "use": "Group, attendees or member count."
+  },
+  "Walk": {
+    "group": "people",
+    "palette": ["teal", "tealDeep", "peach", "peachDeep"],
+    "minSize": 14,
+    "use": "People nearby or walking distance."
+  },
+  "Wifi": {
+    "group": "status",
+    "palette": ["teal", "tealDeep", "gold", "goldDeep"],
+    "minSize": 12,
+    "use": "Online or connection OK."
+  },
+  "WifiOff": {
+    "group": "status",
+    "palette": ["ink", "inkDeep", "porcelain", "red", "redDeep"],
+    "minSize": 12,
+    "use": "Offline or connection lost."
+  },
+  "X": {
+    "group": "actions",
+    "palette": ["ink", "inkDeep"],
+    "minSize": 12,
+    "use": "Close, dismiss or remove. Use Ban for a blocked member."
+  }
+}

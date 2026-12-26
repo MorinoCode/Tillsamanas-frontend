@@ -4,6 +4,9 @@ import {
   COUNTRY_LABEL,
   DICTIONARY,
   DOCUMENT_LANG,
+  EVENT_CATEGORIES,
+  EXCLUSIVE_EVENT_CATEGORY,
+  HOST_EVENT_CATEGORIES,
   interestLabel,
   planTypeLabel,
   planWhenLabel,
@@ -61,16 +64,41 @@ describe('dictionary', () => {
 describe('localized API labels', () => {
   it('never shows a raw event category enum', () => {
     for (const lang of LANGUAGES) {
-      for (const category of ['PARTY', 'CULTURE', 'NIGHTLIFE', 'FIKA', 'SPORTS', 'GAMES']) {
+      for (const category of [
+        'EXCLUSIVE',
+        'PARTY',
+        'CULTURE',
+        'NIGHTLIFE',
+        'FIKA',
+        'SPORTS',
+        'GAMES',
+      ]) {
         const label = categoryLabel(category, lang);
         expect(label.length).toBeGreaterThan(0);
         expect(label).not.toBe(category);
       }
     }
+    expect(categoryLabel('EXCLUSIVE', 'fa')).toBe('ویژهٔ تیل‌ساماناس');
+    expect(categoryLabel('EXCLUSIVE', 'sv')).toBe('Tillsamanas exclusive');
+    expect(categoryLabel('EXCLUSIVE', 'en')).toBe('Tillsamanas Exclusive');
     expect(categoryLabel('GAMES', 'sv')).toBe('Spel & Maffia');
     expect(categoryLabel('GAMES', 'fa')).toBe('بازی و مافیا');
     expect(categoryLabel('UNKNOWN', 'en')).toBe('');
     expect(categoryLabel(null, 'en')).toBe('');
+  });
+
+  it('keeps the exclusive category first and out of host-selectable options', () => {
+    expect(EXCLUSIVE_EVENT_CATEGORY).toBe('EXCLUSIVE');
+    expect(EVENT_CATEGORIES[0]).toBe(EXCLUSIVE_EVENT_CATEGORY);
+    expect(HOST_EVENT_CATEGORIES).toEqual([
+      'PARTY',
+      'CULTURE',
+      'NIGHTLIFE',
+      'FIKA',
+      'SPORTS',
+      'GAMES',
+    ]);
+    expect(HOST_EVENT_CATEGORIES).not.toContain(EXCLUSIVE_EVENT_CATEGORY);
   });
 
   it('localizes preset interests and keeps custom free text', () => {
@@ -91,6 +119,15 @@ describe('localized API labels', () => {
     expect(planWhenLabel('This weekend', 'sv')).toBe('I helgen');
     expect(planWhenLabel('Tomorrow 18:00', 'en')).toBe('Tomorrow 18:00');
     expect(planWhenLabel(undefined, 'sv')).toBe('');
+  });
+
+  it('never resolves user-controlled keys through Object.prototype', () => {
+    for (const key of ['__proto__', 'constructor', 'toString']) {
+      expect(interestLabel(key, 'sv')).toBe(key);
+      expect(planTypeLabel(key, 'en')).toBe(key);
+      expect(planWhenLabel(key, 'fa')).toBe(key);
+      expect(categoryLabel(key, 'en')).toBe('');
+    }
   });
 });
 

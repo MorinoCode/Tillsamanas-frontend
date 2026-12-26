@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Flag, RefreshCw, X } from 'lucide-react';
+import { Flag, RefreshCw, X } from '@/components/icons';
 import { Language } from '@/lib/i18n';
 import { Modal } from '@/components/ui/Modal';
 import { REPORT_REASON_LABELS } from '@/lib/guidelines';

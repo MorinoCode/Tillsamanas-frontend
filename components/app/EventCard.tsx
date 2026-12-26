@@ -1,12 +1,11 @@
 'use client';
 
 import React from 'react';
-import Image from 'next/image';
-import { Calendar, Check, MapPin, Ticket, Users } from 'lucide-react';
+import ReadingMorphCard, { type ReadingStat } from '@/components/ui/reading-morph-card';
 import { EventItem } from '@/lib/types';
-import { categoryLabel, DICTIONARY, Language } from '@/lib/i18n';
-import { canOptimizeImage } from '@/lib/images';
-import { formatEventDate, hasEventEnded, isEventLive } from '@/lib/time';
+import { categoryLabel, DICTIONARY, DOCUMENT_LANG, Language } from '@/lib/i18n';
+import { eventImageSrc } from '@/lib/images';
+import { formatEventDay, formatEventTime, hasEventEnded, isEventLive } from '@/lib/time';
 import { formatLocation } from '@/lib/location';
 import { DemoBadge } from './DemoData';
 
@@ -18,6 +17,10 @@ interface EventCardProps {
   variant?: EventCardVariant;
   onToggleRsvp?: (eventId: string) => void;
   onOpenDetails?: (event: EventItem) => void;
+  /** Public event page URL; the title becomes a real link that still opens the modal on click. */
+  href?: string;
+  /** Load the cover image immediately (first card on a list, above the fold). */
+  imagePriority?: boolean;
 }
 
 export const EventCard: React.FC<EventCardProps> = ({
@@ -26,6 +29,8 @@ export const EventCard: React.FC<EventCardProps> = ({
   variant = 'featured',
   onToggleRsvp,
   onOpenDetails,
+  href,
+  imagePriority,
 }) => {
   const t = DICTIONARY[lang];
   const isFree = event.priceSEK === 0;
@@ -36,236 +41,107 @@ export const EventCard: React.FC<EventCardProps> = ({
   const isCancelled = Boolean(event.cancelledAt);
   // A cancelled event is not "happening now" even inside its time window.
   const isLive = !isCancelled && isEventLive(event);
+
   const liveLabel = lang === 'fa' ? 'در حال برگزاری' : lang === 'sv' ? 'Pågår' : 'Happening now';
-  const endedStamp = (
-    <span className="stamp border-ink/15 text-ink/75">
-      {lang === 'fa' ? 'برگزار شد' : lang === 'sv' ? 'Avslutat' : 'Ended'}
-    </span>
-  );
-  const cancelledStamp = (
-    <span className="stamp border-berry/30 bg-berry/10 text-berry">
-      {lang === 'fa' ? 'لغو شد' : lang === 'sv' ? 'Inställt' : 'Cancelled'}
-    </span>
-  );
-
-  const attendees =
-    lang === 'fa'
-      ? `${event.attendeeCount} نفر`
-      : lang === 'sv'
-        ? `${event.attendeeCount} deltagare`
-        : `${event.attendeeCount} attending`;
-
-  const handleCardClick = () => {
-    if (onOpenDetails) onOpenDetails(event);
-  };
-
-  const openDetailsFromTitle = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    handleCardClick();
-  };
-
-  const handleRsvp = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (onToggleRsvp) onToggleRsvp(event.id);
-  };
-
+  const endedLabel = lang === 'fa' ? 'برگزار شد' : lang === 'sv' ? 'Avslutat' : 'Ended';
+  const cancelledLabel = lang === 'fa' ? 'لغو شد' : lang === 'sv' ? 'Inställt' : 'Cancelled';
   const inviteOnlyLabel =
     lang === 'fa' ? 'فقط با دعوت' : lang === 'sv' ? 'Endast inbjudan' : 'Invite only';
   const declinedLabel =
-    lang === 'fa'
-      ? 'درخواست رد شد'
-      : lang === 'sv'
-        ? 'Begäran avslogs'
-        : 'Request declined';
-  const inviteOnly = !isGoing && event.joinPolicy === 'INVITE_ONLY';
-  const declined = !isGoing && event.rsvpStatus === 'REJECTED';
-  const pending = !isGoing && event.rsvpStatus === 'PENDING';
+    lang === 'fa' ? 'درخواست رد شد' : lang === 'sv' ? 'Begäran avslogs' : 'Request declined';
   const pendingLabel =
     lang === 'fa'
       ? 'در انتظار تأیید — لغو درخواست'
       : lang === 'sv'
         ? 'Väntar på svar — ångra'
         : 'Pending — cancel request';
+  const fallbackSynopsis =
+    lang === 'fa'
+      ? 'هنوز توضیحی برای این رویداد ثبت نشده است.'
+      : lang === 'sv'
+        ? 'Ingen beskrivning har lagts till för det här evenemanget än.'
+        : 'No description has been added for this event yet.';
 
-  const joinButton = (compact = false) => {
-    if (pending) {
-      return (
-        <button
-          onClick={handleRsvp}
-          aria-label={`${pendingLabel} — ${event.title}`}
-          className={`inline-flex items-center gap-1.5 rounded-[8px] border border-saffron/45 bg-saffron/10 font-bold text-saffron-ink transition hover:bg-saffron/20 ${
-            compact ? 'px-3 py-1.5 text-[11px]' : 'px-3.5 py-1.5 text-[11px]'
-          }`}
-        >
-          <Ticket className="h-3 w-3" aria-hidden="true" />
-          <span>{pendingLabel}</span>
-        </button>
-      );
-    }
-    if (inviteOnly || declined) {
-      const blockedLabel = declined ? declinedLabel : inviteOnlyLabel;
-      return (
-        <button
-          type="button"
-          disabled
-          aria-label={`${blockedLabel} — ${event.title}`}
-          className={`inline-flex min-h-11 cursor-not-allowed items-center gap-1.5 rounded-[8px] border border-line bg-raised font-bold text-ink/50 lg:min-h-0 ${
-            compact ? 'px-3 py-1.5 text-[11px]' : 'px-3.5 py-1.5 text-[11px]'
-          }`}
-        >
-          <Ticket className="h-3 w-3" aria-hidden="true" />
-          <span>{blockedLabel}</span>
-        </button>
-      );
-    }
-    return (
-      <button
-        onClick={handleRsvp}
-        aria-label={`${isGoing ? t.going : t.join} — ${event.title}`}
-        className={`inline-flex min-h-11 items-center gap-1.5 rounded-[8px] font-bold transition lg:min-h-0 ${
-          compact ? 'px-3 py-1.5 text-[11px]' : 'px-3.5 py-1.5 text-[11px]'
-        } ${
-          isGoing
-            ? 'border border-forest/30 bg-brand-wash text-brand-deep hover:bg-brand-wash/70'
-            : 'border border-ink bg-ink text-paper hover:border-brand hover:bg-brand'
-        }`}
-      >
-        {isGoing && <Check className="h-3 w-3" />}
-        <span>{isGoing ? t.going : t.join}</span>
-      </button>
-    );
+  const attendeeWord = lang === 'fa' ? 'نفر' : lang === 'sv' ? 'deltagare' : 'attending';
+
+  const category = categoryLabel(event.category, lang);
+  const location = formatLocation(event.venue, event.city, lang);
+  const author = category ? `${category} · ${location}` : location;
+  const synopsis = event.description.trim() || fallbackSynopsis;
+
+  const hostName = event.hostName?.trim();
+  const stats = React.useMemo<ReadingStat[]>(
+    () => [
+      { value: formatEventDay(event.startsAt, lang), label: formatEventTime(event.startsAt, lang) },
+      { value: priceLabel, label: t.price },
+      { value: String(event.attendeeCount), label: attendeeWord },
+      { value: hostName || category, label: hostName ? t.host : '', restOnly: true },
+    ],
+    [event.startsAt, event.attendeeCount, lang, priceLabel, attendeeWord, hostName, category, t]
+  );
+
+  const inviteOnly = !isGoing && event.joinPolicy === 'INVITE_ONLY';
+  const declined = !isGoing && event.rsvpStatus === 'REJECTED';
+  const pending = !isGoing && event.rsvpStatus === 'PENDING';
+  const actionLabel = isCancelled
+    ? cancelledLabel
+    : hasEnded
+      ? endedLabel
+      : pending
+        ? pendingLabel
+        : inviteOnly
+          ? inviteOnlyLabel
+          : declined
+            ? declinedLabel
+            : isGoing
+              ? t.going
+              : t.join;
+  const actionDisabled = isCancelled || hasEnded || inviteOnly || declined;
+
+  const handleCardClick = () => {
+    if (onOpenDetails) onOpenDetails(event);
   };
 
-  if (variant === 'list') {
-    return (
-      <article
-        onClick={handleCardClick}
-        className="group cursor-pointer rounded-2xl border border-line bg-surface p-3 transition duration-200 hover:border-ink/25 hover:shadow-md"
-      >
-        <div className="flex gap-3.5">
-          <div className="h-[86px] w-[86px] shrink-0 overflow-hidden rounded-[10px] bg-raised">
-            <Image
-              src={event.imageUrl}
-              unoptimized={!canOptimizeImage(event.imageUrl)}
-              alt=""
-              width={86}
-              height={86}
-              sizes="86px"
-              className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-            />
-          </div>
-
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5">
-                <span className="stamp border-brand/30 text-brand-deep">
-                  {categoryLabel(event.category, lang)}
-                </span>
-                {event.isDemo && <DemoBadge lang={lang} />}
-              </span>
-              <span
-                className={`stamp ${
-                  isFree ? 'border-forest/35 text-forest' : 'border-saffron/50 text-saffron-ink'
-                }`}
-              >
-                {priceLabel}
-              </span>
-            </div>
-
-            <h3 className="mt-2 line-clamp-1 text-[14px] font-bold text-ink transition group-hover:text-brand">
-              <button type="button" onClick={openDetailsFromTitle} className="min-h-11 text-start">
-                {event.title}
-                          </button>
-          </h3>
-
-            <div className="mt-1 flex items-center gap-1.5 text-[11px] text-ink/70">
-              <Calendar className="h-3 w-3 shrink-0 text-ink/65" />
-              <span className="truncate">{formatEventDate(event.startsAt, lang)}</span>
-              {isLive && (
-                <span className="shrink-0 rounded bg-brand-wash px-1.5 py-0.5 text-[9px] font-bold text-brand-deep">
-                  {liveLabel}
-                </span>
-              )}
-            </div>
-            <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-ink/65">
-              <MapPin className="h-3 w-3 shrink-0 text-brand" />
-              <span className="truncate">{formatLocation(event.venue, event.city, lang)}</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="mt-3 flex items-center justify-between border-t border-line pt-2.5">
-          <span className="inline-flex items-center gap-1.5 text-[11px] text-ink/65">
-            <Users className="h-3.5 w-3.5 text-ink/35" />
-            <span>{attendees}</span>
-          </span>
-          {isCancelled ? cancelledStamp : hasEnded ? endedStamp : joinButton(true)}
-        </div>
-      </article>
-    );
-  }
+  const handleRsvp = () => {
+    if (onToggleRsvp) onToggleRsvp(event.id);
+  };
 
   return (
     <article
+      id={`event-${event.id}`}
       onClick={handleCardClick}
-      className="group flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-line bg-surface transition duration-200 hover:-translate-y-0.5 hover:border-ink/25 hover:shadow-lg"
+      data-variant={variant}
+      className="group relative cursor-pointer"
     >
-      <div className="relative h-40 overflow-hidden bg-raised">
-        <Image
-          src={event.imageUrl}
-          unoptimized={!canOptimizeImage(event.imageUrl)}
-          alt=""
-          fill
-          sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
-          className="object-cover transition duration-500 group-hover:scale-[1.03]"
-        />
-        {event.isDemo && (
-          <DemoBadge lang={lang} className="absolute bottom-3 start-3 z-10 bg-paper/95" />
-        )}
-        <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
-          <span className="stamp border-ink/15 bg-paper/95 text-ink">
-              {categoryLabel(event.category, lang)}
-            </span>
-          <span
-            className={`stamp bg-paper/95 ${
-              isFree ? 'border-forest/35 text-forest' : 'border-saffron/60 text-saffron-ink'
-            }`}
-          >
-            {priceLabel}
-          </span>
-        </div>
-      </div>
-
-      <div className="flex-1 p-4">
-        <p className="eyebrow flex items-center gap-1.5 text-[9px] text-ink/65">
-          <span>{formatEventDate(event.startsAt, lang)}</span>
+      {(event.isDemo || isLive) && (
+        <div className="pointer-events-none absolute -top-3 end-3 z-10 flex flex-wrap items-center justify-end gap-1.5">
           {isLive && (
-            <span className="rounded bg-brand-wash px-1.5 py-0.5 text-[9px] font-bold text-brand-deep">
-              {liveLabel}
-            </span>
+            <span className="stamp border-brand/30 bg-surface text-brand-deep">{liveLabel}</span>
           )}
-        </p>
-        <h3 className="mt-1.5 line-clamp-2 text-[15px] font-bold leading-6 text-ink transition group-hover:text-brand">
-          <button type="button" onClick={openDetailsFromTitle} className="min-h-11 text-start">
-            {event.title}
-          </button>
-        </h3>
-        <p className="mt-1.5 flex items-center gap-1.5 text-[11px] text-ink/70">
-          <MapPin className="h-3 w-3 shrink-0 text-brand" />
-          <span className="truncate">{formatLocation(event.venue, event.city, lang)}</span>
-        </p>
-        {event.description && (
-          <p className="mt-2.5 line-clamp-2 text-xs leading-6 text-ink/70">{event.description}</p>
-        )}
-      </div>
-
-      <div className="flex items-center justify-between border-t border-line px-4 py-3">
-        <span className="inline-flex items-center gap-1.5 text-[11px] text-ink/65">
-          <Users className="h-3.5 w-3.5 text-ink/35" />
-          <span>{attendees}</span>
-        </span>
-        {isCancelled ? cancelledStamp : hasEnded ? endedStamp : joinButton()}
-      </div>
+          {event.isDemo && <DemoBadge lang={lang} className="bg-surface" />}
+        </div>
+      )}
+      <ReadingMorphCard
+        title={event.title}
+        author={author}
+        synopsis={synopsis}
+        stats={stats}
+        scenes={[{ src: eventImageSrc(event.imageUrl), alt: `${event.title.trim()} — ${author}` }]}
+        resumeLabel={actionLabel}
+        actionAriaLabel={`${actionLabel} — ${event.title}`}
+        actionDisabled={actionDisabled}
+        onResume={actionDisabled ? undefined : handleRsvp}
+        onOpen={handleCardClick}
+        openHref={href}
+        priority={imagePriority}
+        width="100%"
+        height="544px"
+        dir={DOCUMENT_LANG[lang].dir}
+        labels={{
+          roleDescription:
+            lang === 'fa' ? 'کارت رویداد' : lang === 'sv' ? 'evenemangskort' : 'event card',
+        }}
+      />
     </article>
   );
 };

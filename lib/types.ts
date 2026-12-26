@@ -22,17 +22,23 @@ export interface User {
   guidelinesVersion?: string | null;
   guidelinesAcceptedAt?: string | null;
   canHostOverride?: boolean;
+  /** Official Tillsamanas host: may publish in the exclusive category. */
+  canHostExclusive?: boolean;
   /** The account was erased; only non-personal history remains. */
   deleted?: boolean;
   currentEventName?: string;
   eventsJoinedCount?: number;
+  onboardingCompletedAt?: string | null;
+  hasPassword?: boolean;
+  missingProfileFields?: Array<'name' | 'age' | 'city' | 'interests'>;
+  profileComplete?: boolean;
 }
 
 export interface EventItem {
   id: string;
   title: string;
   persianTitle?: string;
-  category: 'CULTURE' | 'PARTY' | 'NIGHTLIFE' | 'GAMES' | 'SPORTS' | 'FIKA' | string;
+  category: 'EXCLUSIVE' | 'CULTURE' | 'PARTY' | 'NIGHTLIFE' | 'GAMES' | 'SPORTS' | 'FIKA' | string;
   /** ISO instant of the start, in UTC. Render with lib/time, never raw. */
   startsAt: string;
   endsAt?: string | null;
@@ -44,7 +50,12 @@ export interface EventItem {
   /** Only present for the host or an approved attendee. */
   privateVenue?: string | null;
   privateDetails?: string | null;
-  rsvpStatus?: 'PENDING' | 'APPROVED' | 'REJECTED' | null;
+  swishNumber?: string | null;
+  swishRecipient?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  rsvpStatus?: 'PENDING' | 'APPROVED' | 'REJECTED' | 'WAITLISTED' | null;
+  isBookmarked?: boolean;
   priceSEK: number;
   isFree: boolean;
   imageUrl: string;
@@ -105,8 +116,9 @@ export interface EventAttendee {
   avatarUrl: string;
   isVerified: boolean;
   deleted: boolean;
-  status?: 'PENDING' | 'APPROVED' | 'REJECTED';
+  status?: 'PENDING' | 'APPROVED' | 'REJECTED' | 'WAITLISTED';
   decidedAt?: string | null;
+  checkedInAt?: string | null;
   /** Host-authored reason, kept on the current decision row. */
   decisionReason?: string | null;
   /** Host-only, and only present for a pending request. */
@@ -133,12 +145,34 @@ export interface InviteItem {
   plan?: InvitePlan | null;
 }
 
+export interface EventChatMessageItem {
+  id: string;
+  eventId: string;
+  senderId: string;
+  senderName: string;
+  senderAvatar: string;
+  senderDeleted?: boolean;
+  text: string;
+  clientMessageId?: string | null;
+  createdAt: string;
+}
+
+export interface EventChatPage {
+  eventId: string;
+  archived: boolean;
+  hasMore: boolean;
+  nextCursor: string | null;
+  messages: EventChatMessageItem[];
+}
+
 export interface ChatMessage {
   id: string;
   conversationId: string;
   senderId: string;
   text: string;
   time: string;
+  /** ISO creation timestamp used to keep merged pages in chronological order. */
+  createdAt?: string;
   isFromMe: boolean;
   isRead?: boolean;
   isPending?: boolean;
@@ -210,6 +244,8 @@ export interface NotificationItem {
     | 'EVENT_RSVP_REQUESTED'
     | 'EVENT_RSVP_APPROVED'
     | 'EVENT_RSVP_REJECTED'
+    | 'EVENT_WAITLIST_PROMOTED'
+    | 'HOST_NEW_EVENT'
     | 'REPORT_RESOLVED'
     | 'REPORT_DISMISSED'
     | 'HOST_REVIEW_APPROVED'

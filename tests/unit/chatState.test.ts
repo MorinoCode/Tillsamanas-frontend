@@ -150,6 +150,37 @@ describe('incoming messages', () => {
     const merged = mergeMessages(fetched, existing);
     expect(merged.map((message) => message.id)).toEqual(['m1', 'm2', 'm3']);
   });
+
+  it('sorts merged messages chronologically and breaks timestamp ties by id', () => {
+    const fetched = [
+      { id: 'm3', createdAt: '2026-12-06T12:02:00Z' },
+      { id: 'm2', createdAt: '2026-12-06T12:01:00Z' },
+    ] as unknown as ChatMessage[];
+    const existing = [
+      { id: 'm0', createdAt: '2026-12-06T12:00:00Z' },
+      { id: 'm1', createdAt: '2026-12-06T12:01:00Z' },
+    ] as unknown as ChatMessage[];
+    expect(mergeMessages(fetched, existing).map((message) => message.id)).toEqual([
+      'm0',
+      'm1',
+      'm2',
+      'm3',
+    ]);
+  });
+
+  it('falls back to id order for equal or invalid timestamps', () => {
+    const equal = [
+      { id: 'b', createdAt: '2026-12-06T12:00:00Z' },
+      { id: 'a', createdAt: '2026-12-06T12:00:00Z' },
+    ] as unknown as ChatMessage[];
+    expect(mergeMessages(equal, []).map((message) => message.id)).toEqual(['a', 'b']);
+
+    const invalid = [
+      { id: 'b', createdAt: 'not-a-date' },
+      { id: 'a', createdAt: 'still-not-a-date' },
+    ] as unknown as ChatMessage[];
+    expect(mergeMessages([], invalid).map((message) => message.id)).toEqual(['a', 'b']);
+  });
 });
 
 describe('activeThreadToReopen', () => {

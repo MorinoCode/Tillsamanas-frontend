@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, LogOut, MonitorSmartphone, RefreshCw } from 'lucide-react';
+import { AlertTriangle, LogOut, MonitorSmartphone, RefreshCw } from '@/components/icons';
 import { api } from '@/lib/api';
 import type { Language } from '@/lib/i18n';
 import type { ActiveSession } from '@/lib/types';
@@ -285,7 +285,7 @@ export const SessionManager: React.FC<SessionManagerProps> = ({
         className="flex items-center justify-between gap-3 border-t border-line pt-3"
       >
         <div className="flex items-center gap-2.5">
-          <MonitorSmartphone className="h-4 w-4 text-brand" aria-hidden="true" />
+          <MonitorSmartphone className="h-4 w-4" aria-hidden="true" />
           <div>
             <span className="block font-bold text-ink">{copy.active}</span>
             <span className="text-[11px] text-ink/65">{copy.description}</span>
@@ -308,7 +308,7 @@ export const SessionManager: React.FC<SessionManagerProps> = ({
     <div id="active-sessions" className="space-y-3 border-t border-line pt-3">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <MonitorSmartphone className="h-4 w-4 text-brand" aria-hidden="true" />
+          <MonitorSmartphone className="h-4 w-4" aria-hidden="true" />
           <span className="font-bold text-ink">{copy.active}</span>
         </div>
         <button
@@ -476,7 +476,9 @@ export const SessionManager: React.FC<SessionManagerProps> = ({
           className="btn-primary flex min-h-11 flex-1 items-center justify-center gap-1.5 bg-berry py-2 text-xs hover:bg-berry/90"
         >
           {sendingAll && (
-            <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-paper/90">
+              <RefreshCw className="h-3 w-3 animate-spin" aria-hidden="true" />
+            </span>
           )}
           {sendingAll ? copy.signingOutAll : copy.signOutAllConfirm}
         </button>

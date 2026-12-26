@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#152420" />
+    <title>اتصال برقرار نشد · Ingen anslutning · No connection</title>
+    <style>
+      :root {
+        color-scheme: light;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        min-height: 100%;
+        margin: 0;
+      }
+      body {
+        display: grid;
+        place-items: center;
+        padding: calc(24px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right))
+          calc(24px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left));
+        background: #f2f1e7;
+        color: #152420;
+        font-family: 'Vazirmatn', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        text-align: center;
+      }
+      main {
+        max-width: 23rem;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+      }
+      .mark {
+        width: 84px;
+        height: 84px;
+        border-radius: 22px;
+        margin-bottom: 4px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 1.35rem;
+        line-height: 1.4;
+      }
+      p {
+        margin: 0;
+        color: #44534c;
+        font-size: 0.92rem;
+        line-height: 1.9;
+      }
+      .rtl {
+        direction: rtl;
+      }
+      .ltr {
+        direction: ltr;
+      }
+      a {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 46px;
+        margin-top: 8px;
+        padding: 0 24px;
+        border-radius: 12px;
+        background: #c8101a;
+        color: #ffffff;
+        font-weight: 700;
+        text-decoration: none;
+      }
+      a.secondary {
+        min-height: 40px;
+        background: transparent;
+        color: #152420;
+        border: 1px solid rgba(21, 36, 32, 0.2);
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <svg class="mark" viewBox="0 0 64 64" aria-hidden="true">
+        <rect width="64" height="64" rx="16" fill="#152420" />
+        <defs>
+          <linearGradient id="iran" x1="23.5" y1="16.5" x2="23.5" y2="47.5" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#24A848" />
+            <stop offset="34%" stop-color="#24A848" />
+            <stop offset="36%" stop-color="#FFFFFF" />
+            <stop offset="64%" stop-color="#FFFFFF" />
+            <stop offset="66%" stop-color="#E0242B" />
+            <stop offset="100%" stop-color="#E0242B" />
+          </linearGradient>
+          <linearGradient id="sweden" x1="40.5" y1="16.5" x2="40.5" y2="47.5" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#1D87D4" />
+            <stop offset="36%" stop-color="#1D87D4" />
+            <stop offset="38%" stop-color="#FECC02" />
+            <stop offset="62%" stop-color="#FECC02" />
+            <stop offset="64%" stop-color="#1D87D4" />
+            <stop offset="100%" stop-color="#1D87D4" />
+          </linearGradient>
+        </defs>
+        <circle cx="40.5" cy="32" r="13" stroke="url(#sweden)" stroke-width="5.6" />
+        <circle cx="23.5" cy="32" r="13" stroke="url(#iran)" stroke-width="5.6" />
+        <path d="M 27.52 19.64 A 13 13 0 0 1 35.18 26.30" stroke="#152420" stroke-width="9.4" />
+        <path d="M 27.52 19.64 A 13 13 0 0 1 35.18 26.30" stroke="url(#iran)" stroke-width="5.6" stroke-linecap="round" />
+        <path d="M 36.48 44.36 A 13 13 0 0 1 28.82 37.70" stroke="#152420" stroke-width="9.4" />
+        <path d="M 36.48 44.36 A 13 13 0 0 1 28.82 37.70" stroke="url(#sweden)" stroke-width="5.6" stroke-linecap="round" />
+        <path d="M32 28.4 L33.4 32 L32 35.6 L30.6 32 Z" fill="#FECC02" />
+      </svg>
+
+      <h1 class="rtl" lang="fa">اتصال برقرار نشد</h1>
+      <p class="rtl" lang="fa">
+        اینترنت دستگاه را بررسی کنید و دوباره تلاش کنید. تیل‌ساماناس برای نمایش رویدادها و گفت‌وگوها به
+        اتصال نیاز دارد.
+      </p>
+      <p class="ltr" lang="en">No connection. Check your internet and try again.</p>
+      <p class="ltr" lang="sv">Ingen anslutning. Kontrollera internetanslutningen och försök igen.</p>
+
+      <!-- scripts/mobile-sync.mjs rewrites this href to the configured server.url
+           after each sync, so staging and local builds retry against their own
+           server. The production URL is the fallback when cap sync runs alone. -->
+      <a id="retry" href="https://tillsamanas.se">تلاش دوباره · Try again</a>
+      <a class="secondary" href="https://tillsamanas.se/privacy">حریم خصوصی · Privacy</a>
+    </main>
+  </body>
+</html>

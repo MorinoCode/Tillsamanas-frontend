@@ -363,6 +363,37 @@ describe('notifications and reloads', () => {
     expect(ctx.invites.received).toHaveLength(1);
   });
 
+  it('drops conversation and invite refreshes that finish after a reset', async () => {
+    const ctx = setup({ conversations: [] });
+    let resolveConversations!: (value: ChatConversation[] | null) => void;
+    ctx.api.getConversations.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveConversations = resolve;
+      })
+    );
+    const conversationsPending = ctx.session.refreshConversations();
+    ctx.session.reset();
+    resolveConversations([conversation({ id: 'stale' })]);
+    await expect(conversationsPending).resolves.toBeNull();
+    expect(ctx.state.setConversations).not.toHaveBeenCalled();
+    expect(ctx.conversations).toEqual([]);
+
+    let resolveInvites!: (
+      value: { received: InviteItem[]; sent: InviteItem[] } | null
+    ) => void;
+    ctx.api.getInvites.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveInvites = resolve;
+      })
+    );
+    const invitesPending = ctx.session.refreshInvites();
+    ctx.session.reset();
+    resolveInvites({ received: [{} as InviteItem], sent: [] });
+    await expect(invitesPending).resolves.toBeNull();
+    expect(ctx.state.setInvites).not.toHaveBeenCalled();
+    expect(ctx.invites.received).toEqual([]);
+  });
+
   it('reloads an active thread that has no cached history', async () => {
     const ctx = setup();
     ctx.api.getMessagePage.mockResolvedValueOnce(null);

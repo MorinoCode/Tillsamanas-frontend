@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ShieldCheck } from 'lucide-react';
+import { ShieldCheck } from '@/components/icons';
 import { Modal } from '@/components/ui/Modal';
 import { localizedHref } from '@/lib/routes';
 import type { Language } from '@/lib/i18n';

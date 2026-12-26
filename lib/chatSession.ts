@@ -202,7 +202,11 @@ export class ChatSession {
   }
 
   async refreshConversations(): Promise<ChatConversation[] | null> {
+    const generation = this.generation;
     const conversations = await this.options.api.getConversations();
+    // A reset (sign-out or account switch) while the request was in flight
+    // owns the state now; the previous member's list must not be applied.
+    if (generation !== this.generation) return null;
     // `null` means the request failed: keep the list that is already on screen.
     if (conversations) this.applyConversations(conversations);
     return conversations;
@@ -283,7 +287,9 @@ export class ChatSession {
   }
 
   async refreshInvites(): Promise<{ received: InviteItem[]; sent: InviteItem[] } | null> {
+    const generation = this.generation;
     const invites = await this.options.api.getInvites();
+    if (generation !== this.generation) return null;
     if (invites) this.options.state.setInvites(() => invites);
     return invites;
   }
@@ -430,6 +436,7 @@ export class ChatSession {
             senderId: message.senderId,
             text: message.text,
             time,
+            createdAt: message.createdAt || undefined,
             isFromMe: isOwnMessage,
             clientMessageId: message.clientMessageId || undefined,
           },
@@ -466,16 +473,18 @@ export class ChatSession {
   async handleSendMessage(conversationId: string, text: string): Promise<boolean> {
     const generation = this.generation;
     const clientMessageId = this.options.newClientMessageId?.() ?? createClientMessageId();
+    const nowDate = this.options.now?.() ?? new Date();
     const optimisticMessage: ChatMessage = {
       id: clientMessageId,
       clientMessageId,
       conversationId,
       senderId: this.options.getCurrentUserId(),
       text,
-      time: (this.options.now?.() ?? new Date()).toLocaleTimeString([], {
+      time: nowDate.toLocaleTimeString([], {
         hour: '2-digit',
         minute: '2-digit',
       }),
+      createdAt: nowDate.toISOString(),
       isFromMe: true,
     };
 

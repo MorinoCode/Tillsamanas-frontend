@@ -1,5 +1,6 @@
 'use client';
 
+import { useRef, type MutableRefObject } from 'react';
 import type { EventItem, User } from '@/lib/types';
 import type { DICTIONARY, Language } from '@/lib/i18n';
 import { api } from '@/lib/api';
@@ -17,6 +18,7 @@ interface UseEventActionsOptions {
   addToast: (message: string, type?: 'success' | 'error') => void;
   toastText: (fa: string, sv: string, en: string) => string;
   requestSignIn: () => void;
+  sessionEpochRef: MutableRefObject<number>;
 }
 
 export function useEventActions({
@@ -28,16 +30,28 @@ export function useEventActions({
   addToast,
   toastText,
   requestSignIn,
+  sessionEpochRef,
 }: UseEventActionsOptions) {
   const {
     events,
-    selectedEvent,
     setEvents,
     setSelectedEvent,
     setEditingEvent,
     setIsCreateEventOpen,
     feedRefreshIdRef,
   } = eventState;
+  const rsvpInFlightRef = useRef<Set<string>>(new Set());
+
+  const clearPrivateFieldsOnLeave = (event: EventItem, nextGoing: boolean): EventItem =>
+    !nextGoing && event.hostId !== currentUser.id
+      ? {
+          ...event,
+          privateVenue: null,
+          privateDetails: null,
+          swishNumber: null,
+          swishRecipient: null,
+        }
+      : event;
 
   const handleToggleRsvp = async (eventId: string) => {
     if (!isAuthenticated) {
@@ -53,21 +67,34 @@ export function useEventActions({
       return;
     }
 
+    if (rsvpInFlightRef.current.has(eventId)) return;
+    rsvpInFlightRef.current.add(eventId);
+    try {
+    const epoch = sessionEpochRef.current;
     const target = events.find((event) => event.id === eventId);
     if (!target) {
       // A search result from beyond the cached first page: there is no snapshot
       // to update optimistically, but the tap must still reach the server
       // instead of doing nothing.
       const saved = await api.toggleRsvp(eventId);
+      if (epoch !== sessionEpochRef.current) return;
       // The detail dialog can be opened from chat or from a filtered page, so
       // the event may not be in the cached feed. Update the open dialog itself.
-      if (saved.success && selectedEvent?.id === eventId) {
-        setSelectedEvent({
-          ...selectedEvent,
-          isGoing: saved.isGoing === true,
-          rsvpStatus: saved.status ?? null,
-          attendeeCount: saved.attendeeCount ?? selectedEvent.attendeeCount,
-        });
+      if (saved.success) {
+        const nextGoing = saved.isGoing === true;
+        setSelectedEvent((previous) =>
+          previous && previous.id === eventId
+            ? clearPrivateFieldsOnLeave(
+                {
+                  ...previous,
+                  isGoing: nextGoing,
+                  rsvpStatus: saved.status ?? null,
+                  attendeeCount: saved.attendeeCount ?? previous.attendeeCount,
+                },
+                nextGoing
+              )
+            : previous
+        );
       }
       addToast(
         saved.success
@@ -95,6 +122,7 @@ export function useEventActions({
       target.rsvpStatus === 'PENDING'
     ) {
       const saved = await api.toggleRsvp(eventId);
+      if (epoch !== sessionEpochRef.current) return;
       if (!saved.success) {
         addToast(
           flowErrorMessage(
@@ -112,26 +140,33 @@ export function useEventActions({
         return;
       }
       const nextStatus = saved.status ?? null;
+      const nextGoing = saved.isGoing === true;
       setEvents((previous) =>
         previous.map((event) =>
           event.id === eventId
-            ? {
-                ...event,
-                isGoing: saved.isGoing === true,
-                rsvpStatus: nextStatus,
-                attendeeCount: saved.attendeeCount ?? event.attendeeCount,
-              }
+            ? clearPrivateFieldsOnLeave(
+                {
+                  ...event,
+                  isGoing: nextGoing,
+                  rsvpStatus: nextStatus,
+                  attendeeCount: saved.attendeeCount ?? event.attendeeCount,
+                },
+                nextGoing
+              )
             : event
         )
       );
       setSelectedEvent((previous) =>
         previous && previous.id === eventId
-          ? {
-              ...previous,
-              isGoing: saved.isGoing === true,
-              rsvpStatus: nextStatus,
-              attendeeCount: saved.attendeeCount ?? previous.attendeeCount,
-            }
+          ? clearPrivateFieldsOnLeave(
+              {
+                ...previous,
+                isGoing: nextGoing,
+                rsvpStatus: nextStatus,
+                attendeeCount: saved.attendeeCount ?? previous.attendeeCount,
+              },
+              nextGoing
+            )
           : previous
       );
       addToast(
@@ -187,6 +222,7 @@ export function useEventActions({
     );
 
     const saved = await api.toggleRsvp(eventId);
+    if (epoch !== sessionEpochRef.current) return;
     if (!saved.success) {
       // The exact prior snapshot, not a recomputation (that was off by two).
       applyRsvp(rollback);
@@ -204,27 +240,34 @@ export function useEventActions({
         'error'
       );
     } else {
+      const finalGoing = saved.isGoing ?? next.isGoing;
       if (saved.isGoing !== undefined || saved.attendeeCount !== undefined) {
         applyRsvp({
-          isGoing: saved.isGoing ?? next.isGoing,
+          isGoing: finalGoing,
           attendeeCount: saved.attendeeCount ?? next.attendeeCount,
         });
       }
       setEvents((previous) =>
         previous.map((event) =>
-          event.id === eventId ? { ...event, rsvpStatus: saved.status ?? null } : event
+          event.id === eventId
+            ? clearPrivateFieldsOnLeave({ ...event, rsvpStatus: saved.status ?? null }, finalGoing)
+            : event
         )
       );
       setSelectedEvent((previous) =>
         previous && previous.id === eventId
-          ? { ...previous, rsvpStatus: saved.status ?? null }
+          ? clearPrivateFieldsOnLeave({ ...previous, rsvpStatus: saved.status ?? null }, finalGoing)
           : previous
       );
+    }
+    } finally {
+      rsvpInFlightRef.current.delete(eventId);
     }
   };
 
   const handleCreateEvent = async (eventData: Partial<EventItem>) => {
     if (!eventData.startsAt) return false;
+    const epoch = sessionEpochRef.current;
     const tempId = `ev_temp_${Date.now()}`;
     const newEvent: EventItem = {
       id: tempId,
@@ -236,6 +279,10 @@ export function useEventActions({
       publicArea: eventData.publicArea || eventData.venue || '',
       privateVenue: eventData.privateVenue ?? null,
       privateDetails: eventData.privateDetails ?? null,
+      swishNumber: eventData.swishNumber ?? null,
+      swishRecipient: eventData.swishRecipient ?? null,
+      latitude: eventData.latitude ?? null,
+      longitude: eventData.longitude ?? null,
       joinPolicy: eventData.joinPolicy ?? 'OPEN',
       startsAt: eventData.startsAt,
       endsAt: eventData.endsAt ?? null,
@@ -269,6 +316,10 @@ export function useEventActions({
       publicArea: newEvent.publicArea,
       privateVenue: newEvent.privateVenue,
       privateDetails: newEvent.privateDetails,
+      swishNumber: newEvent.swishNumber,
+      swishRecipient: newEvent.swishRecipient,
+      latitude: newEvent.latitude,
+      longitude: newEvent.longitude,
       joinPolicy: newEvent.joinPolicy,
       startsAt: newEvent.startsAt,
       endsAt: newEvent.endsAt ?? null,
@@ -278,6 +329,7 @@ export function useEventActions({
       description: newEvent.description,
       ...(newEvent.spotsLeft != null ? { spotsLeft: newEvent.spotsLeft } : {}),
     });
+    if (epoch !== sessionEpochRef.current) return false;
     if (!created?.id) {
       setEvents((previous) => previous.filter((event) => event.id !== tempId));
       const verificationMessage =
@@ -290,12 +342,16 @@ export function useEventActions({
           : null;
       addToast(
         verificationMessage ||
-          created?.error ||
-          (lang === 'fa'
-            ? 'ثبت رویداد ناموفق بود. دوباره تلاش کنید.'
-            : lang === 'sv'
-              ? 'Det gick inte att skapa evenemanget. Försök igen.'
-              : 'Could not create the event. Please try again.'),
+          flowErrorMessage(
+            created?.code,
+            lang,
+            created?.error,
+            lang === 'fa'
+              ? 'ثبت رویداد ناموفق بود. دوباره تلاش کنید.'
+              : lang === 'sv'
+                ? 'Det gick inte att skapa evenemanget. Försök igen.'
+                : 'Could not create the event. Please try again.'
+          ),
         'error'
       );
       return false;
@@ -311,6 +367,7 @@ export function useEventActions({
   };
 
   const handleUpdateEvent = async (eventId: string, eventData: Partial<EventItem>) => {
+    const epoch = sessionEpochRef.current;
     const result = await api.updateEvent(eventId, {
       ...(eventData.title !== undefined ? { title: eventData.title } : {}),
       ...(eventData.category !== undefined ? { category: eventData.category } : {}),
@@ -321,6 +378,12 @@ export function useEventActions({
       ...(eventData.privateDetails !== undefined
         ? { privateDetails: eventData.privateDetails }
         : {}),
+      ...(eventData.swishNumber !== undefined ? { swishNumber: eventData.swishNumber } : {}),
+      ...(eventData.swishRecipient !== undefined
+        ? { swishRecipient: eventData.swishRecipient }
+        : {}),
+      ...(eventData.latitude !== undefined ? { latitude: eventData.latitude } : {}),
+      ...(eventData.longitude !== undefined ? { longitude: eventData.longitude } : {}),
       ...(eventData.joinPolicy !== undefined ? { joinPolicy: eventData.joinPolicy } : {}),
       ...(eventData.startsAt !== undefined ? { startsAt: eventData.startsAt } : {}),
       ...(eventData.endsAt !== undefined ? { endsAt: eventData.endsAt } : {}),
@@ -331,15 +394,20 @@ export function useEventActions({
         : {}),
       ...(eventData.spotsLeft !== undefined ? { spotsLeft: eventData.spotsLeft } : {}),
     });
+    if (epoch !== sessionEpochRef.current) return false;
 
     if (!result.success || !result.event) {
       addToast(
-        result.message ||
-          (lang === 'fa'
+        flowErrorMessage(
+          result.code,
+          lang,
+          result.message,
+          lang === 'fa'
             ? 'ویرایش رویداد ناموفق بود.'
             : lang === 'sv'
               ? 'Det gick inte att uppdatera evenemanget.'
-              : 'Could not update the event.'),
+              : 'Could not update the event.'
+        ),
         'error'
       );
       return false;
@@ -382,7 +450,9 @@ export function useEventActions({
           : 'Reason for cancelling (optional, shown to guests):'
     );
     if (reason === null) return;
+    const epoch = sessionEpochRef.current;
     const result = await api.cancelEvent(eventId, reason.trim() || undefined);
+    if (epoch !== sessionEpochRef.current) return;
     if (!result.success) {
       addToast(
         result.message ||
@@ -429,7 +499,9 @@ export function useEventActions({
     approve: boolean,
     reason?: string
   ) => {
+    const epoch = sessionEpochRef.current;
     const result = await api.decideAttendee(eventId, userId, approve, reason);
+    if (epoch !== sessionEpochRef.current) return false;
     if (!result.success) {
       addToast(
         result.message ||
@@ -443,6 +515,7 @@ export function useEventActions({
       return false;
     }
     const refreshed = await api.getEventById(eventId);
+    if (epoch !== sessionEpochRef.current) return false;
     if (refreshed) {
       // The host can close this dialog and open another event while the
       // decision request is still in flight. A late response must only update

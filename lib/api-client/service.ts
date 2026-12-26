@@ -9,7 +9,7 @@ import type {
   User,
 } from '../types';
 import { ApiTransport } from './core';
-import { AuthClient, type RegisterParams } from './auth';
+import { AuthClient, type AuthAttemptOptions, type RegisterParams } from './auth';
 import { ChatClient } from './chat';
 import {
   EventsClient,
@@ -19,9 +19,10 @@ import {
   type UpdateEventPayload,
 } from './events';
 import { InvitesClient, type InvitePayload } from './invites';
-import { NotificationsClient } from './notifications';
+import { NotificationsClient, type PushSubscriptionInput } from './notifications';
 import { PeopleClient } from './people';
 import { SafetyClient } from './safety';
+import { UploadsClient, type UploadImageKind } from './uploads';
 
 /**
  * Public API facade. It keeps the existing method names and result contracts
@@ -35,6 +36,7 @@ export class ApiService extends ApiTransport {
   private readonly chatClient: ChatClient;
   private readonly notificationsClient: NotificationsClient;
   private readonly safetyClient: SafetyClient;
+  private readonly uploadsClient: UploadsClient;
 
   constructor(cookieMode?: boolean) {
     super(cookieMode);
@@ -45,6 +47,7 @@ export class ApiService extends ApiTransport {
     this.chatClient = new ChatClient(this);
     this.notificationsClient = new NotificationsClient(this);
     this.safetyClient = new SafetyClient(this);
+    this.uploadsClient = new UploadsClient(this);
   }
 
   getEventsPage(params: EventsPageParams = {}) {
@@ -63,44 +66,37 @@ export class ApiService extends ApiTransport {
     return this.authClient.initAuth();
   }
 
-  register(params: RegisterParams) {
-    return this.authClient.register(params);
+  register(params: RegisterParams, options?: AuthAttemptOptions) {
+    return this.authClient.register(params, options);
   }
 
-  login(params: { email: string; password: string }) {
-    return this.authClient.login(params);
+  login(params: { email: string; password: string }, options?: AuthAttemptOptions) {
+    return this.authClient.login(params, options);
   }
 
-  verifyMfa(challengeId: string, code: string) {
-    return this.authClient.verifyMfa(challengeId, code);
+  loginWithGoogle(
+    idToken: string,
+    acceptGuidelines?: boolean,
+    lang?: Language,
+    options?: AuthAttemptOptions
+  ) {
+    return this.authClient.loginWithGoogle(idToken, acceptGuidelines, lang, options);
   }
 
-  verifyPasskeyLogin(challengeId: string, response: unknown) {
-    return this.authClient.verifyPasskeyLogin(challengeId, response);
+  loginWithApple(
+    params: {
+      idToken: string;
+      name?: string;
+      acceptGuidelines?: boolean;
+      lang?: Language;
+    },
+    options?: AuthAttemptOptions
+  ) {
+    return this.authClient.loginWithApple(params, options);
   }
 
-  getMfaStatus() {
-    return this.authClient.getMfaStatus();
-  }
-
-  startTotpEnrollment() {
-    return this.authClient.startTotpEnrollment();
-  }
-
-  confirmTotp(code: string) {
-    return this.authClient.confirmTotp(code);
-  }
-
-  passkeyRegistrationOptions() {
-    return this.authClient.passkeyRegistrationOptions();
-  }
-
-  registerPasskey(challengeId: string, response: unknown, name: string) {
-    return this.authClient.registerPasskey(challengeId, response, name);
-  }
-
-  disableMfa(password: string, code?: string) {
-    return this.authClient.disableMfa(password, code);
+  revalidateSession() {
+    return this.authClient.revalidateSession();
   }
 
   forgotPassword(email: string, lang: Language) {
@@ -172,8 +168,36 @@ export class ApiService extends ApiTransport {
     return this.eventsClient.cancelEvent(id, reason);
   }
 
-  downloadEventCalendar(id: string) {
-    return this.eventsClient.downloadEventCalendar(id);
+  downloadEventCalendar(id: string, lang: Language) {
+    return this.eventsClient.downloadEventCalendar(id, lang);
+  }
+
+  getEventChat(eventId: string, options: { limit?: number; before?: string | null } = {}) {
+    return this.eventsClient.getEventChat(eventId, options);
+  }
+
+  sendEventChatMessage(eventId: string, text: string, clientMessageId?: string) {
+    return this.eventsClient.sendEventChatMessage(eventId, text, clientMessageId);
+  }
+
+  joinWaitlist(eventId: string) {
+    return this.eventsClient.joinWaitlist(eventId);
+  }
+
+  leaveWaitlist(eventId: string) {
+    return this.eventsClient.leaveWaitlist(eventId);
+  }
+
+  listBookmarks() {
+    return this.eventsClient.listBookmarks();
+  }
+
+  setBookmark(eventId: string, bookmarked: boolean) {
+    return this.eventsClient.setBookmark(eventId, bookmarked);
+  }
+
+  checkInAttendee(eventId: string, userId: string, checkedIn?: boolean) {
+    return this.eventsClient.checkInAttendee(eventId, userId, checkedIn);
   }
 
   requestHostReview(note?: string) {
@@ -184,7 +208,7 @@ export class ApiService extends ApiTransport {
     return this.peopleClient.getNearbyUsers();
   }
 
-  updateProfile(profile: Partial<User>) {
+  updateProfile(profile: Partial<User> & { onboardingCompleted?: boolean }) {
     return this.peopleClient.updateProfile(profile);
   }
 
@@ -204,8 +228,11 @@ export class ApiService extends ApiTransport {
     return this.peopleClient.exportData();
   }
 
-  deleteAccount(password: string, lang: Language = 'en') {
-    return this.peopleClient.deleteAccount(password, lang);
+  deleteAccount(
+    passwordOrOptions: string | { password?: string; confirmPhrase?: string },
+    lang: Language = 'en'
+  ) {
+    return this.peopleClient.deleteAccount(passwordOrOptions, lang);
   }
 
   blockUser(id: string) {
@@ -218,6 +245,14 @@ export class ApiService extends ApiTransport {
 
   getBlockedUsers(): Promise<User[] | null> {
     return this.peopleClient.getBlockedUsers();
+  }
+
+  listFollowing(): Promise<string[] | null> {
+    return this.peopleClient.listFollowing();
+  }
+
+  setFollowHost(hostId: string, following: boolean): Promise<boolean> {
+    return this.peopleClient.setFollowHost(hostId, following);
   }
 
   getInvites(): Promise<{ received: InviteItem[]; sent: InviteItem[] } | null> {
@@ -267,6 +302,18 @@ export class ApiService extends ApiTransport {
     return this.notificationsClient.markAllNotificationsRead();
   }
 
+  getPushVapidKey() {
+    return this.notificationsClient.getPushVapidKey();
+  }
+
+  subscribePush(input: PushSubscriptionInput) {
+    return this.notificationsClient.subscribePush(input);
+  }
+
+  unsubscribePush(endpoint: string) {
+    return this.notificationsClient.unsubscribePush(endpoint);
+  }
+
   report(input: {
     targetType: ReportTargetType;
     targetId: string;
@@ -274,6 +321,10 @@ export class ApiService extends ApiTransport {
     details?: string;
   }) {
     return this.safetyClient.report(input);
+  }
+
+  uploadImage(file: File, kind: UploadImageKind) {
+    return this.uploadsClient.uploadImage(file, kind);
   }
 }
 

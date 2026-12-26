@@ -4,8 +4,9 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useApp } from '@/context/AppContext';
-import { ArrowRight, ArrowLeft, RefreshCw, CheckCircle, Mail, Lock } from 'lucide-react';
+import { ArrowRight, RefreshCw, CheckCircle, Mail, Lock } from '@/components/icons';
 import { BrandMark } from '@/components/ui/BrandMark';
+import { SocialAuthButtons } from '@/components/auth/SocialAuthButtons';
 import { api } from '@/lib/api';
 import { isValidEmail } from '@/lib/email';
 import { authHref, localizedHref } from '@/lib/routes';
@@ -18,11 +19,14 @@ const COPY: Record<Language, {
   emailInvalid: string;
   passwordShort: string;
   nameRequired: string;
+  nameShort: string;
   ageInvalid: string;
   createFailed: string;
+  networkError: string;
   accountSuspended: string;
   rateLimited: string;
   emailTaken: string;
+  guidelinesOutdated: string;
   passwordHint: string;
   namePlaceholder: string;
   haveAccount: string;
@@ -34,12 +38,16 @@ const COPY: Record<Language, {
     emailInvalid: 'آدرس ایمیل معتبر نیست.',
     passwordShort: 'رمز عبور باید حداقل ۸ کاراکتر باشد.',
     nameRequired: 'نام و نام‌خانوادگی وارد کنید.',
+    nameShort: 'نام باید حداقل ۲ کاراکتر باشد.',
     ageInvalid: 'سن باید بین ۱۶ تا ۹۹ سال باشد.',
     createFailed: 'خطا در ایجاد حساب کاربری.',
+    networkError: 'ارتباط با سرور برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.',
     accountSuspended:
       'این حساب تعلیق شده است. ایمیل این حساب را برای لینک درخواست بازبینی بررسی کنید.',
     rateLimited: 'تلاش‌های زیادی انجام شد. کمی بعد دوباره تلاش کنید.',
     emailTaken: 'حسابی با این ایمیل وجود دارد. وارد شوید.',
+    guidelinesOutdated:
+      'قواعد جامعه تغییر کرده است. صفحه را دوباره بارگذاری کنید و نسخهٔ تازه را بخوانید.',
     passwordHint: 'حداقل ۸ کاراکتر',
     namePlaceholder: 'مثال: پارسا صادقی',
     haveAccount: 'قبلاً ثبت‌نام کرده‌اید؟',
@@ -51,12 +59,16 @@ const COPY: Record<Language, {
     emailInvalid: 'Ogiltig e-postadress.',
     passwordShort: 'Lösenordet måste vara minst 8 tecken.',
     nameRequired: 'Ange ditt för- och efternamn.',
+    nameShort: 'Namnet måste vara minst 2 tecken.',
     ageInvalid: 'Åldern måste vara mellan 16 och 99.',
     createFailed: 'Det gick inte att skapa kontot.',
+    networkError: 'Kunde inte nå servern. Kontrollera anslutningen och försök igen.',
     accountSuspended:
       'Kontot är avstängt. Kontrollera kontots e-post för en länk till omprövning.',
     rateLimited: 'För många försök. Försök igen om en stund.',
     emailTaken: 'Det finns redan ett konto med den här adressen. Logga in.',
+    guidelinesOutdated:
+      'Gemenskapsreglerna har ändrats. Ladda om sidan och läs den aktuella versionen.',
     passwordHint: 'Minst 8 tecken',
     namePlaceholder: 't.ex. Parsa Sadeghi',
     haveAccount: 'Har du redan ett konto?',
@@ -68,12 +80,16 @@ const COPY: Record<Language, {
     emailInvalid: 'Invalid email address.',
     passwordShort: 'Password must be at least 8 characters.',
     nameRequired: 'Please enter your full name.',
+    nameShort: 'Name must be at least 2 characters.',
     ageInvalid: 'Age must be between 16 and 99.',
     createFailed: 'Failed to create account.',
+    networkError: 'Could not reach the server. Check your connection and try again.',
     accountSuspended:
       'This account is suspended. Check the account email for a review link.',
     rateLimited: 'Too many attempts. Try again in a moment.',
     emailTaken: 'An account with this email already exists. Sign in instead.',
+    guidelinesOutdated:
+      'The community guidelines changed. Reload the page and read the current version.',
     passwordHint: 'At least 8 characters',
     namePlaceholder: 'e.g. Parsa Sadeghi',
     haveAccount: 'Already have an account?',
@@ -84,7 +100,6 @@ const COPY: Record<Language, {
 export function RegisterView() {
   const router = useRouter();
   const { lang, t, isAuthenticated, isAuthLoading, handleAuthSuccess, isOnboarding } = useApp();
-  const isRtl = lang === 'fa';
   const copy = COPY[lang];
   const eventsHref = localizedHref(lang, '/events');
 
@@ -121,6 +136,10 @@ export function RegisterView() {
       setErrorMsg(copy.nameRequired);
       return;
     }
+    if (fullName.trim().length < 2) {
+      setErrorMsg(copy.nameShort);
+      return;
+    }
     const ageNumber = Number(age);
     if (!Number.isInteger(ageNumber) || ageNumber < 16 || ageNumber > 99) {
       setErrorMsg(copy.ageInvalid);
@@ -146,6 +165,7 @@ export function RegisterView() {
       age: ageNumber,
       lang,
       acceptGuidelines: true,
+      guidelinesVersion: COMMUNITY_GUIDELINES_VERSION,
     });
     setIsLoading(false);
     if (res) {
@@ -154,13 +174,17 @@ export function RegisterView() {
       const failure = api.getAuthError();
       setErrorMsg(
         api.getAuthTransportError() ||
-          (failure?.code === 'ACCOUNT_SUSPENDED'
-            ? copy.accountSuspended
-            : failure?.status === 429
-              ? copy.rateLimited
-              : failure?.status === 409
-                ? copy.emailTaken
-                : copy.createFailed)
+          (failure?.code === 'network'
+            ? copy.networkError
+            : failure?.code === 'ACCOUNT_SUSPENDED'
+              ? copy.accountSuspended
+              : failure?.code === 'GUIDELINES_OUTDATED'
+                ? copy.guidelinesOutdated
+                : failure?.status === 429
+                  ? copy.rateLimited
+                  : failure?.status === 409
+                    ? copy.emailTaken
+                    : copy.createFailed)
       );
     }
   };
@@ -235,6 +259,7 @@ export function RegisterView() {
               type="text"
               required
               autoComplete="name"
+              minLength={2}
               maxLength={80}
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
@@ -322,14 +347,21 @@ export function RegisterView() {
               <>
                 <CheckCircle className="w-4 h-4" aria-hidden="true" />
                 <span>{t.register}</span>
-                {isRtl ? (
-                  <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-                ) : (
-                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                )}
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </>
             )}
           </button>
+
+          <SocialAuthButtons
+            mode="register"
+            lang={lang}
+            acceptGuidelines={acceptedGuidelines}
+            disabled={isLoading}
+            onSuccess={(user, token, isNewUser) => {
+              void handleAuthSuccess(user, token, isNewUser);
+            }}
+            onError={setErrorMsg}
+          />
         </form>
 
         <div className="mt-6 pt-5 border-t border-line text-center text-xs text-ink/70">
@@ -337,6 +369,15 @@ export function RegisterView() {
           <Link href={authHref(lang, 'login')} className="text-brand font-bold hover:underline">
             {copy.signIn}
           </Link>
+          <div className="mt-3 text-[11px] text-ink/60">
+            <Link href={localizedHref(lang, '/terms')} className="underline hover:text-brand">
+              {lang === 'fa' ? 'شرایط استفاده' : lang === 'sv' ? 'Användarvillkor' : 'Terms of Service'}
+            </Link>
+            {' · '}
+            <Link href={localizedHref(lang, '/privacy')} className="underline hover:text-brand">
+              {t.privacy}
+            </Link>
+          </div>
         </div>
       </div>
     </div>

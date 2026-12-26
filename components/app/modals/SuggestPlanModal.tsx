@@ -1,19 +1,26 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { X, Coffee, Send } from 'lucide-react';
+import { X, Coffee, Send, Drink, Walk, Dinner } from '@/components/icons';
+import type { IconComponent } from '@/components/icons';
 import { User, InvitePlan } from '@/lib/types';
 import { Language } from '@/lib/i18n';
 import { Modal } from '@/components/ui/Modal';
 
 // The option values are the contract with the API and stay English; only the
 // visible labels are localized.
-const PLAN_TYPES = [
-  { id: 'Coffee / Fika', fa: '☕ فیکا و قهوه', sv: '☕ Fika och kaffe', en: '☕ Coffee / Fika' },
-  { id: 'Drink / Mingle', fa: '🍸 نوشیدنی و گپ', sv: '🍸 Drink och mingel', en: '🍸 Drink / Mingle' },
-  { id: 'Walk / Outdoors', fa: '🚶 پیاده‌روی در طبیعت', sv: '🚶 Promenad utomhus', en: '🚶 Walk / Outdoors' },
-  { id: 'Dinner / Food', fa: '🍽 شام در رستوران', sv: '🍽 Middag ute', en: '🍽 Dinner / Food' },
-] as const;
+const PLAN_TYPES: ReadonlyArray<{
+  id: string;
+  icon: IconComponent;
+  fa: string;
+  sv: string;
+  en: string;
+}> = [
+  { id: 'Coffee / Fika', icon: Coffee, fa: 'فیکا و قهوه', sv: 'Fika och kaffe', en: 'Coffee / Fika' },
+  { id: 'Drink / Mingle', icon: Drink, fa: 'نوشیدنی و گپ', sv: 'Drink och mingel', en: 'Drink / Mingle' },
+  { id: 'Walk / Outdoors', icon: Walk, fa: 'پیاده‌روی در طبیعت', sv: 'Promenad utomhus', en: 'Walk / Outdoors' },
+  { id: 'Dinner / Food', icon: Dinner, fa: 'شام در رستوران', sv: 'Middag ute', en: 'Dinner / Food' },
+];
 
 const PLAN_WHENS = [
   { id: 'This weekend', fa: 'همین آخر هفته', sv: 'I helgen', en: 'This weekend' },
@@ -129,7 +136,7 @@ export const SuggestPlanModal: React.FC<SuggestPlanModalProps> = ({
     >
       <div className="flex items-center justify-between p-5 border-b border-line">
         <div className="flex items-center gap-2">
-          <Coffee className="w-5 h-5 text-brand" />
+          <Coffee className="w-5 h-5" />
           <h3 className="text-base font-bold text-ink">{copy.heading(user.name)}</h3>
         </div>
         <button
@@ -151,20 +158,24 @@ export const SuggestPlanModal: React.FC<SuggestPlanModalProps> = ({
             aria-labelledby="suggest-plan-type-label"
             className="grid grid-cols-2 gap-2"
           >
-            {PLAN_TYPES.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setPlanType(item.id)}
-                className={`min-h-11 rounded-xl border p-2.5 text-start text-xs font-medium transition ${
-                  planType === item.id
-                    ? 'bg-saffron/15 border-saffron text-ink'
-                    : 'bg-raised border-line text-ink/75 hover:border-ink/25'
-                }`}
-              >
-                {item[lang]}
-              </button>
-            ))}
+            {PLAN_TYPES.map((item) => {
+              const PlanIcon = item.icon;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setPlanType(item.id)}
+                  className={`flex min-h-11 items-center gap-2 rounded-xl border p-2.5 text-start text-xs font-medium transition ${
+                    planType === item.id
+                      ? 'bg-saffron/15 border-saffron text-ink'
+                      : 'bg-raised border-line text-ink/75 hover:border-ink/25'
+                  }`}
+                >
+                  <PlanIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  <span>{item[lang]}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 

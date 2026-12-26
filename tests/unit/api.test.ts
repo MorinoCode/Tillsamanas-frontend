@@ -367,15 +367,22 @@ describe('api client', () => {
       expect(api.isStale).toBe(false);
     });
 
-    it('skips token-guarded list requests while offline', async () => {
+    it('allows chat and invite requests to retry and recover after an offline blip', async () => {
       const api = await loadApi();
       api.setTokens('t', 'r');
       api.isOnline = false;
+      fetchMock.mockRejectedValueOnce(new Error('offline'));
       await expect(api.getConversations()).resolves.toBeNull();
+      fetchMock.mockRejectedValueOnce(new Error('offline'));
       await expect(api.sendMessage('c1', 'hello')).resolves.toBeNull();
+      fetchMock.mockRejectedValueOnce(new Error('offline'));
+      fetchMock.mockRejectedValueOnce(new Error('offline'));
       await expect(api.getInvites()).resolves.toBeNull();
-      expect(fetchMock).not.toHaveBeenCalled();
-      api.isOnline = true;
+      expect(fetchMock).toHaveBeenCalledTimes(4);
+
+      fetchMock.mockResolvedValueOnce(response(200, { success: true, data: [] }));
+      await expect(api.getConversations()).resolves.toEqual([]);
+      expect(api.isOnline).toBe(true);
     });
 
     it('defaults to online when the browser has no navigator', async () => {
@@ -519,12 +526,15 @@ describe('api client', () => {
 
     it('clears the session when refresh is rejected or malformed', async () => {
       const api = await loadApi();
+      const ended = vi.fn();
+      api.onSessionEnded(ended);
       api.setTokens('old', 'refresh-1');
       fetchMock
         .mockResolvedValueOnce(response(401, { success: false }))
         .mockResolvedValueOnce(response(401, { success: false }));
       await api.getEvents();
       expect(api.getToken()).toBeNull();
+      expect(ended).toHaveBeenCalledTimes(1);
 
       api.setTokens('old', 'refresh-1');
       fetchMock
@@ -532,26 +542,33 @@ describe('api client', () => {
         .mockResolvedValueOnce(response(200, { success: true, data: {} }));
       await api.getEvents();
       expect(api.getToken()).toBeNull();
+      expect(ended).toHaveBeenCalledTimes(2);
     });
 
     it('clears the session when refresh answers 403', async () => {
       const api = await loadApi();
+      const ended = vi.fn();
+      api.onSessionEnded(ended);
       api.setTokens('old', 'refresh-1');
       fetchMock
         .mockResolvedValueOnce(response(401, { success: false }))
         .mockResolvedValueOnce(response(403, { success: false }));
       await api.getEvents();
       expect(api.getToken()).toBeNull();
+      expect(ended).toHaveBeenCalledTimes(1);
     });
 
     it('keeps the session when refresh answers a temporary server error', async () => {
       const api = await loadApi();
+      const ended = vi.fn();
+      api.onSessionEnded(ended);
       api.setTokens('old', 'refresh-1');
       fetchMock
         .mockResolvedValueOnce(response(401, { success: false }))
         .mockResolvedValueOnce(response(500, { success: false }));
       await api.getEvents();
       expect(api.getToken()).toBe('old');
+      expect(ended).not.toHaveBeenCalled();
     });
 
     it('keeps the session when refresh fails over the network', async () => {
@@ -586,6 +603,7 @@ describe('api client', () => {
         name: 'Sara',
         age: 31,
         acceptGuidelines: true,
+        guidelinesVersion: '2026-12-01',
       });
       expect(result).toMatchObject({
         token: 'new-token',
@@ -608,6 +626,7 @@ describe('api client', () => {
           name: 'Sara',
           age: 31,
           acceptGuidelines: true,
+        guidelinesVersion: '2026-12-01',
         })
       ).resolves.toBeNull();
       fetchMock.mockRejectedValueOnce(new Error('offline'));
@@ -618,6 +637,7 @@ describe('api client', () => {
           name: 'Sara',
           age: 31,
           acceptGuidelines: true,
+        guidelinesVersion: '2026-12-01',
         })
       ).resolves.toBeNull();
       expect(consoleError).toHaveBeenCalledWith('register error:', expect.any(Error));
@@ -635,6 +655,7 @@ describe('api client', () => {
           name: 'Sara',
           age: 31,
           acceptGuidelines: true,
+        guidelinesVersion: '2026-12-01',
         })
       ).resolves.toBeNull();
       expect(api.getAuthError()).toMatchObject({
@@ -653,6 +674,7 @@ describe('api client', () => {
           name: 'Sara',
           age: 31,
           acceptGuidelines: true,
+        guidelinesVersion: '2026-12-01',
         })
       ).resolves.toBeNull();
       expect(api.getAuthError()).toMatchObject({ status: 0, code: 'invalid-response' });
@@ -726,6 +748,7 @@ describe('api client', () => {
           name: 'Sara',
           age: 31,
           acceptGuidelines: true,
+        guidelinesVersion: '2026-12-01',
         })
       ).resolves.toBeNull();
       expect(api.getAuthError()).toMatchObject({ status: 409 });
@@ -829,6 +852,17 @@ describe('api client', () => {
 
       fetchMock.mockResolvedValueOnce(
         response(400, { success: false, message: 'Current password is incorrect' })
+      );
+      await expect(
+        api.requestEmailChange('new@example.test', 'wrong', 'en')
+      ).resolves.toEqual({ success: false, code: 'wrong_password' });
+
+      fetchMock.mockResolvedValueOnce(
+        response(400, {
+          success: false,
+          code: 'INVALID_CURRENT_PASSWORD',
+          message: 'Current password is incorrect',
+        })
       );
       await expect(
         api.requestEmailChange('new@example.test', 'wrong', 'en')
@@ -1187,6 +1221,18 @@ describe('api client', () => {
         message: undefined,
         notificationWarning: true,
       });
+      fetchMock.mockResolvedValueOnce(
+        response(403, {
+          success: false,
+          message: 'Reserved category',
+          code: 'EXCLUSIVE_CATEGORY_RESERVED',
+        })
+      );
+      await expect(api.updateEvent('e2', { category: 'EXCLUSIVE' })).resolves.toEqual({
+        success: false,
+        message: 'Reserved category',
+        code: 'EXCLUSIVE_CATEGORY_RESERVED',
+      });
       fetchMock.mockRejectedValueOnce(new Error('offline'));
       await expect(api.createEvent(payload)).resolves.toBeNull();
       fetchMock.mockRejectedValueOnce(new Error('offline'));
@@ -1195,22 +1241,24 @@ describe('api client', () => {
       await expect(api.cancelEvent('e2')).resolves.toEqual({ success: false });
     });
 
-    it('downloads the ICS with the member token and an optional filename', async () => {
+    it('downloads the ICS in the page language with the member token and an optional filename', async () => {
       const api = await loadApi();
       fetchMock.mockResolvedValueOnce(
         response(200, {}, { 'content-disposition': 'attachment; filename="event.ics"' })
       );
-      await expect(api.downloadEventCalendar('e1')).resolves.toMatchObject({
+      await expect(api.downloadEventCalendar('e1', 'sv')).resolves.toMatchObject({
         filename: 'event.ics',
       });
+      expect(fetchMock.mock.calls[0][0]).toContain('/events/e1/calendar.ics?lang=sv');
       fetchMock.mockResolvedValueOnce(response(200, {}));
-      await expect(api.downloadEventCalendar('e1')).resolves.toMatchObject({
+      await expect(api.downloadEventCalendar('e1', 'en')).resolves.toMatchObject({
         filename: 'tillsamanas-event.ics',
       });
+      expect(fetchMock.mock.calls[1][0]).toContain('/events/e1/calendar.ics?lang=en');
       fetchMock.mockResolvedValueOnce(response(404, {}));
-      await expect(api.downloadEventCalendar('e1')).resolves.toBeNull();
+      await expect(api.downloadEventCalendar('e1', 'fa')).resolves.toBeNull();
       fetchMock.mockRejectedValueOnce(new Error('offline'));
-      await expect(api.downloadEventCalendar('e1')).resolves.toBeNull();
+      await expect(api.downloadEventCalendar('e1', 'fa')).resolves.toBeNull();
     });
   });
 
@@ -1423,6 +1471,7 @@ describe('api client', () => {
           senderId: 'u2',
           text: 'hi',
           time: expect.any(String),
+          createdAt: '2026-12-06T12:00:00Z',
           isFromMe: false,
           clientMessageId: 'client-1',
         },
@@ -1527,6 +1576,32 @@ describe('api client', () => {
       await expect(api.sendMessage('c1', 'hello')).resolves.toBeNull();
       fetchMock.mockRejectedValueOnce(new Error('offline'));
       await expect(api.sendMessage('c1', 'hello')).resolves.toBeNull();
+    });
+
+    it('refuses a guest send without a request', async () => {
+      const api = await loadApi();
+      fetchMock.mockClear();
+      await expect(api.sendMessage('c1', 'hello')).resolves.toBeNull();
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('keeps legacy messages without createdAt', async () => {
+      const api = await loadApi();
+      api.setTokens('t', 'r');
+      api.isOnline = true;
+      fetchMock.mockResolvedValueOnce(
+        response(200, {
+          success: true,
+          data: {
+            messages: [{ id: 'legacy', senderId: 'u2', text: 'old row' }],
+          },
+        })
+      );
+      const rows = (await api.getMessages('c1'))!;
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ id: 'legacy', senderId: 'u2', text: 'old row' });
+      expect(Object.prototype.hasOwnProperty.call(rows[0], 'createdAt')).toBe(true);
+      expect(rows[0].createdAt).toBeUndefined();
     });
   });
 
@@ -2123,6 +2198,7 @@ describe('api fallback branches', () => {
         name: 'Sara',
         age: 31,
         acceptGuidelines: true,
+        guidelinesVersion: '2026-12-01',
       })
     ).resolves.toMatchObject({ token: 'register-token' });
     expect(localStorage.getItem('tills_refresh')).toBeNull();
@@ -2493,6 +2569,7 @@ describe('api fallback branches', () => {
           name: 'Sara',
           age: 31,
           acceptGuidelines: true,
+        guidelinesVersion: '2026-12-01',
         })
       ).resolves.toBeNull();
       expect(register.getAuthTransportError()).toMatch(/Could not read/);
@@ -2597,6 +2674,7 @@ describe('api fallback branches', () => {
           name: 'Sara',
           age: 31,
           acceptGuidelines: true,
+        guidelinesVersion: '2026-12-01',
         })
       ).resolves.toMatchObject({ token: 'register-token' });
       expect(calls()[1].init).toMatchObject({ credentials: 'include' });
@@ -2656,7 +2734,7 @@ describe('api fallback branches', () => {
       expect(calls()[2].init).toMatchObject({ credentials: 'include' });
     });
 
-    it('adopts a token from a sibling tab and clears on its sign-out', async () => {
+    it('adopts a matching sibling token and clears on its sign-out', async () => {
       vi.stubGlobal('BroadcastChannel', FakeChannel);
       try {
         FakeChannel.instances = [];
@@ -2666,7 +2744,13 @@ describe('api fallback branches', () => {
         api.onSessionEnded(ended);
         expect(channel.name).toBe('tills:auth');
 
+        // A guest tab has no session to refresh; it must ignore sibling tokens.
         channel.emit({ type: 'token', token: 'sibling-access' });
+        expect(api.getToken()).toBeNull();
+        expect(ended).not.toHaveBeenCalled();
+
+        api.setTokens('my-access', null, 'session', 'u1');
+        channel.emit({ type: 'token', token: 'sibling-access', memberId: 'u1' });
         expect(api.getToken()).toBe('sibling-access');
 
         // Malformed or unrelated messages must not replace or clear a token.
@@ -2676,7 +2760,7 @@ describe('api fallback branches', () => {
         expect(api.getToken()).toBe('sibling-access');
         expect(ended).not.toHaveBeenCalled();
 
-        channel.emit({ type: 'signout' });
+        channel.emit({ type: 'signout', memberId: 'u1' });
         expect(api.getToken()).toBeNull();
         expect(ended).toHaveBeenCalledTimes(1);
       } finally {
@@ -2730,7 +2814,7 @@ describe('api fallback branches', () => {
       api.setTokens('stale', null);
       const request = vi.fn(
         async (_name: string, callback: () => Promise<boolean>) => {
-          api.setTokens('from-sibling', null);
+          api.setTokens('from-sibling', null, 'refresh');
           return callback();
         }
       );

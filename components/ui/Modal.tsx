@@ -123,7 +123,7 @@ export const Modal: React.FC<ModalProps> = ({
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-ink/45 p-4 ${overlayClassName}`}
+      className={`fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-ink/45 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] ${overlayClassName}`}
       onClick={closeOnBackdrop ? onClose : undefined}
     >
       <div

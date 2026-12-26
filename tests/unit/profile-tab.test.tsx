@@ -1,9 +1,34 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ProfileTab } from '@/components/app/ProfileTab';
 import { api } from '@/lib/api';
 import { member } from './support/harness';
+
+const filesystemMock = vi.hoisted(() => ({ writeFile: vi.fn() }));
+const shareMock = vi.hoisted(() => ({ share: vi.fn() }));
+
+vi.mock('@capacitor/filesystem', () => ({
+  Filesystem: filesystemMock,
+  Directory: { Cache: 'CACHE' },
+  Encoding: { UTF8: 'utf8' },
+}));
+
+vi.mock('@capacitor/share', () => ({ Share: shareMock }));
+
+function setNativeRuntime(): void {
+  Object.defineProperty(window, 'Capacitor', {
+    value: { isNativePlatform: () => true },
+    configurable: true,
+    writable: true,
+  });
+}
+
+afterEach(() => {
+  Reflect.deleteProperty(window, 'Capacitor');
+  filesystemMock.writeFile.mockReset();
+  shareMock.share.mockReset();
+});
 
 function renderProfile(overrides: Partial<React.ComponentProps<typeof ProfileTab>> = {}) {
   const onEditProfile = vi.fn();
@@ -180,7 +205,7 @@ describe('ProfileTab', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Download my data' }));
-    await waitFor(() => expect(screen.getByText('Your data file was downloaded.')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Your data file is ready.')).toBeInTheDocument());
     expect(exportData).toHaveBeenCalled();
     expect(URL.createObjectURL).toHaveBeenCalled();
 
@@ -323,6 +348,154 @@ describe('ProfileTab', () => {
     const { onOpenAuthModal } = renderProfile({ lang: 'fa' });
     fireEvent.click(screen.getByRole('button', { name: 'ورود به حسابی دیگر' }));
     expect(onOpenAuthModal).toHaveBeenCalledWith('login');
+  });
+
+  it('drops a data export that resolves after the member switched or unmounted', async () => {
+    let resolveExport!: (value: { blob: Blob; filename: string } | null) => void;
+    vi.spyOn(api, 'exportData').mockReturnValue(
+      new Promise((resolve) => {
+        resolveExport = resolve;
+      })
+    );
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:data');
+    const view = renderProfile();
+    fireEvent.click(screen.getByRole('button', { name: 'Download my data' }));
+
+    // The same mounted tab now belongs to another member.
+    view.rerender(
+      <ProfileTab
+        user={{ ...member, id: 'u2', name: 'Ali' }}
+        eventsCount={0}
+        onEditProfile={vi.fn()}
+        onTogglePrivateMode={vi.fn()}
+        onToggleHosting={vi.fn()}
+        onLogout={vi.fn()}
+        onLogoutAll={vi.fn().mockResolvedValue('success')}
+        onSessionEnded={vi.fn()}
+        lang="en"
+      />
+    );
+    await act(async () => {
+      resolveExport({ blob: new Blob(['{}']), filename: 'data.json' });
+    });
+    expect(createObjectURL).not.toHaveBeenCalled();
+    expect(screen.queryByText(/data file is ready/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Download my data' })).toBeEnabled();
+    view.unmount();
+
+    // And a response after unmount is dropped as well.
+    let resolveLate!: (value: { blob: Blob; filename: string } | null) => void;
+    vi.spyOn(api, 'exportData').mockReturnValue(
+      new Promise((resolve) => {
+        resolveLate = resolve;
+      })
+    );
+    const late = renderProfile();
+    fireEvent.click(screen.getByRole('button', { name: 'Download my data' }));
+    late.unmount();
+    await act(async () => {
+      resolveLate({ blob: new Blob(['{}']), filename: 'data.json' });
+    });
+    expect(createObjectURL).not.toHaveBeenCalled();
+  });
+
+  it('delivers a native data export through the system share sheet', async () => {
+    setNativeRuntime();
+    const exportData = vi.spyOn(api, 'exportData').mockResolvedValue({
+      blob: new Blob(['{"me":true}']),
+      filename: 'tillsamanas-export-2026-12-25.json',
+    });
+    filesystemMock.writeFile.mockResolvedValue({
+      uri: 'file:///cache/tillsamanas-export-2026-12-25.json',
+    });
+    shareMock.share
+      .mockResolvedValueOnce({})
+      .mockRejectedValueOnce(new Error('Share canceled'))
+      .mockRejectedValueOnce(new Error('Share failed'));
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL');
+    renderProfile();
+    const button = screen.getByRole('button', { name: 'Download my data' });
+
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(screen.getByText('Your data file is ready.')).toBeInTheDocument()
+    );
+    expect(filesystemMock.writeFile).toHaveBeenCalledWith({
+      path: 'tillsamanas-export-2026-12-25.json',
+      data: '{"me":true}',
+      directory: 'CACHE',
+      encoding: 'utf8',
+    });
+    expect(shareMock.share).toHaveBeenCalledWith({
+      title: 'tillsamanas-export-2026-12-25.json',
+      files: ['file:///cache/tillsamanas-export-2026-12-25.json'],
+      dialogTitle: 'Get a copy of my data',
+    });
+    expect(createObjectURL).not.toHaveBeenCalled();
+
+    // Cancelling the sheet clears the old notice and shows no error.
+    fireEvent.click(button);
+    await waitFor(() => expect(shareMock.share).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(button).toBeEnabled());
+    expect(screen.queryByText('Your data file is ready.')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('Could not fetch your data. Please try again.')
+    ).not.toBeInTheDocument();
+
+    // Any other delivery error shows the localized failure message.
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(
+        screen.getByText('Could not fetch your data. Please try again.')
+      ).toBeInTheDocument()
+    );
+    expect(exportData).toHaveBeenCalledTimes(3);
+  });
+
+  it('drops a native export that finishes after the member switched or unmounted', async () => {
+    setNativeRuntime();
+    vi.spyOn(api, 'exportData').mockResolvedValue({
+      blob: new Blob(['{}']),
+      filename: 'data.json',
+    });
+    filesystemMock.writeFile.mockResolvedValue({ uri: 'file:///cache/data.json' });
+    const pendingShares: Array<() => void> = [];
+    shareMock.share.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          pendingShares.push(() => resolve({}));
+        })
+    );
+    const view = renderProfile();
+    fireEvent.click(screen.getByRole('button', { name: 'Download my data' }));
+    await waitFor(() => expect(shareMock.share).toHaveBeenCalledTimes(1));
+
+    view.rerender(
+      <ProfileTab
+        user={{ ...member, id: 'u2', name: 'Ali' }}
+        eventsCount={0}
+        onEditProfile={vi.fn()}
+        onTogglePrivateMode={vi.fn()}
+        onToggleHosting={vi.fn()}
+        onLogout={vi.fn()}
+        onLogoutAll={vi.fn().mockResolvedValue('success')}
+        onSessionEnded={vi.fn()}
+        lang="en"
+      />
+    );
+    await act(async () => {
+      pendingShares[0]!();
+    });
+    expect(screen.queryByText('Your data file is ready.')).not.toBeInTheDocument();
+
+    // An unmount while the sheet is opening is dropped as well.
+    fireEvent.click(screen.getByRole('button', { name: 'Download my data' }));
+    await waitFor(() => expect(shareMock.share).toHaveBeenCalledTimes(2));
+    view.unmount();
+    await act(async () => {
+      pendingShares[1]!();
+    });
+    expect(shareMock.share).toHaveBeenCalledTimes(2);
   });
 
   it('covers fallbacks for malformed list fields and a failed export', async () => {

@@ -2,9 +2,10 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
-import { Coffee, Check, Mail, MessageCircle, Ticket, WifiOff } from 'lucide-react';
+import { Coffee, Check, Mail, MessageCircle, Ticket, WifiOff } from '@/components/icons';
 import { RefreshButton } from '@/components/app/RefreshButton';
 import { InviteItem } from '@/lib/types';
+import { avatarImage } from '@/lib/images';
 import { DICTIONARY, Language, planTypeLabel } from '@/lib/i18n';
 import { formatEventDate, formatInviteTime } from '@/lib/time';
 import { formatLocation, formatPlanWhenAndLocation } from '@/lib/location';
@@ -119,7 +120,7 @@ export const InvitesTab: React.FC<InvitesTabProps> = ({
             role="alert"
             className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-berry/35 bg-berry/5 px-6 py-16 text-center"
           >
-            <WifiOff className="h-8 w-8 text-berry/70" />
+            <WifiOff className="h-8 w-8" />
             <p className="text-xs font-semibold text-ink/75">
               {lang === 'fa'
                 ? 'دعوت‌نامه‌ها بارگذاری نشدند. دوباره تلاش کنید.'
@@ -131,7 +132,7 @@ export const InvitesTab: React.FC<InvitesTabProps> = ({
           </div>
         ) : list.length === 0 ? (
           <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-ink/20 bg-surface/60 px-6 py-16 text-center">
-            <Mail className="h-8 w-8 text-ink/25" />
+            <Mail className="h-8 w-8 opacity-60" />
             <p className="text-xs font-semibold text-ink/70">
               {lang === 'fa'
                 ? 'در حال حاضر دعوتی در این بخش ندارید.'
@@ -164,7 +165,7 @@ export const InvitesTab: React.FC<InvitesTabProps> = ({
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-2.5">
                     <Image
-                      src={user?.avatarUrl || '/assets/images/avatar-placeholder.png'}
+                      {...avatarImage(user?.avatarUrl)}
                       alt=""
                       width={40}
                       height={40}
@@ -284,7 +285,7 @@ export const InvitesTab: React.FC<InvitesTabProps> = ({
                       onClick={() => onOpenChatWith(user.id)}
                       className="btn-ghost px-4 py-1.5 text-xs"
                     >
-                      <MessageCircle className="h-3.5 w-3.5 text-brand" />
+                      <MessageCircle className="h-3.5 w-3.5" />
                       <span>{t.chat}</span>
                     </button>
                   </div>

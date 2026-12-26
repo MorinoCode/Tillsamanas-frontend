@@ -258,7 +258,7 @@ describe('AppProvider modal and consumer wiring', () => {
     await screen.findByRole('dialog', { name: 'Ali' });
     fireEvent.click(screen.getByRole('button', { name: 'Suggest Plan' }));
     expect(await screen.findByRole('dialog', { name: 'Suggest a plan' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /🍸/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Drink / Mingle' }));
     // The page is English, so the options must be English too.
     fireEvent.click(screen.getByRole('button', { name: 'Next week' }));
     fireEvent.change(screen.getByPlaceholderText(/café/), { target: { value: 'Cafe' } });

@@ -4,7 +4,7 @@ import React from 'react';
 import { useApp } from '@/context/AppContext';
 import { NearbyTab } from '@/components/app/NearbyTab';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
-import { Compass } from 'lucide-react';
+import { Compass } from '@/components/icons';
 
 export function NearbyPageView() {
   const {
@@ -24,7 +24,7 @@ export function NearbyPageView() {
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
         <div className="mb-6 border-b border-line pb-6">
           <span className="eyebrow">
-            <Compass className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+            <Compass className="h-3.5 w-3.5" aria-hidden="true" />
             <span>
               {lang === 'fa'
                 ? 'رادار موقعیت مکانی ۵۰ کیلومتری'

@@ -3,7 +3,7 @@
 import React, { useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { AlertTriangle, RotateCcw } from 'lucide-react';
+import { AlertTriangle, RotateCcw } from '@/components/icons';
 import type { Language } from '@/lib/i18n';
 import { localeFromPathname, localizedHref } from '@/lib/routes';
 import { captureClientException } from '@/lib/sentry';

@@ -1,4 +1,5 @@
-import type { EventItem } from '../types';
+import type { Language } from '../i18n';
+import type { EventChatMessageItem, EventChatPage, EventItem } from '../types';
 import type { ApiTransportPort } from './core';
 import { toEventCard, toEventDetail } from './map';
 import {
@@ -25,6 +26,10 @@ export interface CreateEventPayload {
   publicArea?: string;
   privateVenue?: string | null;
   privateDetails?: string | null;
+  swishNumber?: string | null;
+  swishRecipient?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 export type UpdateEventPayload = Partial<Omit<CreateEventPayload, 'spotsLeft'>> & {
@@ -91,7 +96,7 @@ export class EventsClient {
     success: boolean;
     code?: string;
     message?: string;
-    status?: 'PENDING' | 'APPROVED' | 'REJECTED' | null;
+    status?: 'PENDING' | 'APPROVED' | 'REJECTED' | 'WAITLISTED' | null;
     isGoing?: boolean;
     attendeeCount?: number;
   }> {
@@ -160,7 +165,7 @@ export class EventsClient {
   async getEventById(id: string): Promise<EventItem | null> {
     try {
       const res = await this.core.request(
-        `/events/${id}`,
+        `/events/${encodeURIComponent(id)}`,
         {},
         { auth: Boolean(this.core.getToken()) }
       );
@@ -175,7 +180,13 @@ export class EventsClient {
   async updateEvent(
     id: string,
     payload: UpdateEventPayload
-  ): Promise<{ success: boolean; event?: EventItem; message?: string; notificationWarning?: boolean }> {
+  ): Promise<{
+    success: boolean;
+    event?: EventItem;
+    message?: string;
+    code?: string;
+    notificationWarning?: boolean;
+  }> {
     if (!this.core.getToken()) return { success: false };
     try {
       const res = await this.core.request(`/events/${id}`, {
@@ -190,7 +201,7 @@ export class EventsClient {
           notificationWarning: json.body.notificationWarning === true,
         };
       }
-      return { success: false, message: json?.message };
+      return { success: false, message: json?.message, code: json?.code };
     } catch (err) {
       reportShapeError(err, 'updating an event');
       return { success: false };
@@ -218,11 +229,19 @@ export class EventsClient {
     }
   }
 
-  /** Fetches with the member's token, so an approved guest gets the private meeting point. */
-  async downloadEventCalendar(id: string): Promise<{ blob: Blob; filename: string } | null> {
+  /**
+   * Fetches with the member's token, so an approved guest gets the private
+   * meeting point. `lang` makes the calendar entry link back to the event page
+   * in the language the visitor is reading.
+   */
+  async downloadEventCalendar(
+    id: string,
+    lang: Language
+  ): Promise<{ blob: Blob; filename: string } | null> {
     try {
+      const query = new URLSearchParams({ lang });
       const res = await this.core.request(
-        `/events/${id}/calendar.ics`,
+        `/events/${id}/calendar.ics?${query.toString()}`,
         {},
         { auth: this.core.hasSession() }
       );
@@ -232,6 +251,144 @@ export class EventsClient {
       return { blob: await res.blob(), filename: match?.[1] || 'tillsamanas-event.ics' };
     } catch {
       return null;
+    }
+  }
+
+  async getEventChat(
+    eventId: string,
+    options: { limit?: number; before?: string | null } = {}
+  ): Promise<EventChatPage | null> {
+    if (!this.core.getToken()) return null;
+    try {
+      const query = new URLSearchParams();
+      if (options.limit) query.set('limit', String(options.limit));
+      if (options.before) query.set('before', options.before);
+      const qs = query.toString();
+      const res = await this.core.request(
+        `/events/${encodeURIComponent(eventId)}/chat${qs ? `?${qs}` : ''}`
+      );
+      const json = await readApiEnvelope(res);
+      const data = asRecordOrNull(json.data);
+      if (!json.success || !data || !Array.isArray(data.messages)) return null;
+      return {
+        eventId: typeof data.eventId === 'string' ? data.eventId : eventId,
+        archived: data.archived === true,
+        hasMore: data.hasMore === true,
+        nextCursor: typeof data.nextCursor === 'string' ? data.nextCursor : null,
+        messages: data.messages as EventChatMessageItem[],
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  async sendEventChatMessage(
+    eventId: string,
+    text: string,
+    clientMessageId?: string
+  ): Promise<{ success: boolean; message?: EventChatMessageItem; archived?: boolean; error?: string }> {
+    if (!this.core.getToken()) return { success: false };
+    try {
+      const res = await this.core.request(`/events/${encodeURIComponent(eventId)}/chat`, {
+        method: 'POST',
+        body: JSON.stringify({ text, ...(clientMessageId ? { clientMessageId } : {}) }),
+      });
+      const json = await readApiEnvelope(res).catch(() => null);
+      if (res.ok && json?.success && json.data) {
+        return { success: true, message: json.data as EventChatMessageItem };
+      }
+      return {
+        success: false,
+        archived: json?.code === 'EVENT_CHAT_ARCHIVED',
+        error: json?.message,
+      };
+    } catch {
+      return { success: false };
+    }
+  }
+
+  async joinWaitlist(eventId: string): Promise<{ success: boolean; waitlistCount?: number }> {
+    if (!this.core.getToken()) return { success: false };
+    try {
+      const res = await this.core.request(`/events/${encodeURIComponent(eventId)}/waitlist`, {
+        method: 'POST',
+      });
+      const json = await readApiEnvelope(res).catch(() => null);
+      const data = asRecordOrNull(json?.data);
+      return {
+        success: res.ok && json?.success === true,
+        waitlistCount: typeof data?.waitlistCount === 'number' ? data.waitlistCount : undefined,
+      };
+    } catch {
+      return { success: false };
+    }
+  }
+
+  async leaveWaitlist(eventId: string): Promise<boolean> {
+    if (!this.core.getToken()) return false;
+    try {
+      const res = await this.core.request(`/events/${encodeURIComponent(eventId)}/waitlist`, {
+        method: 'DELETE',
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  }
+
+  async listBookmarks(): Promise<{ eventIds: string[]; events: EventItem[] } | null> {
+    if (!this.core.getToken()) return null;
+    try {
+      const res = await this.core.request('/events/bookmarks');
+      const json = await readApiEnvelope(res);
+      if (!json.success || !Array.isArray(json.data)) return null;
+      const eventIds = Array.isArray(json.body.eventIds)
+        ? json.body.eventIds.filter((id): id is string => typeof id === 'string')
+        : [];
+      return {
+        eventIds,
+        events: json.data.map((ev, idx) => toEventCard(asEvent(ev, `data[${idx}]`), true)),
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  async setBookmark(eventId: string, bookmarked: boolean): Promise<boolean> {
+    if (!this.core.getToken()) return false;
+    try {
+      const res = await this.core.request(`/events/${encodeURIComponent(eventId)}/bookmark`, {
+        method: bookmarked ? 'POST' : 'DELETE',
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  }
+
+  async checkInAttendee(
+    eventId: string,
+    userId: string,
+    checkedIn?: boolean
+  ): Promise<{ success: boolean; checkedIn?: boolean; checkedInAt?: string | null }> {
+    if (!this.core.getToken()) return { success: false };
+    try {
+      const res = await this.core.request(
+        `/events/${encodeURIComponent(eventId)}/attendees/${encodeURIComponent(userId)}/checkin`,
+        {
+          method: 'POST',
+          body: JSON.stringify(typeof checkedIn === 'boolean' ? { checkedIn } : {}),
+        }
+      );
+      const json = await readApiEnvelope(res).catch(() => null);
+      const data = asRecordOrNull(json?.data);
+      return {
+        success: res.ok && json?.success === true,
+        checkedIn: data?.checkedIn === true,
+        checkedInAt: typeof data?.checkedInAt === 'string' ? data.checkedInAt : null,
+      };
+    } catch {
+      return { success: false };
     }
   }
 }

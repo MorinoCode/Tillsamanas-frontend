@@ -11,8 +11,14 @@ async function loadSiteUrl(): Promise<string> {
   return module.SITE_URL;
 }
 
+/** Vitest runs in jsdom, so a server render is simulated with no `window`. */
+function asServer() {
+  vi.stubGlobal('window', undefined);
+}
+
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
   vi.resetModules();
 });
 
@@ -74,13 +80,22 @@ describe('SITE_URL resolution', () => {
     await expect(loadSiteUrl()).resolves.toBe(FALLBACK_DEV_ORIGIN);
   });
 
+  it('falls back on a server-side development run too', async () => {
+    asServer();
+    vi.stubEnv('NODE_ENV', 'development');
+    vi.stubEnv('NEXT_PUBLIC_SITE_URL', '');
+    await expect(loadSiteUrl()).resolves.toBe(FALLBACK_DEV_ORIGIN);
+  });
+
   it('fails a production build with no usable origin', async () => {
+    asServer();
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('NEXT_PUBLIC_SITE_URL', '');
     await expect(loadSiteUrl()).rejects.toThrow(/NEXT_PUBLIC_SITE_URL is missing or invalid/);
   });
 
   it('fails a production build that points at loopback', async () => {
+    asServer();
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'http://localhost:3344');
     vi.stubEnv('ALLOW_LOCALHOST_SITE_URL', '');
@@ -88,9 +103,24 @@ describe('SITE_URL resolution', () => {
   });
 
   it('allows loopback only with the explicit local opt-in', async () => {
+    asServer();
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'http://localhost:3344');
     vi.stubEnv('ALLOW_LOCALHOST_SITE_URL', '1');
     await expect(loadSiteUrl()).resolves.toBe('http://localhost:3344');
+  });
+
+  it('keeps a browser loading a local production preview alive', async () => {
+    // The build already passed on the server; hydration must not throw.
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'http://localhost:3344');
+    vi.stubEnv('ALLOW_LOCALHOST_SITE_URL', '');
+    await expect(loadSiteUrl()).resolves.toBe('http://localhost:3344');
+  });
+
+  it('never throws in a browser when the origin is missing', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('NEXT_PUBLIC_SITE_URL', '');
+    await expect(loadSiteUrl()).resolves.toBe(FALLBACK_DEV_ORIGIN);
   });
 });

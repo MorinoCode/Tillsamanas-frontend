@@ -1,5 +1,10 @@
 import { ApiNetworkError, AuthTransportError } from './errors';
 import { asRecordOrNull, readApiEnvelope } from './parse';
+import { RateLimitTracker, type ApiRateLimit } from './rateLimit';
+import { resolveRefreshTransport, type RefreshTransport } from './transportPolicy';
+
+export type { ApiRateLimit } from './rateLimit';
+export type { RefreshTransport } from './transportPolicy';
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1').replace(
   /\/$/,
@@ -8,6 +13,9 @@ const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/
 
 export const AUTH_ACCESS_KEY = 'tills_token';
 const REFRESH_KEY = 'tills_refresh';
+// Marks which tab-session owns the shared body-token keys. A stale tab must
+// never delete or overwrite a newer account's stored credentials.
+const SESSION_OWNER_KEY = 'tills_session';
 // Cross-tab coordination. The lock serialises refreshes inside one browser;
 // the channel shares the resulting access token and a sign-out. Neither is a
 // security boundary: the server's rotation grace is what makes a concurrent
@@ -17,27 +25,14 @@ const AUTH_CHANNEL = 'tills:auth';
 // A stalled refresh would hold the cross-tab lock (and every waiting tab)
 // until the network stack gives up. Abort it and let the next request retry.
 const REFRESH_TIMEOUT_MS = 10_000;
-const TRANSPORT_CAPABILITY_PATH = '/auth/capabilities';
-// A 429 without a usable Retry-After still means "wait"; this is the shortest
-// honest default. The server may cap its own window higher.
-const DEFAULT_RETRY_AFTER_SECONDS = 30;
-const MAX_RETRY_AFTER_SECONDS = 300;
 
 type RefreshOutcome = 'success' | 'rejected' | 'temporary' | null;
-
-/** The short wait the server asked for after a 429. */
-export interface ApiRateLimit {
-  retryAfterSeconds: number;
-}
 
 /** A recovered connection can still show pre-outage data until a refetch. */
 export interface ApiConnectionState {
   online: boolean;
   stale: boolean;
 }
-
-/** The refresh transport the running API actually enforces. */
-export type RefreshTransport = 'cookie' | 'body';
 
 /** A token refresh keeps the socket rooms; a sign-in is an account boundary. */
 export type TokenChangeReason = 'session' | 'refresh' | 'signout';
@@ -61,10 +56,13 @@ export interface AuthSessionPort extends ApiTransportPort {
   setTokens(
     accessToken: string | null,
     refreshToken: string | null,
-    reason?: TokenChangeReason
+    reason?: TokenChangeReason,
+    memberId?: string | null
   ): void;
+  /** Monotonic boundary of the signed-in session, not bumped by a refresh. */
+  getSessionGeneration(): number;
   /** Body/cookie core exposes this so boot can keep a temporarily failed session. */
-  isRefreshTemporarilyUnavailable?(): boolean;
+  isRefreshTemporarilyUnavailable(): boolean;
 }
 
 /**
@@ -102,22 +100,24 @@ export class ApiTransport implements AuthSessionPort {
   // those two facts separate so the notice can say "back online, refresh".
   private staleState = false;
   private readonly onlineListeners = new Set<(online: boolean) => void>();
-  private readonly connectionListeners = new Set<
-    (state: ApiConnectionState) => void
-  >();
-  private readonly rateLimitListeners = new Set<(limit: ApiRateLimit | null) => void>();
-  private rateLimit: ApiRateLimit | null = null;
-  private rateLimitPath: string | null = null;
-  private rateLimitExpiry: ReturnType<typeof setTimeout> | null = null;
+  private readonly connectionListeners = new Set<(state: ApiConnectionState) => void>();
+  private readonly rateLimits = new RateLimitTracker();
   // One in-flight refresh for every parallel 401: ten requests must not rotate
   // the same refresh token ten times (the second rotation would fail and log the
   // user out).
   private refreshPromise: Promise<boolean> | null = null;
   private lastRefreshOutcome: RefreshOutcome = null;
+  // A request or refresh must not cross an account boundary. The generation
+  // changes on sign-in/sign-out, never on a same-session token refresh.
+  private sessionGeneration = 0;
+  private sessionMemberId: string | null = null;
+  private storageOwnerId: string | null = null;
+  private refreshController: AbortController | null = null;
   private tokenListener:
     | ((token: string | null, reason: TokenChangeReason) => void)
     | null = null;
   private sessionEndedListener: (() => void) | null = null;
+  private sessionSwitchListener: (() => void) | null = null;
   private channel: BroadcastChannel | null = null;
 
   /**
@@ -134,11 +134,6 @@ export class ApiTransport implements AuthSessionPort {
     if (this.fixedTransport) this.applyTransportSetup(this.fixedTransport);
   }
 
-  /**
-   * A page can show stale data after a connection drop. Components subscribe
-   * here so the notice changes at the same instant the browser or a failed
-   * request does, instead of waiting for the next successful API call.
-   */
   public get isOnline(): boolean {
     return this.onlineState;
   }
@@ -177,22 +172,11 @@ export class ApiTransport implements AuthSessionPort {
 
   /** True while the exact API path is inside its server rate window. */
   public isRateLimited(path: string): boolean {
-    return this.rateLimit !== null && this.rateLimitPath === path.split('?')[0];
+    return this.rateLimits.isLimited(path);
   }
 
-  /**
-   * Rate limits are page-scoped: the same request must succeed before the
-   * notice goes away, so a healthy background request cannot hide a blocked
-   * list. The server's window ends it even when the member does not retry.
-   */
   public onRateLimit(listener: ((limit: ApiRateLimit | null) => void) | null): () => void {
-    if (!listener) {
-      this.rateLimitListeners.clear();
-      return () => undefined;
-    }
-    this.rateLimitListeners.add(listener);
-    listener(this.rateLimit);
-    return () => this.rateLimitListeners.delete(listener);
+    return this.rateLimits.subscribe(listener);
   }
 
   /** `fresh` is true only when an API response actually succeeded. */
@@ -212,34 +196,6 @@ export class ApiTransport implements AuthSessionPort {
     // A browser event says the link is back, not that the page's data is.
     this.updateConnection(true, false);
 
-  private notifyRateLimit(): void {
-    for (const listener of [...this.rateLimitListeners]) listener(this.rateLimit);
-  }
-
-  private reportRateLimit(path: string, retryAfter: string | null): void {
-    const retryAfterSeconds = parseRetryAfter(retryAfter);
-    this.rateLimit = { retryAfterSeconds };
-    this.rateLimitPath = path.split('?')[0];
-    if (this.rateLimitExpiry) clearTimeout(this.rateLimitExpiry);
-    this.rateLimitExpiry = setTimeout(() => {
-      this.rateLimitExpiry = null;
-      this.rateLimit = null;
-      this.rateLimitPath = null;
-      this.notifyRateLimit();
-    }, retryAfterSeconds * 1000);
-    this.notifyRateLimit();
-  }
-
-  /** A successful request to the blocked endpoint proves the wait is over. */
-  private clearRateLimit(path: string): void {
-    if (!this.rateLimit || this.rateLimitPath !== path.split('?')[0]) return;
-    clearTimeout(this.rateLimitExpiry as ReturnType<typeof setTimeout>);
-    this.rateLimitExpiry = null;
-    this.rateLimit = null;
-    this.rateLimitPath = null;
-    this.notifyRateLimit();
-  }
-
   /** Why the last capability resolution failed, for an explicit UI error. */
   public getAuthTransportError(): string | null {
     return this.transportError;
@@ -255,9 +211,17 @@ export class ApiTransport implements AuthSessionPort {
       // of leaving a usable 30-day credential behind.
       localStorage.removeItem(AUTH_ACCESS_KEY);
       localStorage.removeItem(REFRESH_KEY);
+      localStorage.removeItem(SESSION_OWNER_KEY);
     } else {
       this.token = localStorage.getItem(AUTH_ACCESS_KEY);
       this.refreshToken = localStorage.getItem(REFRESH_KEY);
+      this.storageOwnerId = localStorage.getItem(SESSION_OWNER_KEY);
+      // Claim a legacy stored pair for this tab so its own sign-out can still
+      // clear the shared keys.
+      if ((this.token || this.refreshToken) && !this.storageOwnerId) {
+        this.storageOwnerId = createStorageOwnerId();
+        localStorage.setItem(SESSION_OWNER_KEY, this.storageOwnerId);
+      }
       // A sibling tab ending the session removes the shared key. This event is
       // the body-token equivalent of the BroadcastChannel signal below.
       window.addEventListener('storage', this.onStorageCredentialRemoved);
@@ -266,10 +230,30 @@ export class ApiTransport implements AuthSessionPort {
     if (transport === 'cookie' && typeof BroadcastChannel !== 'undefined') {
       this.channel = new BroadcastChannel(AUTH_CHANNEL);
       this.channel.onmessage = (event: MessageEvent) => {
-        const message = event.data as { type?: string; token?: string } | null;
+        const message = event.data as {
+          type?: string;
+          token?: string;
+          memberId?: string;
+        } | null;
+        if (message?.type === 'session') {
+          if (this.hasSession()) {
+            this.endLocalSession();
+            this.sessionSwitchListener?.();
+          }
+          return;
+        }
         if (message?.type === 'token' && message.token) {
-          this.setTokens(message.token, null, 'refresh');
+          if (!this.hasSession()) return;
+          if (message.memberId !== undefined && message.memberId !== this.sessionMemberId) {
+            this.endLocalSession();
+            return;
+          }
+          this.setTokens(message.token, null, 'refresh', message.memberId);
         } else if (message?.type === 'signout') {
+          if (!this.hasSession()) return;
+          if (message.memberId !== undefined && message.memberId !== this.sessionMemberId) {
+            return;
+          }
           this.setTokens(null, null);
           this.notifySessionEnded();
         }
@@ -281,85 +265,13 @@ export class ApiTransport implements AuthSessionPort {
     return this.transport === 'cookie';
   }
 
-  /**
-   * Reads the API's enforced refresh policy exactly once per page load. A
-   * failure is surfaced to the caller instead of falling back to body tokens,
-   * because guessing would leave a cookie deployment silently signed out.
-   */
   private async resolveTransport(): Promise<RefreshTransport> {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), REFRESH_TIMEOUT_MS);
     try {
-      const res = await this.fetchApi(TRANSPORT_CAPABILITY_PATH, {
-        method: 'GET',
-        // Discovery itself must not require Access-Control-Allow-Credentials:
-        // the API answers this from its own flag, so a mismatch can be read and
-        // reported instead of a generic CORS failure.
-        credentials: 'omit',
-        cache: 'no-store',
-        headers: { Accept: 'application/json' },
-        signal: controller.signal,
+      const transport = await resolveRefreshTransport({
+        apiBase: API_BASE,
+        timeoutMs: REFRESH_TIMEOUT_MS,
+        fetchApi: (path, init) => this.fetchApi(path, init),
       });
-      if (!res.ok) {
-        throw new AuthTransportError(
-          'unavailable',
-          `The API's auth capability check returned HTTP ${res.status}; sign-in is blocked rather than guessing where the refresh token lives.`
-        );
-      }
-      const json = asRecordOrNull(await res.json().catch(() => null));
-      const data = asRecordOrNull(json?.data);
-      const transport = parsedTransport(
-        typeof data?.refreshTransport === 'string' ? data.refreshTransport : undefined
-      );
-      if (!transport) {
-        throw new AuthTransportError(
-          'invalid-policy',
-          'The API returned an unusable refresh-transport capability; sign-in is blocked until its deployment is fixed.'
-        );
-      }
-
-      if (EXPECTED_TRANSPORT && EXPECTED_TRANSPORT !== transport) {
-        throw new AuthTransportError(
-          'mismatch',
-          `This web build expects ${EXPECTED_TRANSPORT} refresh, but the running API uses ${transport}. The deployment is mismatched; fix the API/web pair before signing in.`
-        );
-      }
-
-      if (transport === 'cookie') {
-        const cookie = asRecordOrNull(data?.cookie);
-        if (
-          !cookie ||
-          typeof cookie.name !== 'string' ||
-          !cookie.name ||
-          typeof cookie.path !== 'string' ||
-          !cookie.path.startsWith('/') ||
-          String(cookie.sameSite).toLowerCase() !== 'strict' ||
-          cookie.secure !== true ||
-          cookie.httpOnly !== true
-        ) {
-          throw new AuthTransportError(
-            'invalid-policy',
-            'The API advertises cookie refresh without the required SameSite=Strict, Secure, HttpOnly attributes; refusing to start a broken session.'
-          );
-        }
-
-        const sameOrigin =
-          typeof window !== 'undefined' && new URL(API_BASE).origin === window.location.origin;
-        const cors = asRecordOrNull(data?.cors);
-        if (cors?.credentials !== true) {
-          throw new AuthTransportError(
-            'cors',
-            'The API enforces cookie refresh but does not allow credentialed CORS; the browser would drop every refresh response. Enable credentials in CORS_ORIGIN or disable cookie mode.'
-          );
-        }
-        if (!sameOrigin && cors?.requestOriginAllowed !== true) {
-          throw new AuthTransportError(
-            'cors',
-            `The API does not allow the web origin ${window.location.origin} in CORS_ORIGIN; cookie-mode requests would be rejected by the browser.`
-          );
-        }
-      }
-
       this.transport = transport;
       this.transportError = null;
       this.applyTransportSetup(transport);
@@ -367,13 +279,8 @@ export class ApiTransport implements AuthSessionPort {
     } catch (error) {
       if (error instanceof AuthTransportError) {
         this.transportError = error.message;
-        throw error;
       }
-      const message = `Could not read the API auth capability at ${API_BASE}${TRANSPORT_CAPABILITY_PATH}: ${(error as Error).message}. Check the API origin and credentialed CORS before retrying.`;
-      this.transportError = message;
-      throw new AuthTransportError('unavailable', message);
-    } finally {
-      clearTimeout(timeout);
+      throw error;
     }
   }
 
@@ -399,54 +306,86 @@ export class ApiTransport implements AuthSessionPort {
     this.setTokens(token, token ? this.refreshToken : null);
   }
 
+  public getSessionGeneration(): number {
+    return this.sessionGeneration;
+  }
+
   public setTokens(
     accessToken: string | null,
     refreshToken: string | null,
-    reason: TokenChangeReason = 'session'
+    reason: TokenChangeReason = 'session',
+    memberId?: string | null
   ): void {
+    const boundary = accessToken === null || reason !== 'refresh';
+    if (boundary) this.sessionGeneration += 1;
+    if (accessToken === null) {
+      this.refreshController?.abort();
+      this.refreshController = null;
+      this.refreshPromise = null;
+      this.sessionMemberId = null;
+    } else if (reason === 'session') {
+      this.sessionMemberId = memberId ?? null;
+    } else if (memberId) {
+      this.sessionMemberId = memberId;
+    }
+
     this.token = accessToken;
     if (this.usesCookies()) {
-      // The refresh credential lives in an HttpOnly cookie; never mirror it in
-      // this object or in web storage. The access token is memory-only.
       this.refreshToken = null;
+      if (accessToken && reason === 'session') this.broadcast('session');
     } else {
       this.refreshToken = refreshToken;
       if (typeof window !== 'undefined') {
-        if (accessToken) localStorage.setItem(AUTH_ACCESS_KEY, accessToken);
-        else localStorage.removeItem(AUTH_ACCESS_KEY);
-        if (refreshToken) localStorage.setItem(REFRESH_KEY, refreshToken);
-        else localStorage.removeItem(REFRESH_KEY);
+        if (accessToken) {
+          if (reason === 'session') this.storageOwnerId = createStorageOwnerId();
+          const ownsStoredSession =
+            this.storageOwnerId !== null &&
+            (reason === 'session' ||
+              localStorage.getItem(SESSION_OWNER_KEY) === this.storageOwnerId);
+          if (ownsStoredSession) {
+            localStorage.setItem(AUTH_ACCESS_KEY, accessToken);
+            if (refreshToken) localStorage.setItem(REFRESH_KEY, refreshToken);
+            else localStorage.removeItem(REFRESH_KEY);
+            localStorage.setItem(SESSION_OWNER_KEY, this.storageOwnerId as string);
+          }
+        } else if (
+          this.storageOwnerId !== null &&
+          localStorage.getItem(SESSION_OWNER_KEY) === this.storageOwnerId
+        ) {
+          localStorage.removeItem(AUTH_ACCESS_KEY);
+          localStorage.removeItem(REFRESH_KEY);
+          localStorage.removeItem(SESSION_OWNER_KEY);
+        }
       }
+      if (accessToken === null) this.storageOwnerId = null;
     }
     this.tokenListener?.(accessToken, accessToken ? reason : 'signout');
   }
 
-  /**
-   * AppContext uses this to keep Socket.IO in sync. A refresh keeps the member
-   * rooms; a sign-in replaces them; clearing the token disconnects.
-   */
   public onTokenChange(
     listener: ((token: string | null, reason: TokenChangeReason) => void) | null
   ): void {
     this.tokenListener = listener;
   }
 
-  /**
-   * Tells a boot-time probe whether the last refresh failed because the API
-   * rejected the credential (401/403) or because it was temporarily unable to
-   * answer (5xx/429/network). The session must survive the latter.
-   */
   public isRefreshTemporarilyUnavailable(): boolean {
     return this.lastRefreshOutcome === 'temporary';
   }
 
-  /** One listener for a sibling tab ending this browser session. */
   public onSessionEnded(listener: (() => void) | null): void {
     this.sessionEndedListener = listener;
   }
 
+  public onSessionSwitch(listener: (() => void) | null): void {
+    this.sessionSwitchListener = listener;
+  }
+
   private onStorageCredentialRemoved = (event: StorageEvent): void => {
     if (event.key !== AUTH_ACCESS_KEY || event.newValue !== null) return;
+    const storedOwner = localStorage.getItem(SESSION_OWNER_KEY);
+    const ownerMatches = this.storageOwnerId !== null && storedOwner === this.storageOwnerId;
+    const tokenMatches = event.oldValue ? event.oldValue === this.token : ownerMatches;
+    if (!tokenMatches) return;
     this.setTokens(null, null);
     this.notifySessionEnded();
   };
@@ -455,13 +394,15 @@ export class ApiTransport implements AuthSessionPort {
     this.sessionEndedListener?.();
   }
 
-  /**
-   * Clear the local session and tell sibling tabs. In body mode the storage
-   * removal is the signal; in cookie mode the channel carries it.
-   */
-  public clearSession(): void {
+  private endLocalSession(): void {
     this.setTokens(null, null);
-    this.broadcast('signout');
+    this.notifySessionEnded();
+  }
+
+  public clearSession(): void {
+    const memberId = this.sessionMemberId;
+    this.setTokens(null, null);
+    this.broadcast('signout', memberId);
   }
 
   private getHeaders(withBody: boolean): Record<string, string> {
@@ -471,11 +412,6 @@ export class ApiTransport implements AuthSessionPort {
     return headers;
   }
 
-  /**
-   * Exchanges the refresh token for a new pair. Single-flight and silent: a
-   * failure clears the session so the UI can show the signed-out state instead
-   * of retrying forever.
-   */
   private async refreshAccess(): Promise<boolean> {
     this.lastRefreshOutcome = null;
     const transport = await this.ensureTransport();
@@ -485,95 +421,119 @@ export class ApiTransport implements AuthSessionPort {
 
     const refreshToken = this.refreshToken;
     const tokenBeforeWait = this.token;
-    this.refreshPromise = this.withRefreshLock(async () => {
+    const startGeneration = this.sessionGeneration;
+    const promise = this.withRefreshLock(async () => {
+      if (this.sessionGeneration !== startGeneration) return false;
+      if (this.token && this.token !== tokenBeforeWait) {
+        this.lastRefreshOutcome = 'success';
+        return true;
+      }
+      const controller = new AbortController();
+      this.refreshController = controller;
+      const timeout = setTimeout(() => controller.abort(), REFRESH_TIMEOUT_MS);
       try {
-        // Another tab may have completed a refresh while this one waited for
-        // the lock. Adopt its token instead of rotating the token the server
-        // just issued for the same browser session.
-        if (this.token && this.token !== tokenBeforeWait) return true;
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), REFRESH_TIMEOUT_MS);
-        try {
-          const res = await this.fetchApi('/auth/refresh', {
-            method: 'POST',
-            credentials: cookieMode ? 'include' : 'same-origin',
-            headers: cookieMode
-              ? { 'X-Requested-With': 'fetch' }
-              : { 'Content-Type': 'application/json' },
-            signal: controller.signal,
-            ...(cookieMode ? {} : { body: JSON.stringify({ refreshToken }) }),
-          });
-          if (!res.ok) {
-            // Only an explicit rejection kills the credential. A 5xx or 429 is
-            // temporary; clearing here signed the member out on an API blip.
-            this.lastRefreshOutcome =
-              res.status === 401 || res.status === 403 ? 'rejected' : 'temporary';
-            if (this.lastRefreshOutcome === 'rejected') this.setTokens(null, null);
-            return false;
+        const res = await this.fetchApi('/auth/refresh', {
+          method: 'POST',
+          credentials: cookieMode ? 'include' : 'same-origin',
+          headers: cookieMode
+            ? { 'X-Requested-With': 'fetch' }
+            : { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          ...(cookieMode ? {} : { body: JSON.stringify({ refreshToken }) }),
+        });
+        if (this.sessionGeneration !== startGeneration) return false;
+        if (!res.ok) {
+          this.lastRefreshOutcome =
+            res.status === 401 || res.status === 403 ? 'rejected' : 'temporary';
+          if (this.lastRefreshOutcome === 'rejected') {
+            const hadSession = Boolean(
+              this.token || this.refreshToken || this.sessionMemberId
+            );
+            if (hadSession) {
+              this.clearSession();
+              this.notifySessionEnded();
+            }
           }
-          const json = await readApiEnvelope(res);
-          const data = asRecordOrNull(json.data);
-          if (!json.success || typeof data?.token !== 'string' || !data.token) {
-            this.setTokens(null, null);
-            return false;
-          }
-          this.setTokens(
-            data.token,
-            typeof data.refreshToken === 'string' ? data.refreshToken : null,
-            'refresh'
-          );
-          this.lastRefreshOutcome = 'success';
-          this.isOnline = true;
-          this.broadcast('token');
-          return true;
-        } catch {
-          // Network failure or timeout: keep the session for the next attempt.
-          this.lastRefreshOutcome = 'temporary';
           return false;
-        } finally {
-          clearTimeout(timeout);
         }
+        const json = await readApiEnvelope(res);
+        if (this.sessionGeneration !== startGeneration) return false;
+        const data = asRecordOrNull(json.data);
+        const refreshedMember = asRecordOrNull(data?.user);
+        const refreshedMemberId =
+          typeof refreshedMember?.id === 'string' ? refreshedMember.id : null;
+        if (
+          refreshedMemberId &&
+          this.sessionMemberId &&
+          refreshedMemberId !== this.sessionMemberId
+        ) {
+          this.lastRefreshOutcome = 'rejected';
+          this.endLocalSession();
+          return false;
+        }
+        if (!json.success || typeof data?.token !== 'string' || !data.token) {
+          this.clearSession();
+          this.notifySessionEnded();
+          return false;
+        }
+        this.setTokens(
+          data.token,
+          typeof data.refreshToken === 'string' ? data.refreshToken : null,
+          'refresh',
+          refreshedMemberId
+        );
+        this.lastRefreshOutcome = 'success';
+        this.isOnline = true;
+        this.broadcast('token');
+        return true;
+      } catch {
+        if (this.sessionGeneration === startGeneration) {
+          this.lastRefreshOutcome = 'temporary';
+        }
+        return false;
       } finally {
-        this.refreshPromise = null;
+        clearTimeout(timeout);
+        if (this.refreshController === controller) this.refreshController = null;
       }
     });
-
-    return this.refreshPromise;
+    this.refreshPromise = promise;
+    const clearRefresh = (): void => {
+      if (this.refreshPromise === promise) this.refreshPromise = null;
+    };
+    promise.then(clearRefresh, clearRefresh);
+    return promise;
   }
 
-  /**
-   * Serialises rotation across tabs. The lock is an optimization: browsers
-   * without Web Locks fall through to the same request, and the server's
-   * grace window keeps that request from invalidating the shared cookie.
-   */
   private withRefreshLock(run: () => Promise<boolean>): Promise<boolean> {
     const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
     if (!this.usesCookies() || !locks) return run();
-    // The DOM lib models a promise-returning callback as Promise<Promise<T>>,
-    // while Web Locks unwraps it at runtime. The cast restores the real shape.
     return locks.request(REFRESH_LOCK, run) as unknown as Promise<boolean>;
   }
 
-  /** Best-effort fan-out; a browser without BroadcastChannel simply skips it. */
-  private broadcast(type: 'token' | 'signout'): void {
+  private broadcast(
+    type: 'token' | 'signout' | 'session',
+    memberId: string | null = this.sessionMemberId
+  ): void {
     if (!this.channel) return;
-    this.channel.postMessage(type === 'token' ? { type, token: this.token } : { type });
+    if (type === 'signout') {
+      this.channel.postMessage(memberId ? { type, memberId } : { type });
+      return;
+    }
+    this.channel.postMessage({
+      type,
+      token: this.token,
+      ...(memberId ? { memberId } : {}),
+    });
   }
 
   private async fetchApi(path: string, init: RequestInit): Promise<Response> {
     try {
       const response = await fetch(`${API_BASE}${path}`, init);
-      // Any HTTP answer proves the network is up, but only a 2xx is fresh data.
-      // A 500 or 429 must not hide a "may be out of date" notice while the page
-      // still holds pre-outage rows.
       this.updateConnection(true, response.ok);
-      // Every API call, including auth calls that bypass `request`, reports
-      // its own rate window here. Otherwise a 429 on forgot/reset would still
-      // render as a generic send failure.
       if (response.status === 429) {
-        this.reportRateLimit(path, response.headers.get('retry-after'));
+        this.rateLimits.report(path, response.headers.get('retry-after'));
       } else if (response.ok) {
-        this.clearRateLimit(path);
+        this.rateLimits.clear(path);
       }
       return response;
     } catch (error) {
@@ -591,25 +551,18 @@ export class ApiTransport implements AuthSessionPort {
     const cookieMode = transport === 'cookie';
     const auth = options.auth !== false;
     if (auth && !this.token && !this.refreshToken && !cookieMode) {
-      // No credentials at all: skip the round trip, callers handle the 401.
-      // Cookie mode cannot know from JavaScript whether the cookie exists; the
-      // boot-time refresh is the probe.
       return new Response(JSON.stringify({ success: false, message: 'Not signed in' }), {
         status: 401,
         headers: { 'Content-Type': 'application/json' },
       });
     }
 
+    const requestGeneration = this.sessionGeneration;
     const response = await this.fetchApi(path, {
       ...init,
-      // Cookie mode must accept the clearing Set-Cookie on account deletion
-      // and any other auth-adjacent response. Legacy mode keeps the browser
-      // default and never sends a credential the body-token flow does not need.
       credentials: init.credentials ?? (cookieMode ? 'include' : 'same-origin'),
       headers: {
         ...this.getHeaders(init.body !== undefined),
-        // Internal callers pass a plain record; keep it a record so the test
-        // seams and the wire keep reading `init.headers.Authorization`.
         ...(init.headers as Record<string, string> | undefined),
       },
     });
@@ -618,19 +571,18 @@ export class ApiTransport implements AuthSessionPort {
       response.status === 401 &&
       auth &&
       options.retry !== false &&
-      (cookieMode || this.refreshToken)
+      (cookieMode || this.refreshToken) &&
+      this.sessionGeneration === requestGeneration
     ) {
       const refreshed = await this.refreshAccess();
-      if (refreshed) return this.request(path, init, { ...options, retry: false });
+      if (refreshed && this.sessionGeneration === requestGeneration) {
+        return this.request(path, init, { ...options, retry: false });
+      }
     }
 
     return response;
   }
 
-  /**
-   * Hand the auth domain narrow closures instead of making these internals
-   * public. The transport still owns exactly one HTTP path and one refresh.
-   */
   protected getAuthInternals(): AuthTransportInternals {
     return {
       ensureTransport: () => this.ensureTransport(),
@@ -641,21 +593,11 @@ export class ApiTransport implements AuthSessionPort {
   }
 }
 
-function parseRetryAfter(value: string | null, now = Date.now()): number {
-  const clamp = (seconds: number) =>
-    Math.min(MAX_RETRY_AFTER_SECONDS, Math.max(1, Math.ceil(seconds)));
-  if (!value) return DEFAULT_RETRY_AFTER_SECONDS;
-  const seconds = Number(value);
-  if (Number.isFinite(seconds) && seconds >= 0) return clamp(seconds);
-  const at = Date.parse(value);
-  if (Number.isFinite(at)) return clamp((at - now) / 1000);
-  return DEFAULT_RETRY_AFTER_SECONDS;
-}
+let storageOwnerSequence = 0;
 
-function parsedTransport(value: string | undefined): RefreshTransport | null {
-  const normalized = (value || '').trim().toLowerCase();
-  if (normalized === 'cookie' || normalized === 'body') return normalized;
-  return null;
+function createStorageOwnerId(): string {
+  storageOwnerSequence += 1;
+  return `${Date.now().toString(36)}-${storageOwnerSequence}-${Math.random()
+    .toString(36)
+    .slice(2, 10)}`;
 }
-
-const EXPECTED_TRANSPORT = parsedTransport(process.env.NEXT_PUBLIC_AUTH_TRANSPORT_EXPECT);

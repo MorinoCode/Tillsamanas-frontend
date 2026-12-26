@@ -37,7 +37,7 @@ test('a member downloads their data and deletes the account from the profile', a
   expect(Array.isArray(exported.reports), 'the export has the reports family').toBe(true);
   expect(Array.isArray(exported.notifications), 'the export has the notifications family').toBe(true);
   expect(Array.isArray(exported.sessions), 'the export has the sessions family').toBe(true);
-  await expect(page.getByText('Your data file was downloaded.')).toBeVisible();
+  await expect(page.getByText('Your data file is ready.')).toBeVisible();
 
   // Deletion is refused for a wrong password, then accepted for the right one.
   await page.getByRole('button', { name: 'Delete my account', exact: true }).click();

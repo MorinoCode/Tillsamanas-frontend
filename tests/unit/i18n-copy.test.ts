@@ -15,14 +15,12 @@ type Finding = { file: string; line: number; chain: string };
 const FA_ONLY_FILES = new Set(['components/app/HomeClient.tsx']);
 
 /**
- * These five chains do not render interface copy. Two choose an icon or a CSS
- * class for right-to-left layout, one builds a URL prefix, and two show a
- * Persian-only flourish while `t.heroTitle` and `t.hostEvent` already cover
- * Swedish and English. Every other `fa`-first chain must name its `sv` branch.
+ * These three chains do not render interface copy. One builds a URL prefix and
+ * two show a Persian-only flourish while `t.heroTitle` and `t.hostEvent`
+ * already cover Swedish and English. Every other `fa`-first chain must name
+ * its `sv` branch.
  */
 const ALLOWED: { file: string; prefix: string }[] = [
-  { file: 'components/app/ChatTab.tsx', prefix: "lang === 'fa' ? <ArrowRight" },
-  { file: 'components/app/ChatTab.tsx', prefix: "lang === 'fa' ? 'rotate-180'" },
   { file: 'components/Hero.tsx', prefix: "lang === 'fa' ? ( <> دعوت" },
   { file: 'components/Navbar.tsx', prefix: "lang === 'fa' ? 'ایجاد ایونت'" },
   { file: 'lib/routes.ts', prefix: "lang === 'fa' ? '' :" },

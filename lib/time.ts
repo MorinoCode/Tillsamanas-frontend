@@ -33,6 +33,29 @@ export function formatEventDate(iso?: string | null, lang: Language = 'en'): str
   }).format(date);
 }
 
+/** Compact venue-local day for card stats: "12 Dec" / "۲۱ آذر" / "12 dec." */
+export function formatEventDay(iso?: string | null, lang: Language = 'en'): string {
+  const date = parse(iso);
+  if (!date) return '';
+  return new Intl.DateTimeFormat(LOCALE[lang], {
+    day: 'numeric',
+    month: 'short',
+    timeZone: TIME_ZONE,
+  }).format(date);
+}
+
+/** Venue-local 24-hour clock for card stats: "15:00" / "۱۵:۰۰". */
+export function formatEventTime(iso?: string | null, lang: Language = 'en'): string {
+  const date = parse(iso);
+  if (!date) return '';
+  return new Intl.DateTimeFormat(LOCALE[lang], {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    timeZone: TIME_ZONE,
+  }).format(date);
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function wallClockParts(formatter: Intl.DateTimeFormat, instant: number): Record<string, string> {

@@ -447,6 +447,34 @@ describe('ChatTab', () => {
     expect(document.querySelectorAll('img[src*="avatar-placeholder"]').length).toBeGreaterThan(0);
   });
 
+  it('renders off-host and malformed participant avatars unoptimized without crashing', () => {
+    render(
+      <ChatTab
+        conversations={[
+          {
+            ...conversation,
+            id: 'c-ext',
+            participant: { ...other, id: 'u3', avatarUrl: 'https://attacker.example/a.png' },
+          },
+          {
+            ...conversation,
+            id: 'c-bad',
+            participant: { ...other, id: 'u4', avatarUrl: 'not a url' },
+          },
+        ]}
+        activeConversationId="c-ext"
+        messages={messages}
+        onSelectConversation={vi.fn()}
+        onSendMessage={vi.fn()}
+        lang="en"
+      />
+    );
+    expect(
+      document.querySelector('img[src="https://attacker.example/a.png"]')
+    ).toBeInTheDocument();
+    expect(document.querySelector('img[src="not a url"]')).toBeInTheDocument();
+  });
+
   it('confirms a Persian block of an unblocked member', () => {
     const onBlock = vi.fn();
     vi.spyOn(window, 'confirm').mockReturnValue(true);
@@ -968,6 +996,32 @@ describe('NearbyTab', () => {
     expect(onPlan).toHaveBeenCalledWith(users[0]);
   });
 
+  it('labels the profile hover card controls for Persian and Swedish readers', () => {
+    const cases = [
+      ['fa', 'تأییدشده', 'دعوت به ایونت', 'پیشنهاد فیکا / قرار', 'مشاهده پروفایل Ali'],
+      ['sv', 'Verifierad', 'Bjud till evenemang', 'Föreslå en fika', 'Visa profilen för Ali'],
+    ] as const;
+    for (const [lang, verified, invite, plan, open] of cases) {
+      const onOpen = vi.fn();
+      const { unmount } = render(
+        <NearbyTab
+          users={[users[0]]}
+          onOpenUser={onOpen}
+          onInviteToEvent={vi.fn()}
+          onSuggestPlan={vi.fn()}
+          lang={lang}
+        />
+      );
+      const card = screen.getByTestId('nearby-card');
+      expect(within(card).getByText(verified)).toBeInTheDocument();
+      fireEvent.click(within(card).getByRole('button', { name: open }));
+      expect(onOpen).toHaveBeenCalledWith(users[0]);
+      expect(within(card).getByRole('button', { name: invite })).toBeEnabled();
+      expect(within(card).getByRole('button', { name: plan })).toBeEnabled();
+      unmount();
+    }
+  });
+
   it('renders the Persian and Swedish empty variants', () => {
     const { rerender } = render(
       <NearbyTab
@@ -1002,6 +1056,17 @@ describe('NearbyTab', () => {
       />
     );
     expect(screen.getByText('Din stad är inte angiven. Välj din stad i profilen för att se personer i närheten.')).toBeInTheDocument();
+    rerender(
+      <NearbyTab
+        users={[]}
+        onOpenUser={vi.fn()}
+        onInviteToEvent={vi.fn()}
+        onSuggestPlan={vi.fn()}
+        locationUnknown={false}
+        lang="sv"
+      />
+    );
+    expect(screen.getByText('Ingen i närheten just nu.')).toBeInTheDocument();
   });
 
   it('renders members without avatars or interest arrays', () => {
@@ -1054,5 +1119,23 @@ describe('MobileNav', () => {
     const profile = await screen.findByRole('link', { name: /Profile/ });
     expect(profile).toHaveAttribute('aria-current', 'page');
     expect(profile.querySelector('img')).toBeInTheDocument();
+  });
+
+  it('caps large badges at 99+ and falls back to the user icon without an avatar', async () => {
+    stubMemberBoundary({
+      user: { ...member, avatarUrl: '' },
+      invites: {
+        received: Array.from({ length: 120 }, (_, index) => ({
+          ...pendingEvent,
+          id: `pending-${index}`,
+        })),
+        sent: [],
+      },
+    });
+    await renderWithApp(<MobileNav />, { pathname: '/en/events' });
+    const nav = await screen.findByRole('navigation', { name: /main navigation/i });
+    expect(within(nav).getByRole('link', { name: /Invites/ })).toHaveTextContent('99+');
+    const profile = within(nav).getByRole('link', { name: /Profile/ });
+    expect(profile.querySelector('img')).toBeNull();
   });
 });

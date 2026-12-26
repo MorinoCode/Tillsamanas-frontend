@@ -24,6 +24,7 @@ import { ResetPasswordView } from '@/components/auth/ResetPasswordView';
 import { VerifyEmailView } from '@/components/auth/VerifyEmailView';
 import { EmailChangeView } from '@/components/auth/EmailChangeView';
 import { LandingClient } from '@/components/app/LandingClient';
+import { JsonLd } from '@/components/JsonLd';
 import { makeEvent, renderWithApp, setPathname } from './support/harness';
 import { stubGuestBoundary } from './support/boundaries';
 import { member } from './support/harness';
@@ -573,15 +574,25 @@ describe('localized pages', () => {
     const fallback = await landingMetadata({ params: Promise.resolve({ locale: 'de' }) });
     expect(fallback.title).toBeTruthy();
 
-    const landing = (await LocaleLandingPage({
+    const landingResponse = (await LocaleLandingPage({
       params: Promise.resolve({ locale: 'en' }),
-    })) as React.ReactElement<{ lang: string }>;
-    expect(landing.type).toBe(LandingClient);
-    expect(landing.props.lang).toBe('en');
-    const invalid = (await LocaleLandingPage({
-      params: Promise.resolve({ locale: 'de' }),
-    })) as React.ReactElement;
-    expect(invalid.type).toBe(LandingClient);
+    })) as React.ReactElement<{ children: React.ReactNode }>;
+    const landingChildren = React.Children.toArray(landingResponse.props.children);
+    const landing = landingChildren.find(
+      (child): child is React.ReactElement<{ lang: string }> =>
+        React.isValidElement(child) && child.type === LandingClient
+    );
+    expect(landing?.props.lang).toBe('en');
+    expect(
+      landingChildren.some((child) => React.isValidElement(child) && child.type === JsonLd)
+    ).toBe(true);
+
+    vi.mocked(notFound).mockImplementation(() => {
+      throw new Error('NEXT_NOT_FOUND');
+    });
+    await expect(
+      LocaleLandingPage({ params: Promise.resolve({ locale: 'de' }) })
+    ).rejects.toThrow('NEXT_NOT_FOUND');
   });
 
   it('resolves every localized auth route and app route', async () => {

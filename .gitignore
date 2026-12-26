@@ -16,6 +16,9 @@ blob-report/
 .env
 .env.*
 !.env.example
+*.jks
+*.keystore
+keystore.properties
 
 # logs and OS files
 *.log

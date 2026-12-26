@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type MutableRefObject } from 'react';
 import type { User } from '@/lib/types';
 import { api } from '@/lib/api';
 
@@ -9,7 +9,7 @@ export interface NearbyResult {
   locationUnknown: boolean;
 }
 
-export function useNearby() {
+export function useNearby(sessionEpochRef: MutableRefObject<number>) {
   const [nearbyUsers, setNearbyUsers] = useState<User[]>([]);
   const [locationUnknown, setLocationUnknown] = useState(false);
   const [nearbyError, setNearbyError] = useState(false);
@@ -27,8 +27,13 @@ export function useNearby() {
   // City is the only persisted onboarding signal. Refreshing after it changes
   // keeps the radar honest instead of showing the pre-onboarding state.
   const refreshNearby = useCallback(async () => {
-    applyNearby(await api.getNearbyUsers());
-  }, [applyNearby]);
+    const epoch = sessionEpochRef.current;
+    const result = await api.getNearbyUsers();
+    // A sign-out or account switch owns the radar now; a late answer from the
+    // previous member's session must not write into the guest state.
+    if (epoch !== sessionEpochRef.current) return;
+    applyNearby(result);
+  }, [applyNearby, sessionEpochRef]);
 
   const resetNearby = useCallback(() => {
     setNearbyUsers([]);

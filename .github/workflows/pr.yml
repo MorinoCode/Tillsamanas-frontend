@@ -86,3 +86,24 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm run test:authorization
+
+  icons-mirror:
+    name: Icon mirror and catalogue
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: MorinoCode/Tillsamanas-admin
+          ref: main
+          path: admin
+      - name: Compare the shared icon folder and integrity test
+        run: |
+          diff -rq components/icons admin/components/icons
+          cmp tests/unit/icons.test.tsx admin/tests/unit/icons.test.tsx
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Check the generated README catalogue
+        run: node scripts/icons-readme.mjs --check

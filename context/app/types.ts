@@ -85,6 +85,8 @@ export interface AppContextType {
   ) => Promise<'success' | 'expired' | 'outdated' | 'failed'>;
   /** Reset the local session after the account was erased. */
   handleSessionEnded: () => void;
+  /** Monotonic session boundary, used to drop responses from a previous session. */
+  getSessionEpoch?: () => number;
   handleBlockUser: (userId: string, blocked: boolean) => Promise<boolean>;
   handleReport: (input: {
     targetType: 'PROFILE' | 'MESSAGE' | 'EVENT';
@@ -111,6 +113,8 @@ export interface AppContextType {
 
   // Modal openers
   openAuthModal: (mode?: 'login' | 'register') => void;
+  /** The event currently shown in the detail modal, if any. */
+  selectedEvent: EventItem | null;
   openEventDetail: (event: EventItem) => void;
   /** Open the event behind a chat thread, even when it is not in the feed. */
   openEventById: (eventId: string) => void;

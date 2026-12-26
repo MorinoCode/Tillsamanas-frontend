@@ -25,8 +25,8 @@
 
 .stage {
   position: sticky;
-  top: 64px;
-  height: calc(100svh - 64px);
+  top: calc(64px + env(safe-area-inset-top));
+  height: calc(100svh - 64px - env(safe-area-inset-top));
   width: 100%;
   overflow: hidden;
   background: var(--h-stage-bg);
@@ -43,6 +43,13 @@
   inset: 0;
   pointer-events: none;
   visibility: hidden;
+}
+
+/* The opening headline is the landing's LCP element: show it in the server
+   HTML and CSS so it paints with the first frame instead of waiting for
+   hydration. The effect takes over visibility and line offsets on scroll. */
+.sayFirst {
+  visibility: visible;
 }
 
 .ln {

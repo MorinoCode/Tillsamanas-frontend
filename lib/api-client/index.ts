@@ -14,7 +14,7 @@ export {
   readApiJson,
 } from './errors';
 export { ApiShapeError, readApiEnvelope } from './parse';
-export type { AuthFailure, RegisterParams } from './auth';
+export type { AuthAttemptOptions, AuthFailure, RegisterParams } from './auth';
 export type { ApiErrorCode, AuthTransportCode } from './errors';
 export type {
   CreateEventPayload,

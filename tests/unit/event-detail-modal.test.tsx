@@ -74,6 +74,81 @@ function props(overrides: Partial<React.ComponentProps<typeof EventDetailModal>>
 }
 
 describe('EventDetailModal', () => {
+  it('shows the compact share row to guests, attendees and hosts for upcoming public events', () => {
+    const shown = render(<EventDetailModal {...props()} />);
+    const share = screen.getByRole('region', { name: 'Share this event' });
+    expect(
+      within(share).getByText('Share the event link with friends or in a group chat.')
+    ).toBeInTheDocument();
+    expect(within(share).getByRole('button', { name: 'Copy link' })).toBeInTheDocument();
+    expect(within(share).getByRole('button', { name: 'Copy caption' })).toBeInTheDocument();
+    expect(within(share).getByRole('link', { name: 'Telegram' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('https://t.me/share/url?')
+    );
+    expect(within(share).getByRole('link', { name: 'WhatsApp' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('https://wa.me/?text=')
+    );
+    expect(within(share).getByRole('link', { name: 'Phone' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('sms:?body=')
+    );
+    shown.unmount();
+
+    const attendee = render(
+      <EventDetailModal {...props({ event: makeEvent({ isHost: false, hostName: 'Host' }) })} />
+    );
+    expect(screen.getByRole('region', { name: 'Share this event' })).toBeInTheDocument();
+    attendee.unmount();
+
+    const guest = render(
+      <EventDetailModal
+        {...props({
+          viewerIsAuthenticated: false,
+          event: makeEvent({ isHost: false, hostName: 'Host' }),
+        })}
+      />
+    );
+    const guestShare = screen.getByRole('region', { name: 'Share this event' });
+    expect(within(guestShare).getByRole('button', { name: 'Copy link' })).toBeInTheDocument();
+    expect(within(guestShare).getByRole('link', { name: 'Telegram' })).toBeInTheDocument();
+    guest.unmount();
+
+    const persian = render(<EventDetailModal {...props({ viewerIsAuthenticated: false, lang: 'fa' })} />);
+    const persianShare = screen.getByRole('region', { name: 'اشتراک‌گذاری این ایونت' });
+    expect(within(persianShare).getByRole('link', { name: 'تلگرام' })).toBeInTheDocument();
+    expect(within(persianShare).getByRole('link', { name: 'واتس‌اپ' })).toBeInTheDocument();
+    expect(within(persianShare).getByRole('link', { name: 'پیامک' })).toBeInTheDocument();
+    persian.unmount();
+  });
+
+  it('hides the share row for cancelled, ended, demo and invite-only events', () => {
+    const hiddenEvents = [
+      { cancelledAt: '2026-12-20T09:00:00.000Z' },
+      {
+        startsAt: new Date(Date.now() - 7_200_000).toISOString(),
+        endsAt: new Date(Date.now() - 3_600_000).toISOString(),
+      },
+      { isDemo: true },
+      { joinPolicy: 'INVITE_ONLY' as const },
+    ];
+    for (const patch of hiddenEvents) {
+      for (const viewerIsAuthenticated of [true, false]) {
+        const view = render(
+          <EventDetailModal
+            {...props({
+              viewerIsAuthenticated,
+              event: makeEvent({ ...patch, isHost: viewerIsAuthenticated, hostName: 'Host' }),
+            })}
+          />
+        );
+        expect(screen.queryByRole('region', { name: 'Share this event' })).toBeNull();
+        view.unmount();
+      }
+    }
+  });
+
   it('renders host guest context and approves/declines attendees', async () => {
     const onDecideAttendee = vi.fn().mockResolvedValue(true);
     const onOpenUser = vi.fn();
@@ -167,9 +242,20 @@ describe('EventDetailModal', () => {
     });
     render(<EventDetailModal {...props({ onCancel })} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add to calendar (ICS)' }));
-    await waitFor(() => expect(api.downloadEventCalendar).toHaveBeenCalledWith('e1'));
-    expect(URL.createObjectURL).toHaveBeenCalled();
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Add to calendar (ICS)' }));
+      await act(async () => {});
+      expect(api.downloadEventCalendar).toHaveBeenCalledWith('e1', 'en');
+      expect(URL.createObjectURL).toHaveBeenCalled();
+      expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:ics');
+    } finally {
+      vi.useRealTimers();
+    }
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel event' }));
     expect(onCancel).toHaveBeenCalledWith('e1');

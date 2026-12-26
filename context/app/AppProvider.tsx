@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { DICTIONARY } from '@/lib/i18n';
 import { localeFromPathname } from '@/lib/routes';
 import { api } from '@/lib/api';
+import { socketService } from '@/lib/socket';
 import { activeThreadToReopen } from '@/lib/chatState';
 import { Toast } from '@/components/ui/Toast';
 import { OnboardingSteps } from '@/components/app/onboarding/OnboardingSteps';
@@ -61,6 +62,9 @@ export const AppProvider: FC<AppProviderProps> = ({ children, initialEvents }) =
   const currentUserIdRef = useRef<string>(GUEST_USER.id);
   const pathnameRef = useRef<string>(pathname);
   const langRef = useRef(lang);
+  // Incremented on every sign-in and sign-out. A late response from the
+  // previous session must not write into the next one.
+  const sessionEpochRef = useRef(0);
 
   useEffect(() => {
     pathnameRef.current = pathname;
@@ -87,9 +91,10 @@ export const AppProvider: FC<AppProviderProps> = ({ children, initialEvents }) =
     addToast,
     setInvites: inviteState.setInvites,
     setInvitesError: inviteState.setInvitesError,
+    sessionEpochRef,
   });
-  const nearby = useNearby();
-  const notifications = useNotifications();
+  const nearby = useNearby(sessionEpochRef);
+  const notifications = useNotifications(sessionEpochRef);
 
   const session = useSession({
     initialEvents,
@@ -121,18 +126,41 @@ export const AppProvider: FC<AppProviderProps> = ({ children, initialEvents }) =
       refreshNotifications: notifications.refreshNotifications,
     },
     modals: modalSetters,
+    sessionEpochRef,
   });
 
   const handleSessionEndedRef = useRef(session.handleSessionEnded);
   handleSessionEndedRef.current = session.handleSessionEnded;
+  const handleSessionSwitchedRef = useRef(session.handleSessionSwitched);
+  handleSessionSwitchedRef.current = session.handleSessionSwitched;
 
   // One signal for both transports: a sibling cookie tab broadcasts, and a
   // sibling body-token tab removes the shared storage key. Reset this tab to
   // guest without a second logout request, or a stale host card keeps private
-  // data visible.
+  // data visible. A cookie account switch then re-bootstraps from the shared
+  // cookie so the tab shows the new member instead of staying a guest.
   useEffect(() => {
     api.onSessionEnded(() => handleSessionEndedRef.current());
-    return () => api.onSessionEnded(null);
+    api.onSessionSwitch(() => {
+      void handleSessionSwitchedRef.current();
+    });
+    return () => {
+      api.onSessionEnded(null);
+      api.onSessionSwitch(null);
+    };
+  }, []);
+
+  // The server closed this tab's socket because the session was revoked or
+  // expired. A cheap no-retry probe decides whether the session is really gone;
+  // only then does the tab drop its signed-in UI and cached private data.
+  useEffect(() => {
+    socketService.setServerDisconnectHandler(() => {
+      const epoch = sessionEpochRef.current;
+      void api.revalidateSession().then((alive) => {
+        if (!alive && epoch === sessionEpochRef.current) handleSessionEndedRef.current();
+      });
+    });
+    return () => socketService.setServerDisconnectHandler(null);
   }, []);
 
   useEffect(() => {
@@ -144,6 +172,7 @@ export const AppProvider: FC<AppProviderProps> = ({ children, initialEvents }) =
     isAuthenticated: session.isAuthenticated,
     addToast,
     toastText,
+    sessionEpochRef,
   });
 
   const events = useEventActions({
@@ -155,6 +184,7 @@ export const AppProvider: FC<AppProviderProps> = ({ children, initialEvents }) =
     addToast,
     toastText,
     requestSignIn: modalState.requestSignIn,
+    sessionEpochRef,
   });
 
   const appOpeners = useAppOpeners({
@@ -175,6 +205,7 @@ export const AppProvider: FC<AppProviderProps> = ({ children, initialEvents }) =
     toastText,
     refreshNearby: nearby.refreshNearby,
     completeOnboarding: session.completeOnboarding,
+    sessionEpochRef,
   });
 
   const invites = useInviteActions({
@@ -196,6 +227,8 @@ export const AppProvider: FC<AppProviderProps> = ({ children, initialEvents }) =
     toastText,
     applyConversations: chat.applyConversations,
     selectConversation: chat.selectConversation,
+    sessionEpochRef,
+    feedRefreshIdRef: eventState.feedRefreshIdRef,
   });
 
   const safety = useSafetyActions({
@@ -209,6 +242,8 @@ export const AppProvider: FC<AppProviderProps> = ({ children, initialEvents }) =
     setSelectedUser: modalSetters.setSelectedUser,
     setSelectedEvent: eventState.setSelectedEvent,
     refreshNearby: nearby.refreshNearby,
+    sessionEpochRef,
+    feedRefreshIdRef: eventState.feedRefreshIdRef,
   });
 
   // Re-entering the chat route is a read event for the thread that stayed
@@ -225,7 +260,12 @@ export const AppProvider: FC<AppProviderProps> = ({ children, initialEvents }) =
     const becameAuthenticated = !wasAuthenticatedRef.current && session.isAuthenticated;
     wasAuthenticatedRef.current = session.isAuthenticated;
     if (!becameAuthenticated || !selectedEventId) return;
+    const epoch = sessionEpochRef.current;
+    const request = ++eventState.eventOpenRequest.current;
     void api.getEventById(selectedEventId).then((fresh) => {
+      if (epoch !== sessionEpochRef.current || request !== eventState.eventOpenRequest.current) {
+        return;
+      }
       if (!fresh) {
         addToast(
           toastText(
@@ -239,7 +279,15 @@ export const AppProvider: FC<AppProviderProps> = ({ children, initialEvents }) =
       }
       setSelectedEvent((current) => mergeSelectedEvent(current, fresh));
     });
-  }, [session.isAuthenticated, selectedEventId, setSelectedEvent, addToast, toastText]);
+  }, [
+    session.isAuthenticated,
+    selectedEventId,
+    setSelectedEvent,
+    addToast,
+    toastText,
+    sessionEpochRef,
+    eventState.eventOpenRequest,
+  ]);
 
   const chatActiveConvId = chat.activeConvId;
   const selectChatConversation = chat.selectConversation;
@@ -266,10 +314,17 @@ export const AppProvider: FC<AppProviderProps> = ({ children, initialEvents }) =
     const openEvent = eventState.selectedEvent;
 
     if (openEvent) {
+      const epoch = sessionEpochRef.current;
       const request = ++eventState.eventOpenRequest.current;
       jobs.push(
         api.getEventById(openEvent.id).then((fresh) => {
-          if (!fresh || request !== eventState.eventOpenRequest.current) return;
+          if (
+            !fresh ||
+            epoch !== sessionEpochRef.current ||
+            request !== eventState.eventOpenRequest.current
+          ) {
+            return;
+          }
           eventState.setSelectedEvent((current) => mergeSelectedEvent(current, fresh));
         })
       );
@@ -380,6 +435,7 @@ export const AppProvider: FC<AppProviderProps> = ({ children, initialEvents }) =
     handleLogoutAll: session.handleLogoutAll,
     handleAcceptGuidelines: session.handleAcceptGuidelines,
     handleSessionEnded: session.handleSessionEnded,
+    getSessionEpoch: () => sessionEpochRef.current,
     handleBlockUser: safety.handleBlockUser,
     handleReport: safety.handleReport,
     markNotificationRead: notifications.markNotificationRead,
@@ -388,6 +444,7 @@ export const AppProvider: FC<AppProviderProps> = ({ children, initialEvents }) =
     isOnboarding: session.isOnboarding,
     completeOnboarding: session.completeOnboarding,
     openAuthModal: modalState.openAuthModal,
+    selectedEvent: eventState.selectedEvent,
     openEventDetail: openers.openEventDetail,
     openEventById: openers.openEventById,
     openCreateEvent: appOpeners.openCreateEvent,
@@ -453,7 +510,12 @@ export const AppProvider: FC<AppProviderProps> = ({ children, initialEvents }) =
           className="fixed inset-0 z-[70] overflow-y-auto bg-paper"
         >
           <div className="flex min-h-full items-center justify-center px-4 py-12">
-            <OnboardingSteps lang={lang} onComplete={profile.handleOnboardingComplete} />
+            <OnboardingSteps
+              lang={lang}
+              user={session.currentUser}
+              onComplete={profile.handleOnboardingComplete}
+              onSignOut={session.handleLogout}
+            />
           </div>
         </div>
       )}

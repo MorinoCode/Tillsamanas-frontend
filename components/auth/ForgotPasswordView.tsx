@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Mail, ArrowRight, ArrowLeft, RefreshCw, CheckCircle } from 'lucide-react';
+import { Mail, ArrowRight, RefreshCw, CheckCircle } from '@/components/icons';
 import { useApp } from '@/context/AppContext';
 import { api } from '@/lib/api';
 import { isValidEmail } from '@/lib/email';
@@ -59,7 +59,6 @@ const COPY: Record<Language, {
 export function ForgotPasswordView() {
   const { lang, t } = useApp();
   const copy = COPY[lang];
-  const isRtl = lang === 'fa';
   const [email, setEmail] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -137,7 +136,7 @@ export function ForgotPasswordView() {
               ) : (
                 <>
                   <span>{copy.submit}</span>
-                  {isRtl ? <ArrowLeft className="w-4 h-4" aria-hidden="true" /> : <ArrowRight className="w-4 h-4" aria-hidden="true" />}
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
                 </>
               )}
             </button>
