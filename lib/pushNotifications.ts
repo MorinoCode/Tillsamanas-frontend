@@ -36,6 +36,32 @@ export async function getWebPushStatus(): Promise<
   }
 }
 
+async function saveSubscription(sub: PushSubscription): Promise<boolean> {
+  const json = sub.toJSON();
+  if (!json.endpoint) return false;
+  return api.subscribePush({
+    platform: 'web',
+    endpoint: json.endpoint,
+    p256dh: json.keys?.p256dh,
+    auth: json.keys?.auth,
+  });
+}
+
+/**
+ * Registers this browser again if it is still subscribed: the server drops
+ * every subscription of a member whose password changed or a session ended.
+ */
+export async function syncWebPushSubscription(): Promise<void> {
+  if (!isWebPushSupported()) return;
+  try {
+    const registration = await navigator.serviceWorker.getRegistration('/sw.js');
+    const sub = await registration?.pushManager.getSubscription();
+    if (sub) await saveSubscription(sub);
+  } catch {
+    // The next load tries again.
+  }
+}
+
 export async function enableWebPushNotifications(): Promise<{
   ok: boolean;
   reason?: 'unsupported' | 'denied' | 'unconfigured' | 'failed';
@@ -63,17 +89,24 @@ export async function enableWebPushNotifications(): Promise<{
         userVisibleOnly: true,
         applicationServerKey: urlBase64ToUint8Array(keyInfo.publicKey) as unknown as ArrayBuffer,
       }));
-    const json = sub.toJSON();
-    if (!json.endpoint) return { ok: false, reason: 'failed' };
-    const saved = await api.subscribePush({
-      platform: 'web',
-      endpoint: json.endpoint,
-      p256dh: json.keys?.p256dh,
-      auth: json.keys?.auth,
-    });
-    return saved ? { ok: true } : { ok: false, reason: 'failed' };
+    return (await saveSubscription(sub)) ? { ok: true } : { ok: false, reason: 'failed' };
   } catch {
     return { ok: false, reason: 'failed' };
+  }
+}
+
+/**
+ * Drops this browser's subscription when its member signs out, so the next
+ * person on the device never sees their notifications. The session is already
+ * gone, so the server removes its row when the push service answers 410.
+ */
+export async function forgetWebPushSubscription(): Promise<void> {
+  if (!isWebPushSupported()) return;
+  try {
+    const registration = await navigator.serviceWorker.getRegistration('/sw.js');
+    await (await registration?.pushManager.getSubscription())?.unsubscribe();
+  } catch {
+    // Signing out already succeeded; there is nothing for the member to do.
   }
 }
 

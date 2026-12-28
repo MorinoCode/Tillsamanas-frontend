@@ -362,4 +362,40 @@ describe('CreateEventModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(onClose).toHaveBeenCalled();
   });
+
+  it('starts a copy on the same weekday ahead and creates a new event', async () => {
+    const startsAt = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+    const onUpdate = vi.fn();
+    const { onCreate } = renderModal({
+      onUpdate,
+      template: makeEvent({
+        id: 'old',
+        title: 'Monthly fika',
+        city: 'Malmö',
+        category: 'EXCLUSIVE',
+        startsAt,
+        spotsLeft: 12,
+        privateVenue: 'Storgatan 1',
+      }),
+    });
+    expect(screen.getByRole('heading', { name: 'New event from an earlier one' })).toBeInTheDocument();
+    expect(screen.getByLabelText('City')).toHaveValue('Malmö');
+    // Without the official flag a copy cannot carry the exclusive category.
+    expect(screen.getByLabelText('Category')).toHaveValue('CULTURE');
+
+    const old = stockholmPickerValues(startsAt);
+    const date = (screen.getByLabelText('Date') as HTMLInputElement).value;
+    const days = (Date.parse(date) - Date.parse(old.date)) / 86_400_000;
+    expect(days).toBe(35);
+    expect(screen.getByLabelText('Start time')).toHaveValue(old.time);
+
+    submit();
+    await waitFor(() => expect(onCreate).toHaveBeenCalled());
+    expect(onCreate.mock.calls[0][0]).toMatchObject({
+      title: 'Monthly fika',
+      spotsLeft: 12,
+      privateVenue: 'Storgatan 1',
+    });
+    expect(onUpdate).not.toHaveBeenCalled();
+  });
 });

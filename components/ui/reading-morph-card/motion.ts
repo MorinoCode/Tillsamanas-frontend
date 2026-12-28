@@ -117,6 +117,12 @@ export const R_IN = R_OUT - INSET;
 export const OMEGA = 6;
 
 export const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
+/** Title size on the dark rest face and on the open light face. */
+export const TITLE_REST_PX = 30;
+export const TITLE_OPEN_PX = 28;
+/** A host can shrink the titles of its cards with `--rmc-title-scale`. */
+export const titleSize = (px: number) => `calc(${px}px * var(--rmc-title-scale, 1))`;
+
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** Progress of x through [a, b], eased in and out. */
@@ -157,6 +163,10 @@ export function measureMorphGeometry(
 ): Geo {
   // The live layers take over from the server-rendered rest face from here on.
   card.dataset.live = 'true';
+  // A transformed host (the landing carousel) would skew every rect, so measure it untransformed.
+  const host = card.closest<HTMLElement>('[data-morph-host]');
+  const hostTransform = host?.style.transform ?? '';
+  if (host) host.style.transform = 'none';
   const cr = card.getBoundingClientRect();
   const r = (el: Element): Box => {
     const q = el.getBoundingClientRect();
@@ -178,7 +188,7 @@ export function measureMorphGeometry(
     return [sa, sb];
   });
   const dividers = qa(ghostA, '.rmc-gdiv').map(r);
-  return {
+  const geo: Geo = {
     // At rest the frame overhangs the card by 1px, so no card colour shows at its rounded edge.
     frame: [{ x: -1, y: -1, w: cr.width + 2, h: cr.height + 2 }, r(q(ghostB, '.rmc-gframe'))],
     title: [r(q(ghostA, '.rmc-t')), r(q(ghostB, '.rmc-t'))],
@@ -188,6 +198,8 @@ export function measureMorphGeometry(
     dividers,
     synopsis: r(q(ghostB, '.rmc-syn')),
   };
+  if (host) host.style.transform = hostTransform;
+  return geo;
 }
 
 /** Paint one frame of every live layer from the current spring values. */
@@ -246,7 +258,7 @@ export function drawMorphFrame(
   const t = at(g.title, mt);
   place(L.title, t);
   L.title.style.width = t.w + 1 + 'px';
-  L.title.style.fontSize = lerp(25, 29, mt) + 'px';
+  L.title.style.fontSize = titleSize(lerp(TITLE_REST_PX, TITLE_OPEN_PX, mt));
   ink(L.title, t, fb);
 
   const a = at(g.author, mt);

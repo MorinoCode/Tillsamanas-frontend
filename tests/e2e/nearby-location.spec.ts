@@ -35,6 +35,7 @@ async function register(
         name,
         age: 31,
         ...(city ? { city } : {}),
+        interests: ['Coffee / Fika'],
         lang: 'en',
         acceptGuidelines: true,
       },
@@ -102,26 +103,20 @@ test('same-city members are labelled "Same city" on the card and profile, never 
   await expect(dialog).not.toContainText('away');
 });
 
-test('a member without coordinates gets the unknown-location state and no distance', async ({
+test('a member without a city is held in onboarding and refused by the API', async ({
   page,
   request,
 }) => {
   const viewer = await register(request, 'Unknown');
+  const refused = await request.get(`${API}/users/nearby`, {
+    headers: { authorization: `Bearer ${viewer.token}` },
+  });
+  expect(refused.status()).toBe(403);
+  expect((await refused.json()).code).toBe('ONBOARDING_REQUIRED');
+
   await useSession(page, viewer);
-
-  const nearbyResponse = page.waitForResponse(
-    (response) =>
-      response.url().includes('/api/v1/users/nearby') &&
-      response.request().method() === 'GET',
-    { timeout: 15_000 }
-  );
   await page.goto('/en/nearby');
-  const response = await nearbyResponse;
-  const payload = await response.json();
-  expect(payload.locationUnknown).toBe(true);
-  expect(payload.data).toEqual([]);
-
-  await expect(page.getByText(/Your city is not set yet/)).toBeVisible();
-  await expect(page.getByText('Same city')).toHaveCount(0);
-  await expect(page.getByText(/0 km away/)).toHaveCount(0);
+  await expect(
+    page.getByRole('heading', { name: 'Complete Your Profile', exact: true })
+  ).toBeVisible();
 });

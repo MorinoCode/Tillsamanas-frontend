@@ -3,25 +3,20 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { HomeClient } from '@/components/app/HomeClient';
 import { LandingClient } from '@/components/app/LandingClient';
-import { makeEvent, renderWithApp, routerMock } from './support/harness';
+import { makeEvent, makeHomeCard, makeHomeMember, renderWithApp, routerMock } from './support/harness';
 import { stubGuestBoundary, stubMemberBoundary } from './support/boundaries';
 
-const featured = [
-  makeEvent({ id: 'e1', title: 'Featured one' }),
-  makeEvent({ id: 'e2', title: 'Featured two' }),
-  makeEvent({ id: 'e3', title: 'Featured three' }),
-  makeEvent({ id: 'e4', title: 'Hidden fourth' }),
-];
+const cards = [makeHomeCard()];
+// The carousel shows admin cards only, never the event feed.
+const events = [makeEvent({ title: 'Feed event' })];
 
 describe('HomeClient', () => {
-  it('renders the guest hero, three featured events and the members-only empty state', async () => {
-    stubGuestBoundary({ events: featured });
-    await renderWithApp(<HomeClient />, { pathname: '/' });
+  it('renders the guest hero, the home cards and the members-only empty state', async () => {
+    stubGuestBoundary({ events });
+    await renderWithApp(<HomeClient cards={cards} members={[]} />, { pathname: '/' });
 
-    expect(await screen.findByText('Featured one')).toBeInTheDocument();
-    expect(screen.getByText('Featured two')).toBeInTheDocument();
-    expect(screen.getByText('Featured three')).toBeInTheDocument();
-    expect(screen.queryByText('Hidden fourth')).not.toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Card fa' })).toHaveAttribute('href', '/events');
+    expect(screen.queryByText('Feed event')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /مشاهده تمام رویدادها/ })).toHaveAttribute(
       'href',
       '/events'
@@ -35,19 +30,9 @@ describe('HomeClient', () => {
     );
   });
 
-  it('shows demo rows as unlinked cards instead of event pages', async () => {
-    stubGuestBoundary({
-      events: [makeEvent({ id: 'demo', title: 'Demo gathering', isDemo: true })],
-    });
-    await renderWithApp(<HomeClient />, { pathname: '/' });
-    const title = await screen.findByText('Demo gathering');
-    expect(title).toBeInTheDocument();
-    expect(title.closest('a')).toBeNull();
-  });
-
   it('renders the empty calendar state and opens event details from a card', async () => {
     stubGuestBoundary({ events: [] });
-    await renderWithApp(<HomeClient />, { pathname: '/' });
+    await renderWithApp(<HomeClient cards={[]} members={[]} />, { pathname: '/' });
     expect(
       screen.getByText(/هنوز رویدادی منتشر نشده. اولین دورهمی را تو بساز./)
     ).toBeInTheDocument();
@@ -65,7 +50,7 @@ describe('HomeClient', () => {
 
   it('renders the Swedish empty calendar copy', async () => {
     stubGuestBoundary({ events: [] });
-    await renderWithApp(<HomeClient />, { pathname: '/sv' });
+    await renderWithApp(<HomeClient cards={[]} members={[]} />, { pathname: '/sv' });
     expect(
       screen.getByText(/Inga evenemang publicerade än. Skapa den första träffen./)
     ).toBeInTheDocument();
@@ -77,7 +62,7 @@ describe('HomeClient', () => {
 
   it('renders the English empty calendar copy', async () => {
     stubGuestBoundary({ events: [] });
-    await renderWithApp(<HomeClient />, { pathname: '/en' });
+    await renderWithApp(<HomeClient cards={[]} members={[]} />, { pathname: '/en' });
     expect(
       screen.getByText(/No events published yet. Host the first gathering./)
     ).toBeInTheDocument();
@@ -89,29 +74,62 @@ describe('HomeClient', () => {
 
   it('shows the Tillsamanas DJ photo in the about section', async () => {
     stubGuestBoundary({ events: [] });
-    await renderWithApp(<HomeClient />, { pathname: '/' });
+    await renderWithApp(<HomeClient cards={cards} members={[]} />, { pathname: '/' });
     const photo = screen.getByAltText('دی‌جی در دورهمی تیل‌ساماناس');
     expect(photo.getAttribute('src')).toContain('dj-tillsamanas.jpg');
     expect(photo.closest('section')).toHaveAttribute('id', 'about');
+    expect(photo.closest('section')?.querySelectorAll('svg, .stamp')).toHaveLength(0);
   });
 
   it('sends a signed-in visitor to the localized events screen', async () => {
-    stubMemberBoundary({ events: featured });
+    stubMemberBoundary({ events });
     routerMock.replace.mockClear();
-    await renderWithApp(<HomeClient />, { pathname: '/sv' });
+    await renderWithApp(<HomeClient cards={cards} members={[]} />, { pathname: '/sv' });
     await waitFor(() => expect(routerMock.replace).toHaveBeenCalledWith('/sv/events'));
-    expect(screen.queryByText('Featured one')).not.toBeInTheDocument();
+    expect(screen.queryByText('Card sv')).not.toBeInTheDocument();
+  });
+});
+
+describe('home member cards', () => {
+  it('replace the empty state and lead a guest to registration, in every language', async () => {
+    stubGuestBoundary({ events: [] });
+    const members = [makeHomeMember()];
+    const bare = makeHomeMember({ id: 'p2', age: null });
+    bare.content.sv = bare.content.en = { name: 'Kim', city: 'Malmö', bio: '', interests: [] };
+    const home = await renderWithApp(<HomeClient cards={[]} members={members} />, { pathname: '/' });
+    expect(screen.getByRole('group', { name: 'Member fa' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Member fa/ })).toHaveAttribute('href', '/auth/register');
+    expect(screen.queryByText(/پروفایل اعضا فقط/)).not.toBeInTheDocument();
+    // The carousel track runs left to right; Persian text inside it must not.
+    expect(screen.getByRole('link', { name: /Member fa/ }).closest('[dir]')).toHaveAttribute('dir', 'rtl');
+    expect(screen.getByRole('link', { name: 'مشاهده اعضای نزدیک' })).toHaveAttribute('href', '/nearby');
+    // A guest cannot act on a card, so it offers no invite or plan button.
+    expect(screen.queryByRole('button', { name: /Invite to Event|Suggest Plan/ })).toBeNull();
+    home.unmount();
+
+    for (const lang of ['sv', 'en'] as const) {
+      const landing = await renderWithApp(
+        <LandingClient lang={lang} cards={[]} members={[...members, bare]} />,
+        { pathname: `/${lang}` }
+      );
+      expect(screen.getByRole('link', { name: new RegExp(`Member ${lang}`) })).toHaveAttribute(
+        'href',
+        `/${lang}/auth/register`
+      );
+      expect(screen.getByRole('link', { name: 'Kim' })).toBeInTheDocument();
+      landing.unmount();
+    }
   });
 });
 
 describe('LandingClient', () => {
   it('renders prefixed event content and the members-only invitation', async () => {
-    stubGuestBoundary({ events: featured });
-    await renderWithApp(<LandingClient lang="en" />, { pathname: '/en' });
+    stubGuestBoundary({ events });
+    await renderWithApp(<LandingClient lang="en" cards={cards} members={[]} />, { pathname: '/en' });
 
     expect(screen.getByRole('heading', { name: 'Featured gatherings in Sweden' })).toBeInTheDocument();
-    expect(await screen.findByText('Featured one')).toBeInTheDocument();
-    expect(screen.queryByText('Hidden fourth')).not.toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Card en' })).toHaveAttribute('href', '/en/events');
+    expect(screen.queryByText('Feed event')).not.toBeInTheDocument();
     const eventsSection = screen
       .getByRole('heading', { name: 'Featured gatherings in Sweden' })
       .closest('section') as HTMLElement;
@@ -125,19 +143,9 @@ describe('LandingClient', () => {
     );
   });
 
-  it('shows a non-public prefixed event as an unlinked card', async () => {
-    stubGuestBoundary({
-      events: [makeEvent({ id: 'demo', title: 'Invite only on landing', isDemo: true })],
-    });
-    await renderWithApp(<LandingClient lang="en" />, { pathname: '/en' });
-    const title = await screen.findByText('Invite only on landing');
-    expect(title).toBeInTheDocument();
-    expect(title.closest('a')).toBeNull();
-  });
-
   it('renders the Swedish copy when there are no events', async () => {
     stubGuestBoundary({ events: [] });
-    await renderWithApp(<LandingClient lang="sv" />, { pathname: '/sv' });
+    await renderWithApp(<LandingClient lang="sv" cards={[]} members={[]} />, { pathname: '/sv' });
     expect(
       screen.getByRole('heading', { name: 'Populära sammankomster i Sverige' })
     ).toBeInTheDocument();
@@ -153,7 +161,7 @@ describe('LandingClient', () => {
   it('redirects an authenticated visitor to events', async () => {
     stubMemberBoundary();
     routerMock.replace.mockClear();
-    await renderWithApp(<LandingClient lang="en" />, { pathname: '/en' });
+    await renderWithApp(<LandingClient lang="en" cards={cards} members={[]} />, { pathname: '/en' });
     await waitFor(() => expect(routerMock.replace).toHaveBeenCalledWith('/en/events'));
   });
 });

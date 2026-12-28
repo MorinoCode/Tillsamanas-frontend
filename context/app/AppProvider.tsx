@@ -205,6 +205,8 @@ export const AppProvider: FC<AppProviderProps> = ({ children, initialEvents }) =
     toastText,
     refreshNearby: nearby.refreshNearby,
     completeOnboarding: session.completeOnboarding,
+    startOnboarding: session.startOnboarding,
+    loadMemberData: session.loadMemberData,
     sessionEpochRef,
   });
 
@@ -448,7 +450,9 @@ export const AppProvider: FC<AppProviderProps> = ({ children, initialEvents }) =
     openEventDetail: openers.openEventDetail,
     openEventById: openers.openEventById,
     openCreateEvent: appOpeners.openCreateEvent,
+    isCreateEventOpen: eventState.isCreateEventOpen,
     openEditEvent: appOpeners.openEditEvent,
+    openCopyEvent: appOpeners.openCopyEvent,
     openReport: modalState.openReport,
     openUserProfile: appOpeners.openUserProfile,
     openInviteToEvent: appOpeners.openInviteToEvent,
@@ -476,6 +480,7 @@ export const AppProvider: FC<AppProviderProps> = ({ children, initialEvents }) =
       <GlobalModals
         selectedEvent={eventState.selectedEvent}
         editingEvent={eventState.editingEvent}
+        copiedEvent={eventState.copiedEvent}
         isCreateEventOpen={eventState.isCreateEventOpen}
         selectedUser={modalState.selectedUser}
         inviteToEventUser={modalState.inviteToEventUser}
@@ -485,11 +490,14 @@ export const AppProvider: FC<AppProviderProps> = ({ children, initialEvents }) =
         authModalMode={modalState.authModalMode}
         reportTarget={modalState.reportTarget}
         onDecideAttendee={events.handleDecideAttendee}
+        onRemoveAttendee={events.handleRemoveAttendee}
+        onDeleteEvent={events.handleDeleteEvent}
         onCloseEvent={eventState.closeEventDetail}
         onEditEvent={appOpeners.openEditEvent}
         onCloseCreate={() => {
           eventState.setIsCreateEventOpen(false);
           eventState.setEditingEvent(null);
+          eventState.setCopiedEvent(null);
         }}
         onCloseUser={modalState.closeUserProfile}
         onCloseInvite={modalState.closeInviteToEvent}

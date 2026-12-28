@@ -64,7 +64,8 @@ export function useAppOpeners({
   const openEditProfile = () =>
     requireAuthAction(() => setters.setIsEditProfileOpen(true));
 
-  const openCreateEvent = () => {
+  /** Explains why the member cannot host, or runs the action. */
+  const requireHost = (action: () => void) => {
     if (!isAuthenticated) {
       requireAuthAction(
         undefined,
@@ -89,8 +90,17 @@ export function useAppOpeners({
       );
       return;
     }
-    eventState.setIsCreateEventOpen(true);
+    action();
   };
+
+  const openCreateEvent = () => requireHost(() => eventState.setIsCreateEventOpen(true));
+
+  const openCopyEvent = (event: EventItem) =>
+    requireHost(() => {
+      eventState.closeEventDetail();
+      eventState.setCopiedEvent(event);
+      eventState.setIsCreateEventOpen(true);
+    });
 
   const openEditEvent = (event: EventItem) => {
     eventState.closeEventDetail();
@@ -104,6 +114,7 @@ export function useAppOpeners({
     openSuggestPlan,
     openEditProfile,
     openCreateEvent,
+    openCopyEvent,
     openEditEvent,
   };
 }

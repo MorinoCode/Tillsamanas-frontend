@@ -8,6 +8,7 @@ import type { AppRoute } from '@/lib/routes';
 import { ChatPageView } from './pages/ChatPageView';
 import { EventsPageView } from './pages/EventsPageView';
 import { InvitesPageView } from './pages/InvitesPageView';
+import { MyEventsPageView } from './pages/MyEventsPageView';
 import { NearbyPageView } from './pages/NearbyPageView';
 import { ProfilePageView } from './pages/ProfilePageView';
 import { CommunityGuidelines } from '@/components/legal/CommunityGuidelines';
@@ -27,6 +28,8 @@ export function screenFor(route: AppRoute, lang: Language): ReactNode {
       return <EventsPageView />;
     case 'nearby':
       return <NearbyPageView />;
+    case 'my-events':
+      return <MyEventsPageView />;
     case 'invites':
       return <InvitesPageView />;
     case 'chat':

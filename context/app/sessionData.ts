@@ -5,6 +5,7 @@ import type {
   NotificationItem,
 } from '@/lib/types';
 import { api } from '@/lib/api';
+import { syncWebPushSubscription } from '@/lib/pushNotifications';
 import type { NearbyResult } from './useNearby';
 
 interface MemberDataSink {
@@ -29,6 +30,7 @@ interface MemberDataSink {
  * first response can overwrite a newer local change.
  */
 export async function loadMemberSnapshot(sink: MemberDataSink): Promise<void> {
+  void syncWebPushSubscription();
   // One failing endpoint must not discard the other four. The old Promise.all
   // left a member with no feed, invites or conversations because notifications
   // timed out.

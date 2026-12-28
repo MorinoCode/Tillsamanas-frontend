@@ -18,6 +18,7 @@ export interface User {
   isBlockedByMe?: boolean;
   emailNotifications?: boolean;
   eventReminders?: boolean;
+  weeklyDigest?: boolean;
   locale?: 'fa' | 'sv' | 'en';
   guidelinesVersion?: string | null;
   guidelinesAcceptedAt?: string | null;
@@ -56,6 +57,8 @@ export interface EventItem {
   longitude?: number | null;
   rsvpStatus?: 'PENDING' | 'APPROVED' | 'REJECTED' | 'WAITLISTED' | null;
   isBookmarked?: boolean;
+  /** Requests waiting for the host, only in the host's own event list. */
+  pendingRequests?: number;
   priceSEK: number;
   isFree: boolean;
   imageUrl: string;
@@ -154,12 +157,27 @@ export interface EventChatMessageItem {
   senderDeleted?: boolean;
   text: string;
   clientMessageId?: string | null;
+  channel?: EventMessageChannel;
+  /** A server notice instead of a member's words; `text` is empty then. */
+  systemType?: 'GUEST_JOINED' | 'EVENT_CHANGED' | 'EVENT_CANCELLED' | null;
+  /** What changed, for EVENT_CHANGED: `time`, `place` or `time,place`. */
+  systemDetail?: string | null;
+  editedAt?: string | null;
+  deleted?: boolean;
+  replyTo?: { id: string; senderName: string | null; text: string; deleted: boolean } | null;
   createdAt: string;
 }
+
+/** CHAT is for the host and approved guests, PUBLIC for every member. */
+export type EventMessageChannel = 'CHAT' | 'PUBLIC';
+
+export type MyEventsTab = 'going' | 'hosting' | 'waiting' | 'saved' | 'past';
 
 export interface EventChatPage {
   eventId: string;
   archived: boolean;
+  /** The member silenced message notifications for this event. */
+  muted: boolean;
   hasMore: boolean;
   nextCursor: string | null;
   messages: EventChatMessageItem[];
@@ -246,6 +264,10 @@ export interface NotificationItem {
     | 'EVENT_RSVP_REJECTED'
     | 'EVENT_WAITLIST_PROMOTED'
     | 'HOST_NEW_EVENT'
+    | 'EVENT_MESSAGE_REPLY'
+    | 'EVENT_HOST_MESSAGE'
+    | 'EVENT_COMMENT'
+    | 'EVENT_GUEST_REMOVED'
     | 'REPORT_RESOLVED'
     | 'REPORT_DISMISSED'
     | 'HOST_REVIEW_APPROVED'
@@ -270,4 +292,44 @@ export interface NotificationItem {
   };
   readAt: string | null;
   createdAt: string;
+}
+
+/** One card of the home page carousel, written in the admin panel. */
+export interface HomeCard {
+  id: string;
+  imageUrl: string;
+  /** A path on this site, or an https address. */
+  linkUrl: string;
+  content: Record<'fa' | 'sv' | 'en', HomeCardText>;
+}
+
+/** All a guest is sent about a real member: `name` is the first name only. */
+export interface MemberPreview {
+  name: string;
+  avatarUrl: string;
+  city: string;
+  interests: string[];
+}
+
+/** A home page member card. Written in the admin panel, never a real `User`. */
+export interface HomeMember {
+  id: string;
+  imageUrl: string;
+  age: number | null;
+  content: Record<'fa' | 'sv' | 'en', HomeMemberText>;
+}
+
+export interface HomeMemberText {
+  name: string;
+  city: string;
+  bio: string;
+  interests: string[];
+}
+
+export interface HomeCardText {
+  title: string;
+  subtitle: string;
+  description: string;
+  buttonLabel: string;
+  stats: Array<{ value: string; label: string }>;
 }

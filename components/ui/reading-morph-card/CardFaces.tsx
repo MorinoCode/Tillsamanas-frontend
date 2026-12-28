@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { ReadingScene, ReadingStat } from './motion';
+import { ReadingScene, ReadingStat, TITLE_OPEN_PX, TITLE_REST_PX, titleSize } from './motion';
 
 export function renderStatBlock(s: ReadingStat, pseudo: boolean) {
   return (
@@ -43,12 +43,10 @@ export const GhostFaces: React.FC<GhostFacesProps> = ({
     {/* Ghost faces: laid out for real, never shown, measured for the morph. */}
     <div ref={ghostARef} className="rmc-ghost rmc-ghost-a" aria-hidden="true">
       <div className="rmc-head">
-        <div className="rmc-headtxt">
-          <span className="rmc-t rmc-pseudo" data-text={title} style={{ fontSize: 25 }} />
-          <span className="rmc-a rmc-pseudo" data-text={author} />
-        </div>
-        <span className="rmc-gbtn rmc-pseudo" data-text={resumeLabel} />
+        <span className="rmc-t rmc-pseudo" data-text={title} style={{ fontSize: titleSize(TITLE_REST_PX) }} />
+        <span className="rmc-a rmc-pseudo" data-text={author} />
       </div>
+      <span className="rmc-gbtn rmc-pseudo" data-text={resumeLabel} />
       <div className="rmc-gstats">
         {stats.map((s, i) => (
           <div key={i} style={{ position: 'relative' }}>
@@ -68,7 +66,7 @@ export const GhostFaces: React.FC<GhostFacesProps> = ({
     <div ref={ghostBRef} className="rmc-ghost rmc-ghost-b" aria-hidden="true">
       <div className="rmc-gframe" />
       <div className="rmc-body">
-        <span className="rmc-t rmc-pseudo" data-text={title} style={{ fontSize: 29 }} />
+        <span className="rmc-t rmc-pseudo" data-text={title} style={{ fontSize: titleSize(TITLE_OPEN_PX) }} />
         <span className="rmc-a rmc-pseudo" data-text={author} />
         <p className="rmc-syn rmc-pseudo" data-text={synopsis} />
         <div className="rmc-foot">
@@ -111,23 +109,21 @@ export const StaticRestFace: React.FC<StaticRestFaceProps> = ({
 }) => (
   <div className="rmc-ghost rmc-ghost-a rmc-static">
     <div className="rmc-head">
-      <div className="rmc-headtxt">
-        <h3 className="rmc-t" style={{ fontSize: 25 }}>
-          {titleNode}
-        </h3>
-        <span className="rmc-a">{author}</span>
-      </div>
-      <button
-        type="button"
-        className="rmc-gbtn"
-        disabled={actionDisabled}
-        aria-label={actionAriaLabel}
-        onClick={onResumeClick}
-        onPointerUp={onStopPointer}
-      >
-        {resumeLabel}
-      </button>
+      <h3 className="rmc-t" style={{ fontSize: titleSize(TITLE_REST_PX) }}>
+        {titleNode}
+      </h3>
+      <span className="rmc-a">{author}</span>
     </div>
+    <button
+      type="button"
+      className="rmc-gbtn"
+      disabled={actionDisabled}
+      aria-label={actionAriaLabel}
+      onClick={onResumeClick}
+      onPointerUp={onStopPointer}
+    >
+      {resumeLabel}
+    </button>
     <div className="rmc-gstats">
       {stats.map((s, i) => (
         <div key={i} style={{ position: 'relative' }}>

@@ -96,8 +96,8 @@ export const HERO_COPY: Record<Language, HeroCopy> = {
     s2Big: 'همین حوالی.',
     s2Sub: 'آدم‌هایی که حالت رو می‌فهمن.',
     s3Word: 'صبر کن.',
-    s4Words: ['با هم', 'اینجا.'],
-    s4Sub: 'کل جامعه، توی یک دورهمی واقعی.',
+    s4Words: ['با هم', 'Tillsammans'],
+    s4Sub: 'تنها بیا، با رفیق‌های تازه برگرد.',
     s4Button: 'مشاهده ایونت‌ها',
   },
   sv: {
@@ -112,7 +112,7 @@ export const HERO_COPY: Record<Language, HeroCopy> = {
     s2Sub: 'Människor som förstår din värld.',
     s3Word: 'Vänta.',
     s4Words: ['Tillsammans', 'här.'],
-    s4Sub: 'Hela gemenskapen, i verkliga livet.',
+    s4Sub: 'Kom ensam, gå hem med nya vänner.',
     s4Button: 'Utforska evenemang',
   },
   en: {
@@ -127,7 +127,7 @@ export const HERO_COPY: Record<Language, HeroCopy> = {
     s2Sub: 'People who get you, close by.',
     s3Word: 'Wait.',
     s4Words: ['Together', 'here.'],
-    s4Sub: 'The whole community, in real life.',
+    s4Sub: 'Come alone, leave with new friends.',
     s4Button: 'Explore events',
   },
 };

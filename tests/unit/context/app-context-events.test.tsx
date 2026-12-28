@@ -1168,13 +1168,13 @@ describe('AppProvider guest and event lifecycle', () => {
     await signIn();
     vi.mocked(api.getEventById).mockResolvedValueOnce(host);
     app.openEventDetail(host);
-    await waitFor(() => expect(screen.getByRole('button', { name: /Ali/ })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Ali/ })).toBeInTheDocument());
 
     await act(async () => {
       await app.handleBlockUser('u2', true);
     });
     await waitFor(() =>
-      expect(screen.queryByRole('button', { name: /Ali/ })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /^Ali/ })).not.toBeInTheDocument()
     );
     await closeDialog();
 

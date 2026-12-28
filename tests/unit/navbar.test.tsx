@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Navbar } from '@/components/Navbar';
 import { AppProvider } from '@/context/AppContext';
 import { api } from '@/lib/api';
@@ -13,6 +13,20 @@ import {
 } from './support/harness';
 import { stubGuestBoundary, stubMemberBoundary } from './support/boundaries';
 import type { NotificationItem } from '@/lib/types';
+
+// jsdom has no layout observers; the desktop bar only needs them to exist here.
+class InertObserver {
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+}
+beforeEach(() => {
+  vi.stubGlobal('ResizeObserver', InertObserver);
+  vi.stubGlobal('IntersectionObserver', InertObserver);
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 function stubGuest(): void {
   stubGuestBoundary();
@@ -238,7 +252,7 @@ describe('Navbar', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /öppna menyn|open menu/i }));
     const menu = document.getElementById('mobile-menu') as HTMLElement;
-    fireEvent.click(within(menu).getByRole('link', { name: /Evenemang/i }));
+    fireEvent.click(within(menu).getByRole('link', { name: 'Evenemang' }));
     expect(document.getElementById('mobile-menu')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /öppna menyn|open menu/i }));
@@ -630,7 +644,7 @@ describe('Navbar', () => {
     expect(document.getElementById('notifications-panel')).toBeInTheDocument();
   });
 
-  it('uses the translucent landing header for guests before and after scrolling', async () => {
+  it('keeps the header transparent and hides the bare wordmark once the page scrolls', async () => {
     stubGuest();
     const scrollDescriptor = Object.getOwnPropertyDescriptor(window, 'scrollY');
     const setScrollY = (value: number) => {
@@ -640,12 +654,14 @@ describe('Navbar', () => {
     try {
       await renderWithApp(<Navbar />, { pathname: '/en' });
       const header = document.querySelector('header') as HTMLElement;
-      expect(header.className).toContain('bg-[#ece0d8]/88');
+      const wordmark = () => screen.getByText('Tillsammans').parentElement;
+      expect(header.className).not.toMatch(/(^| )(bg|border|shadow)-/);
+      expect(wordmark()).toHaveClass('opacity-0');
       setScrollY(0);
       act(() => {
         window.dispatchEvent(new Event('scroll'));
       });
-      expect(header.className).toContain('bg-[#e4d9d4]/88');
+      expect(wordmark()).not.toHaveClass('opacity-0');
     } finally {
       if (scrollDescriptor) Object.defineProperty(window, 'scrollY', scrollDescriptor);
       else delete (window as unknown as Record<string, unknown>).scrollY;

@@ -49,7 +49,8 @@ test('a Persian refusal shows the translated copy in an RTL page', async ({ page
 
     const card = page.getByTestId('nearby-card').filter({ hasText: recipient.user.name });
     await expect(card).toBeVisible({ timeout: 15_000 });
-    await card.getByRole('button', { name: 'پیشنهاد فیکا / قرار' }).click();
+    await card.getByRole('button').first().click();
+    await page.getByRole('dialog').getByRole('button', { name: 'پیشنهاد فیکا / قرار' }).click();
     await page.getByPlaceholder('مثلاً کافه یا محله').fill('کافه');
     const refused = page.waitForResponse(
       (response) =>
@@ -81,7 +82,8 @@ test('a Swedish refusal shows the translated copy', async ({ page, request }) =>
 
     const card = page.getByTestId('nearby-card').filter({ hasText: recipient.user.name });
     await expect(card).toBeVisible({ timeout: 15_000 });
-    await card.getByRole('button', { name: 'Föreslå en fika' }).click();
+    await card.getByRole('button').first().click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Föreslå en fika' }).click();
     await page.getByPlaceholder('t.ex. kafé eller stadsdel').fill('Kafé');
     const refused = page.waitForResponse(
       (response) =>

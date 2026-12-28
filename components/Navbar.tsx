@@ -5,37 +5,23 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import {
+  Calendar,
   Menu,
   X,
-  Mail,
-  MessageCircle,
   User as UserIcon,
   LogOut,
-  Calendar,
-  Compass,
   CheckCircle,
-  Info,
-  HelpCircle,
-  Sparkles,
 } from '@/components/icons';
 import { useApp } from '@/context/AppContext';
 import { BrandMark } from '@/components/ui/BrandMark';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
-import { localizedHref, pathWithoutLocale } from '@/lib/routes';
+import { LiquidNavbar } from '@/components/ui/liquid-glass-navbar';
+import { localizedHref } from '@/lib/routes';
 import { avatarImage } from '@/lib/images';
 import { COUNTRY_LABEL } from '@/lib/i18n';
 import { MobileMenu } from './MobileMenu';
+import { guestNavLinks, memberNavLinks, useActiveNavIndex } from './navLinks';
 import { LanguageSwitcher } from './LanguageSwitcher';
-
-const isActiveHref = (pathname: string, href: string) => {
-  const target = href.split('#')[0];
-  if (target === '/') return false;
-  const normalized = pathWithoutLocale(pathname);
-  return normalized === target || normalized.startsWith(`${target}/`);
-};
-
-const isLandingPath = (pathname: string) =>
-  pathname === '/' || pathname === '/en' || pathname === '/sv';
 
 export const Navbar: React.FC = () => {
   const pathname = usePathname();
@@ -60,32 +46,10 @@ export const Navbar: React.FC = () => {
   const mobileMenuButtonRef = useRef<HTMLButtonElement>(null);
   const [search, setSearch] = useState('');
 
-  const authenticatedNavLinks = [
-    { href: '/events', label: t.events, icon: Calendar, badge: 0 },
-    { href: '/nearby', label: t.nearby, icon: Compass, badge: 0 },
-    {
-      href: '/invites',
-      label: t.invites,
-      icon: Mail,
-      badge: pendingInvitesCount,
-    },
-    {
-      href: '/chat',
-      label: t.chat,
-      icon: MessageCircle,
-      badge: unreadMessagesCount,
-    },
-  ];
-
-  const guestNavLinks = [
-    { href: '/events', label: t.events, icon: Calendar, badge: 0 },
-    { href: '/#about', label: t.aboutUs, icon: Info, badge: 0 },
-    { href: '/#how', label: t.howItWorks, icon: Sparkles, badge: 0 },
-    { href: '/#faq', label: t.faq, icon: HelpCircle, badge: 0 },
-  ];
-
-  const navLinks = isAuthenticated ? authenticatedNavLinks : guestNavLinks;
-  const onLanding = !isAuthenticated && isLandingPath(pathname);
+  const navLinks = isAuthenticated
+    ? memberNavLinks(t, { invites: pendingInvitesCount, chat: unreadMessagesCount })
+    : guestNavLinks(t);
+  const activeIndex = useActiveNavIndex(pathname, navLinks);
 
   useEffect(() => {
     const onScroll = () => setIsScrolled(window.scrollY > 12);
@@ -140,65 +104,52 @@ export const Navbar: React.FC = () => {
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [mobileMenuOpen]);
 
-  const headerSurface = onLanding
-    ? isScrolled
-      ? 'border-b border-[#152420]/10 bg-[#ece0d8]/88 shadow-[0_8px_28px_-22px_rgba(21,36,32,0.5)] backdrop-blur-xl'
-      : 'border-b border-transparent bg-[#e4d9d4]/88 backdrop-blur-md'
-    : 'border-b border-[#152420]/10 bg-[#ece0d8]/92 backdrop-blur-xl';
-
   return (
-    <header
-      className={`sticky top-0 z-40 w-full pt-[env(safe-area-inset-top)] transition-all duration-300 ${headerSurface}`}
-    >
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6">
+    // The header has no surface of its own: each control floats on the page, and
+    // the gaps between them let clicks through to what is underneath.
+    <header className="pointer-events-none sticky top-0 z-40 w-full pt-[env(safe-area-inset-top)] [&>*]:pointer-events-auto">
+      <div className="!pointer-events-none mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 [&>*]:pointer-events-auto">
         {/* Brand */}
         <Link
           href={localizedHref(lang, isAuthenticated ? '/events' : '/')}
           className="group flex min-h-11 shrink-0 items-center gap-2.5 rounded-full focus-visible:outline-[#c8101a]"
         >
-          <BrandMark className="h-9 w-9 shrink-0 rounded-full shadow-sm transition-transform duration-300 group-hover:scale-105" />
+          <BrandMark className="h-10 w-10 shrink-0 transition-transform duration-300 group-hover:scale-105" />
           <span className="sr-only sm:hidden">{t.appName}</span>
-          <span className="hidden flex-col leading-none sm:flex">
+          {/* The bare wordmark would collide with the page scrolling under it. */}
+          <span
+            className={`hidden flex-col leading-none transition-opacity duration-300 sm:flex ${
+              isScrolled ? 'opacity-0' : ''
+            }`}
+          >
             <span className="text-[16px] font-extrabold tracking-tight text-[#152420] transition-colors group-hover:text-[#c8101a]">
               {t.appName}
             </span>
             <span
               dir="ltr"
-              className="mt-1 flex items-center gap-1 text-[8px] font-bold uppercase tracking-[0.26em] text-[#152420]/60"
+              className="mt-1 text-[8px] font-bold uppercase tracking-[0.26em] text-[#152420]/70"
             >
-              <span>Tillsammans</span>
-              <span className="inline-block h-1 w-1 rounded-full bg-[#c8101a]" aria-hidden="true" />
-              <span>SE</span>
+              Tillsammans
             </span>
           </span>
         </Link>
 
         {/* Desktop nav */}
-        <nav aria-label={t.mainNavigation} className="hidden items-center gap-1 lg:flex">
-          {navLinks.map((item) => {
-            const active = isActiveHref(pathname, item.href);
-            return (
-              <Link
-                key={item.href}
-                href={localizedHref(lang, item.href)}
-                aria-current={active ? 'page' : undefined}
-                className={`group relative inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-bold transition-colors duration-200 ${
-                  active
-                    ? 'bg-[#c8101a]/10 text-[#c8101a]'
-                    : 'text-[#152420]/80 hover:bg-[#152420]/5 hover:text-[#c8101a]'
-                }`}
-              >
-                <span>{item.label}</span>
-                {item.badge && item.badge > 0 ? (
-                  <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#c8101a] px-1 text-[9px] font-bold text-white">
-                    <span className="sr-only">{t.unreadBadge}</span>
-                    {item.badge}
-                  </span>
-                ) : null}
-              </Link>
-            );
-          })}
-        </nav>
+        <LiquidNavbar
+          ariaLabel={t.mainNavigation}
+          className="hidden lg:inline-flex"
+          active={activeIndex}
+          items={navLinks.map(({ href, label, badge }) => ({
+            href: localizedHref(lang, href),
+            label,
+            badge: badge ? (
+              <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#c8101a] px-1 text-[9px] font-bold text-white">
+                <span className="sr-only">{t.unreadBadge}</span>
+                {badge}
+              </span>
+            ) : null,
+          }))}
+        />
 
         {/* Actions */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
@@ -221,7 +172,7 @@ export const Navbar: React.FC = () => {
                 aria-expanded={profileDropdownOpen}
                 aria-controls={profileDropdownOpen ? 'profile-disclosure' : undefined}
                 aria-label={`${t.profileMenu} — ${currentUser.name}`}
-                className="flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-[#152420]/12 bg-white/60 py-1 pe-3 ps-1 text-xs font-bold text-[#152420] backdrop-blur-sm transition hover:border-[#c8101a]/30 hover:bg-white/90"
+                className="flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-[#152420]/12 bg-white/80 py-1 pe-3 ps-1 text-xs font-bold text-[#152420] backdrop-blur-sm transition hover:border-[#c8101a]/30 hover:bg-white/90"
               >
                 <Image
                   {...avatarImage(currentUser.avatarUrl)}
@@ -259,6 +210,15 @@ export const Navbar: React.FC = () => {
                   </div>
 
                   <Link
+                    href={localizedHref(lang, '/my-events')}
+                    onClick={() => setProfileDropdownOpen(false)}
+                    className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 py-2 font-semibold text-[#152420]/80 transition hover:bg-[#152420]/5 hover:text-[#152420]"
+                  >
+                    <Calendar className="h-4 w-4 text-[#c8101a]" aria-hidden="true" />
+                    <span>{t.myEvents}</span>
+                  </Link>
+
+                  <Link
                     href={localizedHref(lang, '/profile')}
                     onClick={() => setProfileDropdownOpen(false)}
                     className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 py-2 font-semibold text-[#152420]/80 transition hover:bg-[#152420]/5 hover:text-[#152420]"
@@ -284,7 +244,7 @@ export const Navbar: React.FC = () => {
             <div className="flex items-center gap-1.5 sm:gap-2">
               <button
                 onClick={() => openAuthModal('login')}
-                className="inline-flex min-h-10 items-center whitespace-nowrap rounded-full border border-[#152420]/15 bg-white/55 px-3.5 py-2 text-[12px] font-bold text-[#152420] backdrop-blur-sm transition duration-200 hover:border-[#c8101a]/35 hover:bg-white/90 hover:text-[#c8101a] sm:min-h-[42px] sm:px-4"
+                className="inline-flex min-h-10 items-center whitespace-nowrap rounded-full border border-[#152420]/15 bg-white/80 px-3.5 py-2 text-[12px] font-bold text-[#152420] backdrop-blur-sm transition duration-200 hover:border-[#c8101a]/35 hover:bg-white/90 hover:text-[#c8101a] sm:min-h-[42px] sm:px-4"
               >
                 {t.login}
               </button>
@@ -300,7 +260,7 @@ export const Navbar: React.FC = () => {
           <button
             ref={mobileMenuButtonRef}
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#152420]/15 bg-white/55 text-[#152420]/80 backdrop-blur-sm transition hover:border-[#c8101a]/35 hover:bg-white/90 hover:text-[#c8101a] sm:h-11 sm:w-11 lg:hidden"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#152420]/15 bg-white/80 text-[#152420]/80 backdrop-blur-sm transition hover:border-[#c8101a]/35 hover:bg-white/90 hover:text-[#c8101a] sm:h-11 sm:w-11 lg:hidden"
             aria-label={mobileMenuOpen ? t.closeMenu : t.openMenu}
             aria-expanded={mobileMenuOpen}
             aria-controls={mobileMenuOpen ? 'mobile-menu' : undefined}

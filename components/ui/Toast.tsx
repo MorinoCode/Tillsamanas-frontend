@@ -43,7 +43,7 @@ export const Toast: React.FC<ToastProps> = ({ toasts, onDismiss }) => {
         data-testid="toast-stack"
         // Phones with the bottom tab bar keep toasts above it; desktop keeps
         // the compact bottom corner.
-        className="pointer-events-none fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] start-6 z-50 flex flex-col gap-2 lg:bottom-6"
+        className="pointer-events-none fixed bottom-[calc(6.5rem+env(safe-area-inset-bottom))] start-6 z-50 flex flex-col gap-2 lg:bottom-6"
       >
         {toasts.map((toast) => {
           const isError = toast.type === 'error';

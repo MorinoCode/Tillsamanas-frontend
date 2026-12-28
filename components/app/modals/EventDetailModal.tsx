@@ -14,6 +14,7 @@ import { Modal } from '@/components/ui/Modal';
 import { DemoDataBanner } from '@/components/app/DemoData';
 import { AttendeeDecisionPanel } from './event-detail/AttendeeDecisionPanel';
 import { EventDetailFooter } from './event-detail/EventDetailFooter';
+import { CHANNEL_COPY } from './event-detail/conversationCopy';
 import { EventGroupChat } from './event-detail/EventGroupChat';
 import { SwishPaymentCard } from './event-detail/SwishPaymentCard';
 
@@ -22,11 +23,16 @@ interface EventDetailModalProps {
   onClose: () => void;
   onToggleRsvp: (eventId: string) => void;
   onEdit?: (event: EventItem) => void;
+  onCopy?: (event: EventItem) => void;
   onCancel?: (eventId: string) => void;
   onOpenUser?: (user: import('@/lib/types').User) => void;
   onBlockHost?: (hostId: string, blocked: boolean) => void;
   onReportEvent?: (eventId: string) => void;
-  onReportMember?: (userId: string, label: string) => void;
+  onReportMessage?: (messageId: string, label: string) => void;
+  onRemoveAttendee?: (eventId: string, userId: string, reason?: string) => Promise<boolean>;
+  onDelete?: (eventId: string) => void;
+  /** Guests may see that comments exist, and sign in to read them. */
+  onSignIn?: () => void;
   onDecideAttendee?: (
     eventId: string,
     userId: string,
@@ -49,11 +55,15 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
   onClose,
   onToggleRsvp,
   onEdit,
+  onCopy,
   onCancel,
   onOpenUser,
   onBlockHost,
   onReportEvent,
-  onReportMember,
+  onReportMessage,
+  onRemoveAttendee,
+  onDelete,
+  onSignIn,
   onDecideAttendee,
   viewerIsAuthenticated,
   currentUserId,
@@ -70,6 +80,9 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
   // This stops a stale or crafted `isHost` card from exposing the guest list
   // and approve/decline controls to a guest after logout.
   const canManage = Boolean(viewerIsAuthenticated && event.isHost && onDecideAttendee);
+  const hasGroupChat = Boolean(
+    viewerIsAuthenticated && (event.isHost || event.isGoing) && !event.isDemo
+  );
   const canShareEvent = !isCancelled && !hasEnded && isPublicEventPage(event);
   const canDecide = Boolean(canManage && !isCancelled && !hasEnded);
   const isLive = !isCancelled && isEventLive(event);
@@ -208,14 +221,45 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
           getSessionEpoch={getSessionEpoch}
         />
 
-        {viewerIsAuthenticated && (event.isHost || event.isGoing) && !event.isDemo && (
+        {hasGroupChat && (
           <EventGroupChat
+            key={`chat-${event.id}`}
             eventId={event.id}
             lang={lang}
             currentUserId={currentUserId}
-            onReportMember={onReportMember}
+            viewerIsHost={event.isHost}
+            onReportMessage={onReportMessage}
           />
         )}
+
+        {!event.isDemo &&
+          (viewerIsAuthenticated ? (
+            <EventGroupChat
+              key={`comments-${event.id}`}
+              eventId={event.id}
+              lang={lang}
+              channel="PUBLIC"
+              currentUserId={currentUserId}
+              viewerIsHost={event.isHost}
+              showMute={!hasGroupChat}
+              onReportMessage={onReportMessage}
+            />
+          ) : onSignIn ? (
+            <section className="mb-6 rounded-xl border border-line bg-raised p-4">
+              <h3 className="text-xs font-bold text-ink">{CHANNEL_COPY.PUBLIC[lang].title}</h3>
+              <button
+                type="button"
+                onClick={onSignIn}
+                className="btn-ghost mt-2 min-h-11 px-3 py-1.5 text-[11px]"
+              >
+                {lang === 'fa'
+                  ? 'برای دیدن و نوشتن نظر وارد شوید'
+                  : lang === 'sv'
+                    ? 'Logga in för att läsa och skriva'
+                    : 'Sign in to read and write comments'}
+              </button>
+            </section>
+          ) : null)}
 
         {canManage && event.attendees && (
           <AttendeeDecisionPanel
@@ -224,6 +268,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
             lang={lang}
             onOpenUser={onOpenUser}
             onDecideAttendee={onDecideAttendee}
+            onRemoveAttendee={onRemoveAttendee}
           />
         )}
 
@@ -264,7 +309,9 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
           hasEnded={hasEnded}
           lang={lang}
           onEdit={onEdit}
+          onCopy={onCopy}
           onCancel={onCancel}
+          onDelete={onDelete}
           onBlockHost={onBlockHost}
           onReportEvent={onReportEvent}
           onToggleRsvp={onToggleRsvp}

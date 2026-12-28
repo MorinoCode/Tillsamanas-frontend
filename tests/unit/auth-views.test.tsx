@@ -107,8 +107,6 @@ describe('auth views', () => {
       target: { value: 'new@example.test' },
     });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'longenough' } });
-    fireEvent.change(screen.getByLabelText('Full Name'), { target: { value: 'Nima' } });
-    fireEvent.change(screen.getByLabelText('Age'), { target: { value: '30' } });
     fireEvent.click(screen.getByRole('checkbox'));
     submit();
     await waitFor(() => expect(screen.getByText(copy)).toBeInTheDocument());
@@ -134,8 +132,6 @@ describe('auth views', () => {
       target: { value: 'new@example.test' },
     });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'longenough' } });
-    fireEvent.change(screen.getByLabelText('Full Name'), { target: { value: 'Nima' } });
-    fireEvent.change(screen.getByLabelText('Age'), { target: { value: '30' } });
     fireEvent.click(screen.getByRole('checkbox'));
     submit();
     await waitFor(() => expect(screen.getByText('API transport mismatch')).toBeInTheDocument());
@@ -191,16 +187,6 @@ describe('auth views', () => {
     expect(screen.getByText('Password must be at least 8 characters.')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'longenough' } });
     submit();
-    expect(screen.getByText('Please enter your full name.')).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Full Name'), { target: { value: 'A' } });
-    submit();
-    expect(screen.getByText('Name must be at least 2 characters.')).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Full Name'), { target: { value: 'Nima' } });
-    fireEvent.change(screen.getByLabelText('Age'), { target: { value: '10' } });
-    submit();
-    expect(screen.getByText('Age must be between 16 and 99.')).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Age'), { target: { value: '30' } });
-    submit();
     expect(
       screen.getByText('You must accept the community guidelines to create an account.')
     ).toBeInTheDocument();
@@ -237,8 +223,6 @@ describe('auth views', () => {
       target: { value: 'new@example.test' },
     });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'longenough' } });
-    fireEvent.change(screen.getByLabelText('Full Name'), { target: { value: 'Nima' } });
-    fireEvent.change(screen.getByLabelText('Age'), { target: { value: '30' } });
     fireEvent.click(screen.getByRole('checkbox'));
     submit();
     await waitFor(() =>
@@ -300,9 +284,9 @@ describe('auth views', () => {
   });
 
   it.each([
-    ['fa', 'سن', 'برای ساخت حساب، قواعد جامعه را بپذیرید.', /قواعد جامعه/],
-    ['sv', 'Ålder', 'Du måste godkänna gemenskapsreglerna för att skapa ett konto.', /gemenskapsreglerna/],
-  ] as const)('validates the %s registration copy and guideline gate', async (lang, ageLabel, warning, terms) => {
+    ['fa', 'برای ساخت حساب، قواعد جامعه را بپذیرید.', /قواعد جامعه/],
+    ['sv', 'Du måste godkänna gemenskapsreglerna för att skapa ett konto.', /gemenskapsreglerna/],
+  ] as const)('validates the %s registration copy and guideline gate', async (lang, warning, terms) => {
     await renderWithApp(<RegisterView />, { pathname: `/${lang}/auth/register` });
     fireEvent.change(document.querySelector('#register-email') as HTMLInputElement, {
       target: { value: 'new@example.test' },
@@ -310,13 +294,7 @@ describe('auth views', () => {
     fireEvent.change(document.querySelector('#register-password') as HTMLInputElement, {
       target: { value: 'longenough' },
     });
-    fireEvent.change(document.querySelector('#register-name') as HTMLInputElement, {
-      target: { value: 'Nima' },
-    });
-    fireEvent.change(document.querySelector('#register-age') as HTMLInputElement, {
-      target: { value: '30' },
-    });
-    expect(screen.getByText(ageLabel)).toBeInTheDocument();
+    expect(document.querySelector('#register-name, #register-age')).toBeNull();
     expect(screen.getByText(terms)).toBeInTheDocument();
     submit();
     expect(screen.getByText(warning)).toBeInTheDocument();

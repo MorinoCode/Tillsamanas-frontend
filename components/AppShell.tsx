@@ -41,8 +41,8 @@ export async function AppShell({
       </a>
       <AppProvider initialEvents={initialEvents}>
         <Navbar />
-        {/* globals.css raises this bottom padding while the signed-in mobile
-            tab bar is mounted (body:has([data-mobile-nav])). */}
+        {/* globals.css raises this bottom padding while the mobile
+            navigation is mounted (body:has([data-mobile-nav])). */}
         <main id="main-content" tabIndex={-1} className="flex-1 pb-16 lg:pb-0">
           {children}
         </main>

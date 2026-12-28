@@ -86,7 +86,6 @@ describe('empty-list refresh controls', () => {
         users={[]}
         onOpenUser={vi.fn()}
         onInviteToEvent={vi.fn()}
-        onSuggestPlan={vi.fn()}
         onRefresh={onRefresh}
         lang="fa"
       />

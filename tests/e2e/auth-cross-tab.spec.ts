@@ -56,6 +56,7 @@ test('two tabs refreshing at once keep one live session', async ({
       name,
       age: 30,
       city: 'Stockholm',
+      interests: ['Coffee / Fika'],
       lang: 'en',
       acceptGuidelines: true,
     },

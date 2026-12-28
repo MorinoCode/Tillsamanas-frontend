@@ -3,12 +3,48 @@
 import React from 'react';
 import { useApp } from '@/context/AppContext';
 import { EventsTab } from '@/components/app/EventsTab';
+import { Footer } from '@/components/Footer';
 import { JsonLd } from '@/components/JsonLd';
-import { EVENT_FEED_LINK_LABEL, eventFeedPath } from '@/lib/eventFeed';
 import { eventsItemList } from '@/lib/structuredData';
-import { Plus, Sparkles, UserPlus } from '@/components/icons';
 import { EventsBrowseStrip } from '@/components/app/EventsBrowseStrip';
+import { LANDING_BODY, LANDING_TITLE, LANDING_TITLE_BUTTON } from '@/components/app/landingStyles';
+import type { Language } from '@/lib/i18n';
 import { useEventShareParam } from './useEventShareParam';
+
+interface EventsPageCopy {
+  titleLead: string;
+  titleAccent: string;
+  intro: string;
+  host: string;
+  /** On a phone the rest of the label is only read aloud, so the button fits beside the title. */
+  hostTail: string;
+}
+
+const COPY: Record<Language, EventsPageCopy> = {
+  fa: {
+    titleLead: 'ایونت‌های ',
+    titleAccent: 'ایرانیان سوئد',
+    intro:
+      'در کنسرت‌ها، شب‌های شعر، دورهمی‌های کافه، تورهای طبیعت‌گردی و ایونت‌های استکهلم و سراسر سوئد شرکت کنید.',
+    host: 'میزبانی',
+    hostTail: 'رویداد جدید',
+  },
+  sv: {
+    titleLead: 'Iranska evenemang ',
+    titleAccent: 'i Sverige',
+    intro:
+      'Upptäck konserter, kulturaftnar, kaffeträffar, naturutflykter och evenemang i Stockholm och hela Sverige.',
+    host: 'Skapa',
+    hostTail: 'ett nytt evenemang',
+  },
+  en: {
+    titleLead: 'Iranian events ',
+    titleAccent: 'in Sweden',
+    intro: 'Discover concerts, cultural gatherings, weekend fikas, and outdoor events across Sweden.',
+    host: 'Host',
+    hostTail: 'a new event',
+  },
+};
 
 export function EventsPageView() {
   const {
@@ -18,11 +54,10 @@ export function EventsPageView() {
     handleToggleRsvp,
     openEventDetail,
     openCreateEvent,
-    openAuthModal,
     lang,
-    t,
     getSessionEpoch,
   } = useApp();
+  const copy = COPY[lang];
   // The modal keeps the detail page's URL shareable: opening a public event
   // from the list writes `?event=<id>` to the address, closing clears it, and
   // a shared link opens that event.
@@ -38,104 +73,38 @@ export function EventsPageView() {
   const structuredEvents = eventsItemList(events, lang);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+    <>
       {structuredEvents ? <JsonLd data={structuredEvents} /> : null}
-      {!isAuthenticated && (
-        <div className="mb-7 flex flex-col justify-between gap-4 rounded-2xl border border-saffron/35 bg-saffron-wash/70 p-4 sm:flex-row sm:items-center">
-          <div className="flex items-start gap-3">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[9px] bg-saffron text-ink">
-              <Sparkles className="h-4 w-4" aria-hidden="true" />
-            </span>
-            <div>
-              <p className="text-sm font-bold text-ink">
-                {lang === 'fa'
-                  ? 'در حال مشاهده عمومی فهرست رویدادهای سوئد هستید'
-                  : lang === 'sv'
-                    ? 'Du ser den publika evenemangslistan'
-                    : 'Browsing public events in Sweden'}
-              </p>
-              <p className="mt-1 text-xs leading-6 text-ink/70">
-                {lang === 'fa'
-                  ? 'برای ثبت حضور در ایونت‌ها، مشاهده افراد نزدیک، ارسال دعوت‌نامه یا میزبانی ایونت جدید وارد حساب خود شوید.'
-                  : lang === 'sv'
-                    ? 'Logga in eller skapa ett konto för att anmäla dig, se personer i närheten, skicka inbjudningar eller arrangera ett eget evenemang.'
-                    : 'Sign in or create an account to RSVP, see nearby members, send invites, or host your own event.'}
-              </p>
-            </div>
+      <div className="mx-auto max-w-7xl px-5 pb-10 pt-6 sm:px-6 sm:pb-16 sm:pt-12">
+        <header className="mb-5 sm:mb-9">
+          <div className="flex items-center justify-between gap-2.5 sm:gap-5">
+            <h1 className={`min-w-0 text-ink ${LANDING_TITLE}`}>
+              {copy.titleLead}
+              <span className="text-brand">{copy.titleAccent}</span>
+            </h1>
+            {isAuthenticated && (
+              <button type="button" onClick={openCreateEvent} className={LANDING_TITLE_BUTTON}>
+                <span>
+                  {copy.host} <span className="sr-only sm:not-sr-only">{copy.hostTail}</span>
+                </span>
+              </button>
+            )}
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <button
-              onClick={() => openAuthModal('login')}
-              className="btn-ghost min-h-11 bg-surface px-4 py-2 text-xs"
-            >
-              {t.login}
-            </button>
-            <button
-              onClick={() => openAuthModal('register')}
-              className="btn-primary min-h-11 px-4 py-2 text-xs"
-            >
-              <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{t.register}</span>
-            </button>
-          </div>
-        </div>
-      )}
-
-      <div className="mb-6 flex flex-col justify-between gap-4 border-b border-line pb-6 sm:flex-row sm:items-end">
-        <div>
-          <span className="eyebrow">
-            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>
-              {lang === 'fa'
-                ? 'رویدادهای جامعه ایرانیان سوئد'
-                : lang === 'sv'
-                  ? 'Iranska gemenskapens evenemang i Sverige'
-                  : 'Events in Sweden'}
-            </span>
-          </span>
-          <h1 className="display mt-2 text-2xl text-ink sm:text-3xl">{t.eventsList}</h1>
-          <p className="mt-2 max-w-2xl text-xs leading-6 text-ink/70 sm:text-sm">
-            {lang === 'fa'
-              ? 'در کنسرت‌ها، شب‌های شعر، دورهمی‌های کافه، تورهای طبیعت‌گردی و ایونت‌های استکهلم و سراسر سوئد شرکت کنید.'
-              : lang === 'sv'
-                ? 'Upptäck konserter, kulturaftnar, kaffeträffar, naturutflykter och evenemang i Stockholm och hela Sverige.'
-                : 'Discover concerts, cultural gatherings, weekend fikas, and outdoor events across Sweden.'}
+          <p className={`mt-3 max-w-4xl text-pretty text-ink/80 sm:mt-5 lg:text-lg lg:leading-9 ${LANDING_BODY}`}>
+            {copy.intro}
           </p>
-          <a
-            href={eventFeedPath(lang)}
-            type="application/atom+xml"
-            className="mt-2 inline-flex text-xs font-semibold text-brand hover:underline"
-          >
-            {EVENT_FEED_LINK_LABEL[lang]}
-          </a>
-        </div>
+        </header>
 
-        {isAuthenticated && (
-          <button
-            onClick={openCreateEvent}
-            className="btn-primary hidden self-start px-5 py-2.5 text-xs sm:inline-flex sm:self-end"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>
-              {lang === 'fa'
-                ? 'ثبت و میزبانی رویداد جدید'
-                : lang === 'sv'
-                  ? 'Skapa ett nytt evenemang'
-                  : 'Host a new event'}
-            </span>
-          </button>
-        )}
+        <EventsTab
+          events={events}
+          onToggleRsvp={handleToggleRsvp}
+          onOpenDetails={openFromList}
+          lang={lang}
+        />
       </div>
 
       <EventsBrowseStrip lang={lang} />
-
-      <EventsTab
-        events={events}
-        onToggleRsvp={handleToggleRsvp}
-        onOpenDetails={openFromList}
-        onOpenCreate={openCreateEvent}
-        lang={lang}
-      />
-    </div>
+      <Footer lang={lang} />
+    </>
   );
 }

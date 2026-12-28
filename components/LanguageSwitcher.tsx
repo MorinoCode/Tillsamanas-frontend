@@ -25,7 +25,7 @@ export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({
 }) => (
   <nav
     aria-label={t.languageSwitcher}
-    className="flex shrink-0 items-center gap-0.5 rounded-full border border-[#152420]/12 bg-white/50 p-1 text-[10px] backdrop-blur-sm"
+    className="flex shrink-0 items-center gap-0.5 rounded-full border border-[#152420]/12 bg-white/80 p-1 text-[10px] backdrop-blur-sm"
   >
     {LANGUAGES.map((l) => (
       <Link

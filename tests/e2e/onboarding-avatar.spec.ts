@@ -16,8 +16,6 @@ test('onboarding saves the chosen preset avatar and the profile shows it', async
     await page.getByRole('button', { name: 'Sign In' }).first().click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('button', { name: 'Create account' }).click();
-    await dialog.getByLabel(/full name/i).fill('Avatar Onboarding');
-    await dialog.getByLabel(/^age$/i).fill('29');
     await dialog.getByLabel(/e-?mail/i).fill(email);
     await dialog.getByLabel(/^password$/i).fill(PASSWORD);
     await dialog.getByRole('checkbox').check();
@@ -29,6 +27,8 @@ test('onboarding saves the chosen preset avatar and the profile shows it', async
     });
     await expect(onboarding).toBeVisible({ timeout: 10_000 });
     const panel = page.locator('div.fixed.inset-0').filter({ has: onboarding }).first();
+    await panel.getByLabel(/full name/i).fill('Avatar Onboarding');
+    await panel.getByLabel(/^age$/i).fill('29');
     await panel.locator('select').selectOption('Stockholm');
     await panel.getByRole('button', { name: 'Coffee / Fika' }).click();
     await panel.getByRole('button', { name: 'Next' }).click();

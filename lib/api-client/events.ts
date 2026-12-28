@@ -1,5 +1,11 @@
 import type { Language } from '../i18n';
-import type { EventChatMessageItem, EventChatPage, EventItem } from '../types';
+import type {
+  EventChatMessageItem,
+  EventChatPage,
+  EventItem,
+  EventMessageChannel,
+  MyEventsTab,
+} from '../types';
 import type { ApiTransportPort } from './core';
 import { toEventCard, toEventDetail } from './map';
 import {
@@ -42,10 +48,39 @@ export interface EventFeedParams {
   category?: string;
   limit?: number;
   scope?: 'upcoming' | 'past';
+  when?: 'today' | 'weekend';
+  free?: boolean;
 }
 
 export interface EventsPageParams extends EventFeedParams {
   cursor?: string;
+}
+
+export interface EventMessageResult {
+  success: boolean;
+  message?: EventChatMessageItem;
+  archived?: boolean;
+  code?: string;
+  error?: string;
+}
+
+const messagesPath = (channel?: EventMessageChannel) =>
+  channel === 'PUBLIC' ? 'comments' : 'chat';
+
+const messagePath = (eventId: string, messageId: string) =>
+  `/events/${encodeURIComponent(eventId)}/messages/${encodeURIComponent(messageId)}`;
+
+async function readMessageResult(res: Response): Promise<EventMessageResult> {
+  const json = await readApiEnvelope(res).catch(() => null);
+  if (res.ok && json?.success && json.data) {
+    return { success: true, message: json.data as EventChatMessageItem };
+  }
+  return {
+    success: false,
+    archived: json?.code === 'EVENT_CHAT_ARCHIVED',
+    code: json?.code,
+    error: json?.message,
+  };
 }
 
 export class EventsClient {
@@ -62,6 +97,8 @@ export class EventsClient {
       if (params.city) query.set('city', params.city);
       if (params.category) query.set('category', params.category);
       if (params.scope === 'past') query.set('scope', 'past');
+      if (params.when) query.set('when', params.when);
+      if (params.free) query.set('free', '1');
       if (params.cursor) query.set('cursor', params.cursor);
 
       // Go through request() so a 15-minute access token is refreshed instead
@@ -256,7 +293,7 @@ export class EventsClient {
 
   async getEventChat(
     eventId: string,
-    options: { limit?: number; before?: string | null } = {}
+    options: { limit?: number; before?: string | null; channel?: EventMessageChannel } = {}
   ): Promise<EventChatPage | null> {
     if (!this.core.getToken()) return null;
     try {
@@ -265,7 +302,7 @@ export class EventsClient {
       if (options.before) query.set('before', options.before);
       const qs = query.toString();
       const res = await this.core.request(
-        `/events/${encodeURIComponent(eventId)}/chat${qs ? `?${qs}` : ''}`
+        `/events/${encodeURIComponent(eventId)}/${messagesPath(options.channel)}${qs ? `?${qs}` : ''}`
       );
       const json = await readApiEnvelope(res);
       const data = asRecordOrNull(json.data);
@@ -273,6 +310,7 @@ export class EventsClient {
       return {
         eventId: typeof data.eventId === 'string' ? data.eventId : eventId,
         archived: data.archived === true,
+        muted: data.muted === true,
         hasMore: data.hasMore === true,
         nextCursor: typeof data.nextCursor === 'string' ? data.nextCursor : null,
         messages: data.messages as EventChatMessageItem[],
@@ -285,23 +323,118 @@ export class EventsClient {
   async sendEventChatMessage(
     eventId: string,
     text: string,
-    clientMessageId?: string
-  ): Promise<{ success: boolean; message?: EventChatMessageItem; archived?: boolean; error?: string }> {
+    clientMessageId?: string,
+    options: { channel?: EventMessageChannel; replyToId?: string } = {}
+  ): Promise<EventMessageResult> {
     if (!this.core.getToken()) return { success: false };
     try {
-      const res = await this.core.request(`/events/${encodeURIComponent(eventId)}/chat`, {
-        method: 'POST',
-        body: JSON.stringify({ text, ...(clientMessageId ? { clientMessageId } : {}) }),
+      const res = await this.core.request(
+        `/events/${encodeURIComponent(eventId)}/${messagesPath(options.channel)}`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            text,
+            ...(clientMessageId ? { clientMessageId } : {}),
+            ...(options.replyToId ? { replyToId: options.replyToId } : {}),
+          }),
+        }
+      );
+      return await readMessageResult(res);
+    } catch {
+      return { success: false };
+    }
+  }
+
+  async editEventMessage(
+    eventId: string,
+    messageId: string,
+    text: string
+  ): Promise<EventMessageResult> {
+    if (!this.core.getToken()) return { success: false };
+    try {
+      return await readMessageResult(
+        await this.core.request(messagePath(eventId, messageId), {
+          method: 'PATCH',
+          body: JSON.stringify({ text }),
+        })
+      );
+    } catch {
+      return { success: false };
+    }
+  }
+
+  async deleteEventMessage(eventId: string, messageId: string): Promise<EventMessageResult> {
+    if (!this.core.getToken()) return { success: false };
+    try {
+      return await readMessageResult(
+        await this.core.request(messagePath(eventId, messageId), { method: 'DELETE' })
+      );
+    } catch {
+      return { success: false };
+    }
+  }
+
+  async setEventMuted(eventId: string, muted: boolean): Promise<boolean> {
+    if (!this.core.getToken()) return false;
+    try {
+      const res = await this.core.request(`/events/${encodeURIComponent(eventId)}/mute`, {
+        method: muted ? 'PUT' : 'DELETE',
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  }
+
+  /** `null` means "could not load", never "no events". */
+  async listMyEvents(
+    tab: MyEventsTab,
+    cursor?: string
+  ): Promise<{ data: EventItem[]; nextCursor: string | null } | null> {
+    if (!this.core.getToken()) return null;
+    try {
+      const query = new URLSearchParams({ tab, ...(cursor ? { cursor } : {}) });
+      const json = await readApiEnvelope(
+        await this.core.request(`/events/mine?${query.toString()}`)
+      );
+      if (!json.success || !Array.isArray(json.data)) return null;
+      const pagination = asRecordOrNull(json.body.pagination);
+      return {
+        data: json.data.map((event, index) => toEventCard(asEvent(event, `data[${index}]`), true)),
+        nextCursor: typeof pagination?.nextCursor === 'string' ? pagination.nextCursor : null,
+      };
+    } catch (err) {
+      reportShapeError(err, 'loading my events');
+      return null;
+    }
+  }
+
+  async removeAttendee(
+    eventId: string,
+    userId: string,
+    reason?: string
+  ): Promise<{ success: boolean }> {
+    if (!this.core.getToken()) return { success: false };
+    try {
+      const res = await this.core.request(
+        `/events/${encodeURIComponent(eventId)}/attendees/${encodeURIComponent(userId)}/remove`,
+        { method: 'POST', body: JSON.stringify(reason ? { reason } : {}) }
+      );
+      return { success: res.ok };
+    } catch {
+      return { success: false };
+    }
+  }
+
+  /** Only an event nobody joined or asked to join; otherwise `code` says why. */
+  async deleteEventPermanently(id: string): Promise<{ success: boolean; code?: string }> {
+    if (!this.core.getToken()) return { success: false };
+    try {
+      const res = await this.core.request(`/events/${encodeURIComponent(id)}/permanent`, {
+        method: 'DELETE',
       });
       const json = await readApiEnvelope(res).catch(() => null);
-      if (res.ok && json?.success && json.data) {
-        return { success: true, message: json.data as EventChatMessageItem };
-      }
-      return {
-        success: false,
-        archived: json?.code === 'EVENT_CHAT_ARCHIVED',
-        error: json?.message,
-      };
+      return { success: res.ok && json?.success === true, code: json?.code };
     } catch {
       return { success: false };
     }

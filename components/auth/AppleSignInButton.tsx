@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
+import { createOAuthNonce } from '@/lib/oauthNonce';
 import type { Language } from '@/lib/i18n';
 import type { User } from '@/lib/types';
 
@@ -13,6 +14,7 @@ declare global {
           clientId: string;
           scope?: string;
           redirectURI: string;
+          nonce: string;
           usePopup?: boolean;
         }) => void;
         signIn: () => Promise<{
@@ -48,6 +50,7 @@ const COPY: Record<
     registerLabel: string;
     failed: string;
     mismatch: string;
+    emailInUse: string;
     suspended: string;
     unavailable: string;
   }
@@ -57,6 +60,7 @@ const COPY: Record<
     registerLabel: 'ثبت‌نام با Apple',
     failed: 'ورود با Apple ناموفق بود. دوباره تلاش کنید.',
     mismatch: 'این ایمیل قبلاً به حساب Apple دیگری متصل شده است.',
+    emailInUse: 'با این ایمیل قبلاً حساب ساخته شده است. با همان روش قبلی وارد شوید.',
     suspended: 'این حساب تعلیق شده است. ایمیل خود را بررسی کنید.',
     unavailable: 'ورود با Apple هم‌اکنون در دسترس نیست.',
   },
@@ -65,6 +69,7 @@ const COPY: Record<
     registerLabel: 'Registrera dig med Apple',
     failed: 'Inloggning med Apple misslyckades. Försök igen.',
     mismatch: 'Den här e-postadressen är kopplad till ett annat Apple-konto.',
+    emailInUse: 'Det finns redan ett konto med den här e-postadressen. Logga in på samma sätt som tidigare.',
     suspended: 'Kontot är avstängt. Kontrollera din e-post.',
     unavailable: 'Logga in med Apple är inte tillgängligt just nu.',
   },
@@ -73,6 +78,7 @@ const COPY: Record<
     registerLabel: 'Sign up with Apple',
     failed: 'Sign in with Apple failed. Please try again.',
     mismatch: 'This email is already linked to a different Apple account.',
+    emailInUse: 'An account with this email already exists. Sign in the way you did before.',
     suspended: 'This account is suspended. Check your email for details.',
     unavailable: 'Sign in with Apple is currently unavailable.',
   },
@@ -85,7 +91,11 @@ function ensureAppleScript(): Promise<boolean> {
   return new Promise((resolve) => {
     let script = document.getElementById(APPLE_JS_SCRIPT_ID) as HTMLScriptElement | null;
     const onLoad = () => resolve(Boolean(window.AppleID?.auth));
-    const onError = () => resolve(false);
+    const onError = () => {
+      // A failed tag never fires again; drop it so the next click can retry.
+      script?.remove();
+      resolve(false);
+    };
 
     if (!script) {
       script = document.createElement('script');
@@ -102,7 +112,7 @@ function ensureAppleScript(): Promise<boolean> {
 
 /**
  * Optional Sign in with Apple button following Apple Human Interface Guidelines.
- * Renders only when `NEXT_PUBLIC_APPLE_CLIENT_ID` (or `clientId` prop) is set.
+ * Without `NEXT_PUBLIC_APPLE_CLIENT_ID` (or `clientId`) a click reports that it is unavailable.
  */
 export const AppleSignInButton: React.FC<AppleSignInButtonProps> = ({
   mode,
@@ -115,18 +125,28 @@ export const AppleSignInButton: React.FC<AppleSignInButtonProps> = ({
 }) => {
   const resolvedClientId = (clientId ?? process.env.NEXT_PUBLIC_APPLE_CLIENT_ID ?? '').trim();
   const [busy, setBusy] = useState(false);
+  const mountedRef = useRef(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!resolvedClientId) return;
     void ensureAppleScript();
   }, [resolvedClientId]);
 
-  if (!resolvedClientId) return null;
-
   const copy = COPY[lang];
 
   const handleClick = async () => {
     if (busy || disabled) return;
+    if (!resolvedClientId) {
+      onError(copy.unavailable);
+      return;
+    }
     setBusy(true);
     try {
       const ready = await ensureAppleScript();
@@ -138,10 +158,12 @@ export const AppleSignInButton: React.FC<AppleSignInButtonProps> = ({
       const redirectURI =
         (process.env.NEXT_PUBLIC_APPLE_REDIRECT_URI || '').trim() || window.location.origin;
 
+      const nonce = await createOAuthNonce();
       window.AppleID.auth.init({
         clientId: resolvedClientId,
         scope: 'name email',
         redirectURI,
+        nonce: nonce.hashed,
         usePopup: true,
       });
 
@@ -171,12 +193,18 @@ export const AppleSignInButton: React.FC<AppleSignInButtonProps> = ({
       const last = response.user?.name?.lastName?.trim() || '';
       const combinedName = `${first} ${last}`.trim();
 
-      const res = await api.loginWithApple({
-        idToken,
-        ...(combinedName.length >= 2 ? { name: combinedName } : {}),
-        ...(acceptGuidelines ? { acceptGuidelines: true } : {}),
-        lang,
-      });
+      const res = await api.loginWithProvider(
+        'apple',
+        {
+          idToken,
+          nonce: nonce.raw,
+          ...(combinedName.length >= 2 ? { name: combinedName.slice(0, 80) } : {}),
+          ...(acceptGuidelines ? { acceptGuidelines: true } : {}),
+          lang,
+        },
+        { isCurrent: () => mountedRef.current }
+      );
+      if (!mountedRef.current) return;
 
       if (res) {
         onSuccess(res.user, res.token, res.isNewUser);
@@ -186,6 +214,8 @@ export const AppleSignInButton: React.FC<AppleSignInButtonProps> = ({
       const err = api.getAuthError();
       if (err?.code === 'APPLE_ACCOUNT_MISMATCH') {
         onError(copy.mismatch);
+      } else if (err?.code === 'OAUTH_EMAIL_IN_USE') {
+        onError(copy.emailInUse);
       } else if (err?.code === 'ACCOUNT_SUSPENDED') {
         onError(copy.suspended);
       } else if (err?.code === 'APPLE_AUTH_UNAVAILABLE') {
@@ -204,7 +234,7 @@ export const AppleSignInButton: React.FC<AppleSignInButtonProps> = ({
       disabled={disabled || busy}
       aria-busy={busy}
       onClick={() => void handleClick()}
-      className="flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[#100d0c] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#231f1d] disabled:cursor-not-allowed disabled:opacity-60"
+      className="flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[#100d0c] px-4 py-2 text-[15px] font-semibold text-white transition hover:bg-[#231f1d] disabled:cursor-not-allowed disabled:opacity-60"
     >
       <svg
         viewBox="0 0 24 24"

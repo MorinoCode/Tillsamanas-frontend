@@ -64,6 +64,8 @@ describe('session-epoch guards in direct hooks', () => {
         toastText: (_fa, _sv, en) => en,
         refreshNearby,
         completeOnboarding,
+        startOnboarding: vi.fn(),
+        loadMemberData: vi.fn(async () => {}),
         sessionEpochRef: epochRef,
       })
     );

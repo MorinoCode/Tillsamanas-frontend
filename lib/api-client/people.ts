@@ -1,5 +1,5 @@
 import type { Language } from '../i18n';
-import type { ActiveSession, User } from '../types';
+import type { ActiveSession, MemberPreview, User } from '../types';
 import type { ApiTransportPort } from './core';
 import { normalizeUser } from './normalize';
 import {
@@ -51,6 +51,31 @@ export class PeopleClient {
       }
     } catch (err) {
       reportShapeError(err, 'loading nearby members');
+    }
+    return null;
+  }
+
+  /** The reduced member cards a guest may see; needs no session. */
+  async getMemberPreviews(): Promise<MemberPreview[] | null> {
+    try {
+      const res = await this.core.request('/users/preview', {}, { auth: false });
+      const json = await readApiEnvelope(res);
+      if (json.success && Array.isArray(json.data)) {
+        return json.data.map((value, index) => {
+          const path = `data[${index}]`;
+          const row = asRecord(value, path);
+          return {
+            name: asString(row.name, `${path}.name`),
+            avatarUrl: asString(row.avatarUrl, `${path}.avatarUrl`),
+            city: asString(row.city, `${path}.city`),
+            interests: asArray(row.interests, `${path}.interests`).map((interest, i) =>
+              asString(interest, `${path}.interests[${i}]`)
+            ),
+          };
+        });
+      }
+    } catch (err) {
+      reportShapeError(err, 'loading member previews');
     }
     return null;
   }

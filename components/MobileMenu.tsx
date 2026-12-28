@@ -9,7 +9,6 @@ import {
   Compass,
   Mail,
   MessageCircle,
-  Info,
   HelpCircle,
   Sparkles,
 } from '@/components/icons';
@@ -53,6 +52,7 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
   const authenticatedNavLinks = [
     { href: '/events', label: t.events, icon: Calendar, badge: 0 },
     { href: '/nearby', label: t.nearby, icon: Compass, badge: 0 },
+    { href: '/my-events', label: t.myEvents, icon: Calendar, badge: 0 },
     {
       href: '/invites',
       label: t.invites,
@@ -69,7 +69,7 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
 
   const guestNavLinks = [
     { href: '/events', label: t.events, icon: Calendar, badge: 0 },
-    { href: '/#about', label: t.aboutUs, icon: Info, badge: 0 },
+    { href: '/nearby', label: t.nearby, icon: Compass, badge: 0 },
     { href: '/#how', label: t.howItWorks, icon: Sparkles, badge: 0 },
     { href: '/#faq', label: t.faq, icon: HelpCircle, badge: 0 },
   ];

@@ -569,7 +569,77 @@ export function useEventActions({
     return true;
   };
 
+  const handleRemoveAttendee = async (eventId: string, userId: string, reason?: string) => {
+    const epoch = sessionEpochRef.current;
+    const result = await api.removeAttendee(eventId, userId, reason);
+    if (epoch !== sessionEpochRef.current) return false;
+    if (!result.success) {
+      addToast(
+        toastText('مهمان حذف نشد.', 'Gästen kunde inte tas bort.', 'Could not remove the guest.'),
+        'error'
+      );
+      return false;
+    }
+    const refreshed = await api.getEventById(eventId);
+    if (epoch !== sessionEpochRef.current) return false;
+    if (refreshed) {
+      setSelectedEvent((current) => mergeSelectedEvent(current, refreshed));
+      setEvents((previous) =>
+        previous.map((event) =>
+          event.id === eventId ? { ...event, attendeeCount: refreshed.attendeeCount } : event
+        )
+      );
+    } else {
+      // The removal is saved even when this follow-up read fails.
+      setSelectedEvent((current) =>
+        current?.id === eventId
+          ? {
+              ...current,
+              attendees: current.attendees?.map((attendee) =>
+                attendee.id === userId
+                  ? { ...attendee, status: 'REJECTED', decisionReason: reason ?? null }
+                  : attendee
+              ),
+            }
+          : current
+      );
+    }
+    addToast(
+      toastText('مهمان از رویداد حذف شد.', 'Gästen togs bort.', 'The guest was removed.')
+    );
+    return true;
+  };
+
+  const handleDeleteEvent = async (eventId: string) => {
+    const epoch = sessionEpochRef.current;
+    const result = await api.deleteEventPermanently(eventId);
+    if (epoch !== sessionEpochRef.current) return;
+    if (!result.success) {
+      addToast(
+        flowErrorMessage(
+          result.code,
+          lang,
+          undefined,
+          toastText(
+            'رویداد حذف نشد. دوباره تلاش کنید.',
+            'Evenemanget kunde inte raderas. Försök igen.',
+            'Could not delete the event. Please try again.'
+          )
+        ),
+        'error'
+      );
+      return;
+    }
+    // A feed response already in flight must not bring the event back.
+    feedRefreshIdRef.current += 1;
+    setEvents((previous) => previous.filter((event) => event.id !== eventId));
+    setSelectedEvent((current) => (current?.id === eventId ? null : current));
+    addToast(toastText('رویداد حذف شد.', 'Evenemanget raderades.', 'Event deleted.'));
+  };
+
   return {
+    handleRemoveAttendee,
+    handleDeleteEvent,
     handleToggleRsvp,
     handleCreateEvent,
     handleUpdateEvent,

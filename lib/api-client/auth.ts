@@ -57,11 +57,22 @@ export type AcceptGuidelinesResult =
 
 export type LoginResult = { token: string; user: User };
 
+export interface OAuthParams {
+  idToken: string;
+  /** Raw nonce whose SHA-256 the provider signed into the ID token. */
+  nonce: string;
+  /** Apple shares the name only on the first authorization. */
+  name?: string;
+  acceptGuidelines?: boolean;
+  lang?: Language;
+}
+
 export interface RegisterParams {
   email: string;
   password: string;
-  name: string;
-  age: number;
+  /** Onboarding asks for these; the sign-up forms do not send them. */
+  name?: string;
+  age?: number;
   city?: string;
   bio?: string;
   interests?: string[];
@@ -480,103 +491,22 @@ export class AuthClient {
     }
   }
 
-  async loginWithGoogle(
-    idToken: string,
-    acceptGuidelines?: boolean,
-    lang?: Language,
+  async loginWithProvider(
+    provider: 'google' | 'apple',
+    params: OAuthParams,
     options?: AuthAttemptOptions
   ): Promise<{ user: User; token: string; isNewUser: boolean } | null> {
     this.lastAuthError = null;
     try {
       const cookieMode = (await this.internals.ensureTransport()) === 'cookie';
-      const res = await this.internals.fetchApi('/auth/google', {
+      const res = await this.internals.fetchApi(`/auth/${provider}`, {
         method: 'POST',
         credentials: cookieMode ? 'include' : 'same-origin',
         headers: {
           'Content-Type': 'application/json',
           ...(cookieMode ? { 'X-Requested-With': 'fetch' } : {}),
         },
-        body: JSON.stringify({
-          idToken,
-          ...(typeof acceptGuidelines === 'boolean' ? { acceptGuidelines } : {}),
-          ...(lang ? { lang } : {}),
-        }),
-        signal: options?.signal,
-      });
-      if (!res.ok) {
-        const failure = await readApiEnvelope(res).catch(() => null);
-        this.lastAuthError = {
-          status: res.status,
-          code: failure?.code,
-          message: failure?.message,
-        };
-        return null;
-      }
-      const json = await readApiEnvelope(res);
-      const data = asRecordOrNull(json.data);
-      if (json.success && data && typeof data.token === 'string' && data.user) {
-        if (!this.attemptIsCurrent(options)) return this.cancelAttempt();
-        const user = normalizeUser(asUser(data.user, 'data.user'));
-        this.core.setTokens(
-          data.token,
-          !cookieMode && typeof data.refreshToken === 'string'
-            ? data.refreshToken
-            : null,
-          'session',
-          user.id
-        );
-        this.core.isOnline = true;
-        return {
-          token: data.token,
-          user,
-          isNewUser: data.isNewUser === true,
-        };
-      }
-      this.lastAuthError = {
-        status: res.status,
-        code: 'invalid-response',
-        message: json.message,
-      };
-    } catch (err) {
-      if (!this.attemptIsCurrent(options)) return this.cancelAttempt();
-      if (!(err instanceof AuthTransportError)) {
-        this.lastAuthError = {
-          status: 0,
-          code: err instanceof ApiNetworkError ? 'network' : 'invalid-response',
-          message: (err as Error).message,
-        };
-      }
-    }
-    return null;
-  }
-
-  async loginWithApple(
-    params: {
-      idToken: string;
-      name?: string;
-      acceptGuidelines?: boolean;
-      lang?: Language;
-    },
-    options?: AuthAttemptOptions
-  ): Promise<{ user: User; token: string; isNewUser: boolean } | null> {
-    this.lastAuthError = null;
-    try {
-      const cookieMode = (await this.internals.ensureTransport()) === 'cookie';
-      const res = await this.internals.fetchApi('/auth/apple', {
-        method: 'POST',
-        credentials: cookieMode ? 'include' : 'same-origin',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(cookieMode ? { 'X-Requested-With': 'fetch' } : {}),
-        },
-        body: JSON.stringify({
-          idToken: params.idToken,
-          ...(params.name ? { name: params.name } : {}),
-          ...(typeof params.acceptGuidelines === 'boolean'
-            ? { acceptGuidelines: params.acceptGuidelines }
-            : {}),
-          ...(params.lang ? { lang: params.lang } : {}),
-        }),
+        body: JSON.stringify(params),
         signal: options?.signal,
       });
       if (!res.ok) {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   eventsFilterHref,
+  eventsFilterPath,
   parseEventFilters,
   replaceEventFilterParams,
 } from '@/lib/eventFilters';
@@ -64,5 +65,17 @@ describe('replaceEventFilterParams', () => {
       )
     ).toBe('/sv/events');
     expect(replaceEventFilterParams('https://tillsamanas.test/events', '', '')).toBe('/events');
+  });
+
+  it('reads and writes the day window and the free filter', () => {
+    expect(parseEventFilters('?when=weekend&free=1')).toEqual({ when: 'weekend', free: true });
+    expect(parseEventFilters('?when=tomorrow&free=yes')).toEqual({});
+    expect(eventsFilterPath({ when: 'today', free: true })).toBe('/events?when=today&free=1');
+    const href = 'https://tillsamanas.test/events?event=e1';
+    const filtered = replaceEventFilterParams(href, 'all', 'ALL', { when: 'today', free: true });
+    expect(filtered).toBe('/events?event=e1&when=today&free=1');
+    expect(replaceEventFilterParams(`https://tillsamanas.test${filtered}`, 'all', 'ALL')).toBe(
+      '/events?event=e1'
+    );
   });
 });

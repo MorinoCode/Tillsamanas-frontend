@@ -171,8 +171,6 @@ test('the auth dialog and registration onboarding fit a phone without horizontal
     await dialog.getByRole('button', { name: 'Create account' }).click();
     const stamp = `${Date.now()}${Math.random().toString(36).slice(2, 6)}`;
     const email = `pw.mobile.${stamp}@example.test`;
-    await dialog.getByLabel(/full name/i).fill('Mobile Onboarding');
-    await dialog.getByLabel(/^age$/i).fill('28');
     await dialog.getByLabel(/e-?mail/i).fill(email);
     await dialog.getByLabel(/^password$/i).fill('Playwright-pass1!');
     await dialog.getByRole('checkbox').check();
@@ -199,6 +197,8 @@ test('the auth dialog and registration onboarding fit a phone without horizontal
       )
     ).toBe(true);
 
+    await panel.getByLabel(/full name/i).fill('Mobile Onboarding');
+    await panel.getByLabel(/^age$/i).fill('28');
     await panel.locator('select').selectOption('Stockholm');
     await panel.getByRole('button', { name: 'Coffee / Fika' }).click();
     await panel.getByRole('button', { name: 'Next' }).click();

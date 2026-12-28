@@ -119,7 +119,10 @@ export interface AppContextType {
   /** Open the event behind a chat thread, even when it is not in the feed. */
   openEventById: (eventId: string) => void;
   openCreateEvent: () => void;
+  /** The create or edit form is open. */
+  isCreateEventOpen: boolean;
   openEditEvent: (event: EventItem) => void;
+  openCopyEvent: (event: EventItem) => void;
   openReport: (target: ReportTarget) => void;
   openUserProfile: (user: User) => void;
   openInviteToEvent: (user: User) => void;

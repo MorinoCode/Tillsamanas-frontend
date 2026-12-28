@@ -87,8 +87,6 @@ describe('AuthModal', () => {
     renderModal({ initialMode: 'register' });
     fireEvent.change(screen.getByLabelText('Email Address'), { target: { value: 'new@example.test' } });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'longenough' } });
-    fireEvent.change(screen.getByLabelText('Full Name'), { target: { value: 'Niloofar' } });
-    fireEvent.change(screen.getByLabelText('Age'), { target: { value: '32' } });
     fireEvent.click(screen.getByRole('checkbox'));
     failure.mockReturnValue({ status: 409, code: 'EMAIL_TAKEN', message: '' });
     submit();
@@ -141,19 +139,6 @@ describe('AuthModal', () => {
 
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'longenough' } });
     submitRegister();
-    expect(screen.getByRole('alert')).toHaveTextContent('Please enter your name');
-
-    fireEvent.change(screen.getByLabelText('Full Name'), { target: { value: 'A' } });
-    submitRegister();
-    expect(screen.getByRole('alert')).toHaveTextContent('Name must be at least 2 characters.');
-
-    fireEvent.change(screen.getByLabelText('Full Name'), { target: { value: 'Niloofar' } });
-    fireEvent.change(screen.getByLabelText('Age'), { target: { value: '15' } });
-    submitRegister();
-    expect(screen.getByRole('alert')).toHaveTextContent('Age must be between 16 and 99.');
-
-    fireEvent.change(screen.getByLabelText('Age'), { target: { value: '32' } });
-    submitRegister();
     expect(screen.getByRole('alert')).toHaveTextContent(
       'You must accept the community guidelines.'
     );
@@ -166,8 +151,6 @@ describe('AuthModal', () => {
 
     fireEvent.change(screen.getByLabelText('Email Address'), { target: { value: 'new@example.test' } });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'longenough' } });
-    fireEvent.change(screen.getByLabelText('Full Name'), { target: { value: 'Niloofar' } });
-    fireEvent.change(screen.getByLabelText('Age'), { target: { value: '32' } });
     fireEvent.click(screen.getByRole('checkbox'));
     submit();
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Failed to create account'));
@@ -186,8 +169,6 @@ describe('AuthModal', () => {
       {
         email: 'new@example.test',
         password: 'longenough',
-        name: 'Niloofar',
-        age: 32,
         lang: 'en',
         acceptGuidelines: true,
         guidelinesVersion: COMMUNITY_GUIDELINES_VERSION,
@@ -230,9 +211,8 @@ describe('AuthModal', () => {
     expect(
       screen.getByRole('heading', { name: lang === 'fa' ? 'ثبت‌نام' : 'Skapa konto' })
     ).toBeInTheDocument();
-    expect(
-      screen.getByLabelText(lang === 'fa' ? 'نام و نام‌خانوادگی' : 'För- och efternamn')
-    ).toBeInTheDocument();
+    // Name and age belong to onboarding, not to the sign-up form.
+    expect(document.querySelector('#auth-modal-name, #auth-modal-age')).toBeNull();
   });
 
   it.each(['fa', 'sv'] as const)('validates every %s field and reports both API failures', async (lang) => {
@@ -241,8 +221,6 @@ describe('AuthModal', () => {
     renderModal({ lang, initialMode: 'register' });
     const emailLabel = lang === 'fa' ? 'پست الکترونیک' : 'E-postadress';
     const passwordLabel = lang === 'fa' ? 'رمز عبور' : 'Lösenord';
-    const nameLabel = lang === 'fa' ? 'نام و نام‌خانوادگی' : 'För- och efternamn';
-    const ageLabel = lang === 'fa' ? 'سن' : 'Ålder';
     const submitButton = () =>
       fireEvent.click(document.querySelector('button[type="submit"]') as HTMLButtonElement);
 
@@ -279,23 +257,6 @@ describe('AuthModal', () => {
     );
 
     fireEvent.change(screen.getByLabelText(passwordLabel), { target: { value: 'longenough' } });
-    submitButton();
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      lang === 'fa'
-        ? 'لطفاً نام خود را وارد کنید'
-        : lang === 'sv'
-          ? 'Ange ditt namn.'
-          : 'Please enter your name'
-    );
-
-    fireEvent.change(screen.getByLabelText(nameLabel), { target: { value: 'Niloofar' } });
-    fireEvent.change(screen.getByLabelText(ageLabel), { target: { value: '15' } });
-    submitButton();
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      lang === 'fa' ? 'سن باید بین ۱۶ تا ۹۹ سال باشد.' : 'Åldern måste vara mellan 16 och 99.'
-    );
-
-    fireEvent.change(screen.getByLabelText(ageLabel), { target: { value: '32' } });
     submitButton();
     expect(screen.getByRole('alert')).toHaveTextContent(
       lang === 'fa' ? 'برای ساخت حساب، قواعد جامعه را بپذیرید.' : 'Du måste godkänna gemenskapsreglerna.'
@@ -363,8 +324,6 @@ describe('AuthModal', () => {
     renderModal({ initialMode: 'register' });
     fireEvent.change(screen.getByLabelText('Email Address'), { target: { value: 'new@example.test' } });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'longenough' } });
-    fireEvent.change(screen.getByLabelText('Full Name'), { target: { value: 'Niloofar' } });
-    fireEvent.change(screen.getByLabelText('Age'), { target: { value: '32' } });
     fireEvent.click(screen.getByRole('checkbox'));
     submit();
     await waitFor(() =>

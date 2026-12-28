@@ -104,6 +104,8 @@ describe('ProfileTab', () => {
     expect(onUpdateProfile).toHaveBeenCalledWith({ emailNotifications: false });
     fireEvent.click(within(settings).getByRole('checkbox', { name: 'Event reminders' }));
     expect(onUpdateProfile).toHaveBeenCalledWith({ eventReminders: false });
+    fireEvent.click(within(settings).getByRole('checkbox', { name: 'Weekly email' }));
+    expect(onUpdateProfile).toHaveBeenCalledWith({ weeklyDigest: true });
     fireEvent.click(screen.getByRole('button', { name: 'Edit details' }));
     expect(onEditProfile).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

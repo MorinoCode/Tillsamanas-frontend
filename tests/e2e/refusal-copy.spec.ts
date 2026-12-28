@@ -104,7 +104,8 @@ test('a duplicate plan invite shows the API reason', async ({ page, request }) =
 
     const card = page.getByTestId('nearby-card').filter({ hasText: recipient.user.name });
     await expect(card).toBeVisible({ timeout: 15_000 });
-    await card.getByRole('button', { name: 'Suggest Plan' }).click();
+    await card.getByRole('button').first().click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Suggest Plan' }).click();
     await page.getByPlaceholder('e.g. a café or neighbourhood').fill('Cafe');
     const refused = page.waitForResponse(
       (response) =>

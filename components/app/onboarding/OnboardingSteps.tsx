@@ -32,12 +32,13 @@ export interface OnboardingCompletionPayload {
   interests: string[];
   bio: string;
   avatarUrl: string;
+  weeklyDigest?: boolean;
   acceptGuidelines?: boolean;
 }
 
 interface OnboardingStepsProps {
   lang: Language;
-  /** Signed-in member, used to detect missing identity fields (e.g. OAuth sign-ups). */
+  /** Signed-in member, whose known details are prefilled. */
   user?: User;
   onComplete: (data: OnboardingCompletionPayload) => Promise<void> | void;
   onSignOut?: () => Promise<boolean> | void;
@@ -52,6 +53,12 @@ export const OnboardingSteps: React.FC<OnboardingStepsProps> = ({
   const t = DICTIONARY[lang];
   const backLabel = lang === 'fa' ? 'بازگشت' : lang === 'sv' ? 'Tillbaka' : 'Back';
   const nextLabel = lang === 'fa' ? 'ادامه' : lang === 'sv' ? 'Nästa' : 'Next';
+  const digestLabel =
+    lang === 'fa'
+      ? 'هفته‌ای یک بار ایونت‌های شهرم را ایمیل کن'
+      : lang === 'sv'
+        ? 'Mejla mig evenemang i min stad en gång i veckan'
+        : 'Email me events in my city once a week';
   const skipPhotoLabel =
     lang === 'fa'
       ? 'می‌توانید بدون عکس ادامه دهید؛ به‌جای آن یک تصویر پیش‌فرض نمایش داده می‌شود.'
@@ -59,17 +66,9 @@ export const OnboardingSteps: React.FC<OnboardingStepsProps> = ({
         ? 'Du kan fortsätta utan foto; då visas en neutral platshållare.'
         : 'You can continue without a photo; a neutral placeholder is shown instead.';
 
-  // OAuth providers (Apple / Google) do not supply age and Apple often omits
-  // name. Ask only for the identity fields that are actually missing so email
-  // sign-ups never repeat what they just entered.
-  const needsName = Boolean(user && (!user.name || user.name.trim().length < 2));
-  const needsAge = Boolean(
-    user &&
-      (typeof user.age !== 'number' ||
-        !Number.isInteger(user.age) ||
-        user.age < 16 ||
-        user.age > 99)
-  );
+  // No sign-up path (email, Google, Apple) settles name and age; every account
+  // gives them here. A name the provider shared is prefilled to be confirmed.
+  const asksIdentity = Boolean(user);
   const needsInitialGuidelines = Boolean(user && !user.guidelinesVersion);
 
   const initialAvatar =
@@ -78,6 +77,7 @@ export const OnboardingSteps: React.FC<OnboardingStepsProps> = ({
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [name, setName] = useState(user?.name?.trim() || '');
   const [age, setAge] = useState(typeof user?.age === 'number' ? String(user.age) : '');
+  const [ageTouched, setAgeTouched] = useState(false);
   const [city, setCity] = useState(user?.city?.trim() || '');
   const [selectedInterests, setSelectedInterests] = useState<string[]>(
     Array.isArray(user?.interests) ? user.interests.filter(Boolean) : []
@@ -85,12 +85,14 @@ export const OnboardingSteps: React.FC<OnboardingStepsProps> = ({
   const [acceptedGuidelines, setAcceptedGuidelines] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string>(initialAvatar);
   const [bio, setBio] = useState(user?.bio || '');
+  const [weeklyDigest, setWeeklyDigest] = useState(user?.weeklyDigest === true);
   const [isLoading, setIsLoading] = useState(false);
 
   const parsedAge = Number(age);
-  const isNameValid = !needsName || (name.trim().length >= 2 && name.trim().length <= 80);
+  const isNameValid = !asksIdentity || (name.trim().length >= 2 && name.trim().length <= 80);
   const isAgeValid =
-    !needsAge || (Number.isInteger(parsedAge) && parsedAge >= 16 && parsedAge <= 99);
+    !asksIdentity || (Number.isInteger(parsedAge) && parsedAge >= 16 && parsedAge <= 99);
+  const showAgeError = ageTouched && age !== '' && !isAgeValid;
   const isGuidelinesValid = !needsInitialGuidelines || acceptedGuidelines;
   const canProceedStep1 = Boolean(
     isNameValid && isAgeValid && city && selectedInterests.length > 0 && isGuidelinesValid
@@ -127,12 +129,12 @@ export const OnboardingSteps: React.FC<OnboardingStepsProps> = ({
     setIsLoading(true);
     try {
       await onComplete({
-        ...(needsName ? { name: name.trim() } : {}),
-        ...(needsAge ? { age: parsedAge } : {}),
+        ...(asksIdentity ? { name: name.trim(), age: parsedAge } : {}),
         city,
         interests: selectedInterests,
         bio,
         avatarUrl,
+        weeklyDigest,
         ...(needsInitialGuidelines && acceptedGuidelines ? { acceptGuidelines: true } : {}),
       });
     } finally {
@@ -187,12 +189,12 @@ export const OnboardingSteps: React.FC<OnboardingStepsProps> = ({
 
         {!isLoading && (
           <>
-            {/* STEP 1: Missing Identity (for OAuth) + City + Interests */}
+            {/* STEP 1: Name + Age + City + Interests */}
             {step === 1 && (
               <div className="space-y-5">
-                {(needsName || needsAge) && (
-                  <div className={needsName && needsAge ? 'grid grid-cols-[1fr_5.5rem] gap-3' : 'space-y-3'}>
-                    {needsName && (
+                {asksIdentity && (
+                  <div>
+                    <div className="grid grid-cols-[1fr_5.5rem] gap-3">
                       <div>
                         <label
                           htmlFor="onboarding-name"
@@ -219,8 +221,6 @@ export const OnboardingSteps: React.FC<OnboardingStepsProps> = ({
                           className="w-full px-3.5 py-2.5 bg-raised border border-line rounded-xl text-sm text-ink placeholder-ink/60 focus:border-saffron outline-none"
                         />
                       </div>
-                    )}
-                    {needsAge && (
                       <div>
                         <label
                           htmlFor="onboarding-age"
@@ -237,10 +237,22 @@ export const OnboardingSteps: React.FC<OnboardingStepsProps> = ({
                           max={99}
                           value={age}
                           onChange={(e) => setAge(e.target.value)}
+                          onBlur={() => setAgeTouched(true)}
+                          aria-invalid={showAgeError}
+                          aria-describedby={showAgeError ? 'onboarding-age-error' : undefined}
                           placeholder="16-99"
                           className="w-full px-3 py-2.5 bg-raised border border-line rounded-xl text-sm text-ink placeholder-ink/60 focus:border-saffron outline-none"
                         />
                       </div>
+                    </div>
+                    {showAgeError && (
+                      <p id="onboarding-age-error" role="alert" className="mt-1.5 text-xs text-berry">
+                        {lang === 'fa'
+                          ? 'سن باید بین ۱۶ تا ۹۹ سال باشد.'
+                          : lang === 'sv'
+                            ? 'Åldern måste vara mellan 16 och 99.'
+                            : 'Age must be between 16 and 99.'}
+                      </p>
                     )}
                   </div>
                 )}
@@ -492,6 +504,16 @@ export const OnboardingSteps: React.FC<OnboardingStepsProps> = ({
                     className="w-full px-3.5 py-2.5 bg-raised border border-line rounded-xl text-sm text-ink placeholder-ink/65 focus:border-saffron outline-none resize-none"
                   />
                 </div>
+
+                <label className="flex min-h-11 cursor-pointer items-center gap-3 text-xs text-ink/75">
+                  <input
+                    type="checkbox"
+                    checked={weeklyDigest}
+                    onChange={(e) => setWeeklyDigest(e.target.checked)}
+                    className="h-4 w-4 shrink-0 accent-brand"
+                  />
+                  {digestLabel}
+                </label>
 
                 <div className="mt-6 flex justify-between gap-3">
                   <button

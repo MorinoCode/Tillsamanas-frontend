@@ -1,9 +1,10 @@
 import React from 'react';
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { HomeClient } from '@/components/app/HomeClient';
 import { LandingClient } from '@/components/app/LandingClient';
 import { LANDING_SECTIONS } from '@/lib/landingContent';
+import { PERSIAN_HOW, PERSIAN_LANDING_SECTIONS } from '@/lib/persianLandingContent';
 import { EVENT_CATEGORIES, categoryLabel } from '@/lib/i18n';
 import { CITY_HUBS, SWEDISH_CITIES } from '@/lib/cities';
 import { GUIDE_SLUGS } from '@/lib/guides';
@@ -17,7 +18,7 @@ describe('prefixed landing about, how and FAQ sections', () => {
     'renders the %s sections so the footer anchors resolve',
     async (lang) => {
       stubGuestBoundary({ events: [] });
-      await renderWithApp(<LandingClient lang={lang} />, { pathname: `/${lang}` });
+      await renderWithApp(<LandingClient lang={lang} cards={[]} members={[]} />, { pathname: `/${lang}` });
       const copy = LANDING_SECTIONS[lang];
 
       const about = document.querySelector('section#about') as HTMLElement | null;
@@ -27,8 +28,7 @@ describe('prefixed landing about, how and FAQ sections', () => {
       expect(how).not.toBeNull();
       expect(faq).not.toBeNull();
 
-      // About: highlighted title, both paragraphs, the photo and three stamps.
-      expect(about?.textContent).toContain(copy.about.eyebrow);
+      // About: highlighted title, both paragraphs and the photo, with no icons or tags.
       expect(screen.getByRole('heading', {
         level: 2,
         name: `${copy.about.titleLead}${copy.about.titleAccent}`,
@@ -39,26 +39,27 @@ describe('prefixed landing about, how and FAQ sections', () => {
       const photo = about?.querySelector('img') as HTMLImageElement | null;
       expect(photo?.getAttribute('alt')).toBe(copy.about.imageAlt);
       expect(photo?.getAttribute('src')).toContain('dj-tillsamanas.jpg');
-      for (const stamp of copy.about.stamps) {
-        expect(about?.textContent).toContain(stamp);
-      }
+      expect(about?.querySelectorAll('svg, .stamp')).toHaveLength(0);
 
-      // How: the Tillsammans sentence and the three feature cards.
+      // How: the lead and every topic as text only, and every link phrase found in the copy.
       expect(screen.getByRole('heading', {
         level: 2,
         name: `${copy.how.titleLead}${copy.how.titleAccent}`,
       })).toBeInTheDocument();
-      expect(how?.textContent).toContain(copy.how.introHighlight);
-      expect(how?.textContent).toContain(copy.how.introAfter.trim());
-      expect(how?.querySelectorAll('h3')).toHaveLength(copy.how.cards.length);
-      for (const card of copy.how.cards) {
-        expect(how?.textContent).toContain(card.title);
-        expect(how?.textContent).toContain(card.body);
+      expect(how?.textContent).toContain(copy.how.lead);
+      expect(how?.querySelectorAll('h3')).toHaveLength(copy.how.topics.length);
+      expect(how?.querySelectorAll('svg, img')).toHaveLength(0);
+      expect(Array.from(how?.querySelectorAll('a') ?? [], (a) => a.getAttribute('href')).sort()).toEqual(
+        copy.how.links.map((link) => `/${lang}${link.href}`).sort()
+      );
+      for (const topic of copy.how.topics) {
+        expect(how?.textContent).toContain(topic.title);
+        expect(how?.textContent).toContain(topic.body);
       }
 
       // FAQ: one heading + answer per question.
       expect(faq?.textContent).toContain(copy.faq.title);
-      expect(faq?.textContent).toContain(copy.faq.aside);
+      expect(faq?.querySelectorAll('svg')).toHaveLength(0);
       expect(faq?.querySelectorAll('h3')).toHaveLength(copy.faq.items.length);
       for (const item of copy.faq.items) {
         expect(faq?.textContent).toContain(item.q);
@@ -94,7 +95,7 @@ describe('prefixed landing category, city, safety and hosting sections', () => {
     'matches the Persian landing order and adds the %s concrete sections',
     async (lang) => {
       stubGuestBoundary({ events: [] });
-      await renderWithApp(<LandingClient lang={lang} />, { pathname: `/${lang}` });
+      await renderWithApp(<LandingClient lang={lang} cards={[]} members={[]} />, { pathname: `/${lang}` });
 
       const ids = Array.from(document.querySelectorAll('section[id]')).map((node) => node.id);
       expect(ids).toEqual(['about', 'how', 'categories', 'cities', 'safety', 'hosting', 'faq']);
@@ -116,11 +117,11 @@ describe('prefixed landing category, city, safety and hosting sections', () => {
     'renders the %s categories with the seven product category labels',
     async (lang) => {
       stubGuestBoundary({ events: [] });
-      await renderWithApp(<LandingClient lang={lang} />, { pathname: `/${lang}` });
+      await renderWithApp(<LandingClient lang={lang} cards={[]} members={[]} />, { pathname: `/${lang}` });
       const copy = LANDING_SECTIONS[lang];
       const categories = section('categories');
 
-      expect(categories.textContent).toContain(copy.categories.eyebrow);
+      expect(categories.querySelectorAll('svg')).toHaveLength(0);
       expect(
         within(categories).getByRole('heading', {
           level: 2,
@@ -135,11 +136,14 @@ describe('prefixed landing category, city, safety and hosting sections', () => {
       expect(headings.map((heading) => heading.textContent)).toEqual(
         EVENT_CATEGORIES.map((category) => categoryLabel(category, lang))
       );
+      expect(items.map((item) => item.querySelector('a')?.getAttribute('href'))).toEqual(
+        EVENT_CATEGORIES.map((category) => `/${lang}/events?category=${category}`)
+      );
       for (const item of items) {
         expect((item.querySelector('p')?.textContent ?? '').length).toBeGreaterThan(30);
       }
       expect(
-        within(categories).getByRole('link', { name: copy.categories.link })
+        within(categories).getByRole('link', { name: `${copy.categories.link} ${copy.categories.linkTail}` })
       ).toHaveAttribute('href', `/${lang}/events`);
     }
   );
@@ -148,11 +152,11 @@ describe('prefixed landing category, city, safety and hosting sections', () => {
     'renders the %s cities from the controlled list, city hub links, guide links and events link',
     async (lang) => {
       stubGuestBoundary({ events: [] });
-      await renderWithApp(<LandingClient lang={lang} />, { pathname: `/${lang}` });
+      await renderWithApp(<LandingClient lang={lang} cards={[]} members={[]} />, { pathname: `/${lang}` });
       const copy = LANDING_SECTIONS[lang];
       const cities = section('cities');
 
-      expect(cities.textContent).toContain(copy.cities.eyebrow);
+      expect(cities.querySelectorAll('svg')).toHaveLength(0);
       expect(
         within(cities).getByRole('heading', {
           level: 2,
@@ -182,7 +186,7 @@ describe('prefixed landing category, city, safety and hosting sections', () => {
         }
       }
       expect(
-        within(cities).getByRole('link', { name: copy.cities.link })
+        within(cities).getByRole('link', { name: `${copy.cities.link} ${copy.cities.linkTail}` })
       ).toHaveAttribute('href', `/${lang}/events`);
 
       // Guides block: every real guide article plus the guides index.
@@ -208,11 +212,11 @@ describe('prefixed landing category, city, safety and hosting sections', () => {
     'renders the %s safety cards and the guidelines, privacy and guide links',
     async (lang) => {
       stubGuestBoundary({ events: [] });
-      await renderWithApp(<LandingClient lang={lang} />, { pathname: `/${lang}` });
+      await renderWithApp(<LandingClient lang={lang} cards={[]} members={[]} />, { pathname: `/${lang}` });
       const copy = LANDING_SECTIONS[lang];
       const safety = section('safety');
 
-      expect(safety.textContent).toContain(copy.safety.eyebrow);
+      expect(safety.querySelectorAll('svg')).toHaveLength(0);
       expect(
         within(safety).getByRole('heading', {
           level: 2,
@@ -223,11 +227,10 @@ describe('prefixed landing category, city, safety and hosting sections', () => {
 
       const headings = within(safety).getAllByRole('heading', { level: 3 });
       expect(headings.map((heading) => heading.textContent)).toEqual(
-        copy.safety.cards.map((card) => card.title)
+        [...copy.safety.cards.map((card) => card.title), copy.safety.noteTitle]
       );
       for (const heading of headings) {
-        const card = heading.parentElement as HTMLElement;
-        expect(card.querySelector('svg')).not.toBeNull();
+        const card = heading.closest('details') as HTMLElement;
         expect((card.querySelector('p')?.textContent ?? '').length).toBeGreaterThan(40);
       }
       expect(safety.textContent).toContain(copy.safety.noteLead.trim());
@@ -248,11 +251,11 @@ describe('prefixed landing category, city, safety and hosting sections', () => {
     'renders the %s hosting steps with register and events links',
     async (lang) => {
       stubGuestBoundary({ events: [] });
-      await renderWithApp(<LandingClient lang={lang} />, { pathname: `/${lang}` });
+      await renderWithApp(<LandingClient lang={lang} cards={[]} members={[]} />, { pathname: `/${lang}` });
       const copy = LANDING_SECTIONS[lang];
       const hosting = section('hosting');
 
-      expect(hosting.textContent).toContain(copy.hosting.eyebrow);
+      expect(hosting.querySelectorAll('svg')).toHaveLength(0);
       expect(
         within(hosting).getByRole('heading', {
           level: 2,
@@ -296,7 +299,7 @@ describe('prefixed landing category, city, safety and hosting sections', () => {
 describe('Persian landing concrete sections (SEO-23)', () => {
   async function renderPersian() {
     stubGuestBoundary({ events: [] });
-    await renderWithApp(<HomeClient />, { pathname: '/' });
+    await renderWithApp(<HomeClient cards={[]} members={[]} />, { pathname: '/' });
   }
 
   function section(id: string): HTMLElement {
@@ -305,11 +308,22 @@ describe('Persian landing concrete sections (SEO-23)', () => {
     return node as HTMLElement;
   }
 
+  it('explains Tillsamanas in text only, with every link in place', async () => {
+    await renderPersian();
+    const how = section('how');
+    expect(how.textContent).toContain(PERSIAN_HOW.lead);
+    expect(how.querySelectorAll('h3')).toHaveLength(PERSIAN_HOW.topics.length);
+    expect(how.querySelectorAll('svg, img')).toHaveLength(0);
+    expect(Array.from(how.querySelectorAll('a'), (a) => a.getAttribute('href')).sort()).toEqual(
+      PERSIAN_HOW.links.map((link) => link.href).sort()
+    );
+  });
+
   it('adds categories with the seven real product categories', async () => {
     await renderPersian();
     const categories = section('categories');
 
-    expect(categories.querySelector('h3')?.textContent).toBe('هر سلیقه‌ای یک دورهمی دارد');
+    expect(categories.querySelector('h2')?.textContent).toBe('هر سلیقه‌ای یک دورهمی دارد');
     expect(categories.textContent).toContain('هفت دستهٔ روشن');
 
     const expectedLabels = [
@@ -325,13 +339,13 @@ describe('Persian landing concrete sections (SEO-23)', () => {
     expect(expectedLabels).toEqual(
       EVENT_CATEGORIES.map((category) => categoryLabel(category, 'fa'))
     );
-    const headings = within(categories).getAllByRole('heading', { level: 4 });
+    const headings = within(categories).getAllByRole('heading', { level: 3 });
     expect(headings.map((heading) => heading.textContent)).toEqual(expectedLabels);
     for (const heading of headings) {
       const body = heading.closest('li')?.querySelector('p')?.textContent ?? '';
       expect(body.length).toBeGreaterThan(30);
     }
-    expect(within(categories).getByRole('link', { name: 'دیدن همهٔ ایونت‌ها' })).toHaveAttribute(
+    expect(within(categories).getByRole('link', { name: 'مشاهده همهٔ ایونت‌ها' })).toHaveAttribute(
       'href',
       '/events'
     );
@@ -341,7 +355,7 @@ describe('Persian landing concrete sections (SEO-23)', () => {
     await renderPersian();
     const cities = section('cities');
 
-    expect(cities.querySelector('h3')?.textContent).toBe('از استکهلم تا لوند و اومئو');
+    expect(cities.querySelector('h2')?.textContent).toBe('از استکهلم تا لوند و اومئو');
     expect(cities.textContent).toContain('بر اساس شهر فیلتر کنی');
 
     const expectedCities: [string, string][] = [
@@ -387,7 +401,7 @@ describe('Persian landing concrete sections (SEO-23)', () => {
         expect(link).toBeNull();
       }
     }
-    expect(within(cities).getByRole('link', { name: 'دیدن همهٔ ایونت‌ها' })).toHaveAttribute(
+    expect(within(cities).getByRole('link', { name: 'مشاهده همهٔ ایونت‌ها' })).toHaveAttribute(
       'href',
       '/events'
     );
@@ -411,17 +425,17 @@ describe('Persian landing concrete sections (SEO-23)', () => {
     await renderPersian();
     const safety = section('safety');
 
-    expect(safety.querySelector('h3')?.textContent).toBe('دورهمی واقعی، با مرزهای روشن');
-    const headings = within(safety).getAllByRole('heading', { level: 4 });
+    expect(safety.querySelector('h2')?.textContent).toBe('دورهمی واقعی، با مرزهای روشن');
+    const headings = within(safety).getAllByRole('heading', { level: 3 });
     expect(headings.map((heading) => heading.textContent)).toEqual([
       'چت مشروط',
       'گزارش و بلاک',
       'حالت خصوصی',
       'ایمیل تأییدشده',
+      'اولین دیدار',
     ]);
-    const cards = headings.map((heading) => heading.parentElement as HTMLElement);
+    const cards = headings.map((heading) => heading.closest('details') as HTMLElement);
     for (const card of cards) {
-      expect(card.querySelector('svg')).not.toBeNull();
       expect((card.querySelector('p')?.textContent ?? '').length).toBeGreaterThan(40);
     }
     expect(cards[1].textContent).toContain('تیم ایمنی بررسی می‌کند');
@@ -443,7 +457,7 @@ describe('Persian landing concrete sections (SEO-23)', () => {
     await renderPersian();
     const hosting = section('hosting');
 
-    expect(hosting.querySelector('h3')?.textContent).toBe('ایونت خودت را در چند دقیقه بساز');
+    expect(hosting.querySelector('h2')?.textContent).toBe('ایونت خودت را در چند دقیقه بساز');
     const steps = within(hosting).getAllByRole('listitem');
     expect(steps).toHaveLength(4);
     const expected = [
@@ -455,7 +469,7 @@ describe('Persian landing concrete sections (SEO-23)', () => {
     for (const [index, step] of steps.entries()) {
       const badge = step.querySelector('span[aria-hidden="true"]');
       expect(badge?.textContent).toBe(expected[index][0]);
-      expect(step.querySelector('h4')?.textContent).toBe(expected[index][1]);
+      expect(step.querySelector('h3')?.textContent).toBe(expected[index][1]);
     }
     // Required fields from the form: title, public place, description and date.
     expect(steps[1].textContent).toContain('توضیحات را وارد کن');
@@ -477,6 +491,32 @@ describe('Persian landing concrete sections (SEO-23)', () => {
       'href',
       '/events'
     );
+  });
+
+  it('shows only titles until one is clicked, with the closed text already in the page', async () => {
+    await renderPersian();
+    const rows = Array.from(document.querySelectorAll('section[id] details'));
+    // Every titled text is a dropdown, plus "read more" in the about and cities introductions.
+    expect(rows).toHaveLength(document.querySelectorAll('section[id] h3').length + 2);
+    expect(rows.filter((row) => row.hasAttribute('open'))).toHaveLength(0);
+
+    const [question] = PERSIAN_LANDING_SECTIONS.faq.items;
+    const answer = within(section('faq')).getByText(question.a);
+    expect(answer).not.toBeVisible();
+    fireEvent.click(within(section('faq')).getByText(question.q));
+    expect(answer).toBeVisible();
+  });
+
+  it('answers every Persian question without icons', async () => {
+    await renderPersian();
+    const faq = section('faq');
+    expect(within(faq).getByRole('heading', { level: 2, name: 'سؤالات متداول' })).toBeInTheDocument();
+    expect(faq.querySelectorAll('h3')).toHaveLength(PERSIAN_LANDING_SECTIONS.faq.items.length);
+    for (const item of PERSIAN_LANDING_SECTIONS.faq.items) {
+      expect(within(faq).getByRole('heading', { level: 3, name: item.q })).toBeInTheDocument();
+      expect(faq.textContent).toContain(item.a);
+    }
+    expect(document.querySelectorAll('section[id] svg')).toHaveLength(0);
   });
 
   it('keeps the Persian sections in order and the footer anchors resolving', async () => {

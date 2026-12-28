@@ -283,7 +283,8 @@ test('a sixth invitation to the same member shows the rate-limit refusal', async
     await page.goto('/en/nearby');
     const card = page.getByTestId('nearby-card').filter({ hasText: recipient.user.name });
     await expect(card).toBeVisible({ timeout: 15_000 });
-    await card.getByRole('button', { name: 'Suggest Plan' }).click();
+    await card.getByRole('button').first().click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Suggest Plan' }).click();
     const plan = page.getByRole('dialog', { name: 'Suggest a plan' });
     await plan.getByPlaceholder('e.g. a café or neighbourhood').fill('Cafe');
     const refused = page.waitForResponse(

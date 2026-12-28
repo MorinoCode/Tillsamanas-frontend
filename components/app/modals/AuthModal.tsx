@@ -27,9 +27,6 @@ const COPY: Record<
     emailInvalid: string;
     passwordRequired: string;
     passwordShort: string;
-    nameRequired: string;
-    nameShort: string;
-    ageInvalid: string;
     guidelinesRequired: string;
     createFailed: string;
     loginInvalid: string;
@@ -42,7 +39,6 @@ const COPY: Record<
     atLeast8: string;
     registerIntro: string;
     loginIntro: string;
-    namePlaceholder: string;
   }
 > = {
   fa: {
@@ -50,9 +46,6 @@ const COPY: Record<
     emailInvalid: 'آدرس ایمیل معتبر نیست',
     passwordRequired: 'لطفاً رمز عبور خود را وارد کنید',
     passwordShort: 'رمز عبور باید حداقل ۸ کاراکتر باشد',
-    nameRequired: 'لطفاً نام خود را وارد کنید',
-    nameShort: 'نام باید حداقل ۲ کاراکتر باشد.',
-    ageInvalid: 'سن باید بین ۱۶ تا ۹۹ سال باشد.',
     guidelinesRequired: 'برای ساخت حساب، قواعد جامعه را بپذیرید.',
     createFailed: 'خطا در ایجاد حساب کاربری',
     loginInvalid: 'ایمیل یا رمز عبور نادرست است',
@@ -67,16 +60,12 @@ const COPY: Record<
     atLeast8: 'حداقل ۸ کاراکتر',
     registerIntro: 'حساب کاربری جدید بسازید و به جامعه بپیوندید.',
     loginIntro: 'با استفاده از پست الکترونیک وارد حساب خود شوید.',
-    namePlaceholder: 'مثال: نیلوفر رضایی',
   },
   sv: {
     emailRequired: 'Ange din e-postadress.',
     emailInvalid: 'Ogiltig e-postadress.',
     passwordRequired: 'Ange ditt lösenord.',
     passwordShort: 'Lösenordet måste vara minst 8 tecken.',
-    nameRequired: 'Ange ditt namn.',
-    nameShort: 'Namnet måste vara minst 2 tecken.',
-    ageInvalid: 'Åldern måste vara mellan 16 och 99.',
     guidelinesRequired: 'Du måste godkänna gemenskapsreglerna.',
     createFailed: 'Det gick inte att skapa kontot.',
     loginInvalid: 'Fel e-postadress eller lösenord.',
@@ -91,16 +80,12 @@ const COPY: Record<
     atLeast8: 'Minst 8 tecken',
     registerIntro: 'Skapa ett nytt konto och gå med i gemenskapen.',
     loginIntro: 'Logga in med din e-postadress.',
-    namePlaceholder: 't.ex. Niloufar Rezaei',
   },
   en: {
     emailRequired: 'Please enter your email address',
     emailInvalid: 'Invalid email address',
     passwordRequired: 'Please enter your password',
     passwordShort: 'Password must be at least 8 characters',
-    nameRequired: 'Please enter your name',
-    nameShort: 'Name must be at least 2 characters.',
-    ageInvalid: 'Age must be between 16 and 99.',
     guidelinesRequired: 'You must accept the community guidelines.',
     createFailed: 'Failed to create account',
     loginInvalid: 'Invalid email or password',
@@ -115,7 +100,6 @@ const COPY: Record<
     atLeast8: 'At least 8 characters',
     registerIntro: 'Create a new account and join the community.',
     loginIntro: 'Sign in with your email address.',
-    namePlaceholder: 'e.g. Niloufar Rezaei',
   },
 };
 
@@ -140,8 +124,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [fullName, setFullName] = useState('');
-  const [age, setAge] = useState('');
   const [acceptedGuidelines, setAcceptedGuidelines] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -223,20 +205,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setErrorMessage(copy.passwordShort);
       return;
     }
-    if (!fullName.trim()) {
-      setErrorMessage(copy.nameRequired);
-      return;
-    }
-    if (fullName.trim().length < 2) {
-      setErrorMessage(copy.nameShort);
-      return;
-    }
-    const ageNumber = Number(age);
-    if (!Number.isInteger(ageNumber) || ageNumber < 16 || ageNumber > 99) {
-      setErrorMessage(copy.ageInvalid);
-      return;
-    }
-
     if (!acceptedGuidelines) {
       setErrorMessage(copy.guidelinesRequired);
       return;
@@ -250,8 +218,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       {
         email: email.trim(),
         password,
-        name: fullName.trim(),
-        age: ageNumber,
         lang,
         acceptGuidelines: true,
         guidelinesVersion: COMMUNITY_GUIDELINES_VERSION,
@@ -263,7 +229,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
     if (result) {
       // Registration is the only path that needs onboarding: without this flag
-      // the modal created a member who was never asked for city or interests.
+      // the modal created a member who was never asked for name, age, city or interests.
       onSuccess(result.user, result.token, result.isNewUser);
       onClose();
     } else {
@@ -496,43 +462,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 )}
               </span>
             </label>
-          )}
-
-          {mode === 'register' && (
-            <div className="grid grid-cols-[1fr_5.5rem] gap-3">
-              <div>
-                <label htmlFor="auth-modal-name" className="mb-1.5 block text-xs font-medium text-ink/75">
-                  {t.fullName}
-                </label>
-                <input
-                  id="auth-modal-name"
-                  type="text"
-                  autoComplete="name"
-                  minLength={2}
-                  maxLength={80}
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder={copy.namePlaceholder}
-                  className="w-full rounded-xl border border-line bg-raised px-3 py-2 text-xs text-ink outline-none placeholder-ink/65 transition focus:border-brand"
-                />
-              </div>
-              <div>
-                <label htmlFor="auth-modal-age" className="mb-1.5 block text-xs font-medium text-ink/75">
-                  {lang === 'fa' ? 'سن' : lang === 'sv' ? 'Ålder' : 'Age'}
-                </label>
-                <input
-                  id="auth-modal-age"
-                  type="number"
-                  inputMode="numeric"
-                  min={16}
-                  max={99}
-                  required
-                  value={age}
-                  onChange={(e) => setAge(e.target.value)}
-                  className="w-full rounded-xl border border-line bg-raised px-3 py-2 text-xs text-ink outline-none placeholder-ink/65 transition focus:border-brand"
-                />
-              </div>
-            </div>
           )}
 
           <button

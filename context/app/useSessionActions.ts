@@ -9,6 +9,7 @@ import { socketService } from '@/lib/socket';
 import { GUEST_USER } from './constants';
 import type { NearbyResult } from './useNearby';
 import { loadMemberSnapshot } from './sessionData';
+import { forgetWebPushSubscription } from '@/lib/pushNotifications';
 import { needsProfileCompletion } from '@/lib/profileCompleteness';
 
 interface UseSessionActionsOptions {
@@ -72,6 +73,29 @@ export function useSessionActions({
   openConversations,
   sessionEpochRef,
 }: UseSessionActionsOptions) {
+  const loadMemberData = async (
+    sessionEpoch = sessionEpochRef.current,
+    feedRequest = ++feedRefreshIdRef.current
+  ) => {
+    try {
+      await loadMemberSnapshot({
+        isCurrent: () => sessionEpoch === sessionEpochRef.current,
+        isFeedCurrent: () => feedRequest === feedRefreshIdRef.current,
+        setEvents,
+        applyNearby,
+        setNearbyError,
+        setInvites,
+        setInvitesError,
+        setConversationsError,
+        setNotifications,
+        setUnreadNotifications,
+        openConversations,
+      });
+    } catch {
+      // A partial load must not leave the member signed out or stuck.
+    }
+  };
+
   const handleAuthSuccess = async (
     newUser: User,
     token: string,
@@ -95,45 +119,25 @@ export function useSessionActions({
     socketService.connect(token);
     if (!silent) addToast(t.authSuccessToast || 'ورود با موفقیت انجام شد!');
 
-    if (isNewUser) {
+    // Always verify every required profile field (name, age, city, interests)
+    // on every sign-in — including returning OAuth or email accounts that
+    // closed the tab mid-onboarding.
+    if (isNewUser || needsProfileCompletion(newUser)) {
       setIsOnboarding(true);
-      // A new account still needs real discovery data (it used to keep the
-      // demo profiles until the next full reload).
+      // The API serves an unfinished account only the public feed; member data
+      // is loaded once onboarding is done.
       try {
-        const [evs, nearby] = await Promise.all([api.getEvents(), api.getNearbyUsers()]);
-        // A logout can happen while this first discovery request is in flight.
-        // The guest must never receive the new account's nearby members.
+        const evs = await api.getEvents();
         if (sessionEpoch !== sessionEpochRef.current) return;
         if (evs && authFeedRequest === feedRefreshIdRef.current) setEvents(evs);
-        applyNearby(nearby);
       } catch {
-        // Keep the signed-in shell usable; a retry can refresh discovery later.
+        // Keep the signed-in shell usable; completing onboarding reloads it.
       }
       return;
     }
 
-    // Always verify every required profile field (name, age, city, interests)
-    // on every sign-in — including returning OAuth or email accounts that
-    // closed the tab mid-onboarding.
-    setIsOnboarding(needsProfileCompletion(newUser));
-
-    try {
-      await loadMemberSnapshot({
-        isCurrent: () => sessionEpoch === sessionEpochRef.current,
-        isFeedCurrent: () => authFeedRequest === feedRefreshIdRef.current,
-        setEvents,
-        applyNearby,
-        setNearbyError,
-        setInvites,
-        setInvitesError,
-        setConversationsError,
-        setNotifications,
-        setUnreadNotifications,
-        openConversations,
-      });
-    } catch {
-      // A partial load must not leave the member signed out or stuck.
-    }
+    setIsOnboarding(false);
+    await loadMemberData(sessionEpoch, authFeedRequest);
   };
 
   const resetToGuest = () => {
@@ -141,6 +145,7 @@ export function useSessionActions({
     // the open detail dialog (private address, guest list, isHost). Clear them
     // before a guest can reuse the shared browser, then load the public feed.
     sessionEpochRef.current += 1;
+    void forgetWebPushSubscription();
     const guestFeedRequest = resetEventsForGuest();
     socketService.disconnect();
     resetChat();
@@ -245,6 +250,7 @@ export function useSessionActions({
   };
 
   return {
+    loadMemberData,
     handleAuthSuccess,
     handleLogout,
     handleGuidelinesSignOut,

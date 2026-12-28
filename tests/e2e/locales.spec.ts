@@ -16,7 +16,7 @@ const PAGES = [
   { path: '/account-deletion', lang: 'fa', dir: 'rtl', canonical: '/account-deletion' },
   { path: '/sv/account-deletion', lang: 'sv', dir: 'ltr', canonical: '/sv/account-deletion' },
   { path: '/en/account-deletion', lang: 'en', dir: 'ltr', canonical: '/en/account-deletion' },
-  // The sign-in screens are localized too: a guest redirected from `/sv/nearby`
+  // The sign-in screens are localized too: a guest redirected from `/sv/invites`
   // must land on a Swedish address instead of a 404 or a Persian form.
   { path: '/auth/login', lang: 'fa', dir: 'rtl', canonical: '/auth/login' },
   { path: '/en/auth/login', lang: 'en', dir: 'ltr', canonical: '/en/auth/login' },
@@ -155,7 +155,7 @@ test('unknown and unsupported prefixed routes 404 in the language of the URL', a
 });
 
 test('a signed-out guest keeps the language when sent to sign in', async ({ page }) => {
-  await page.goto('/sv/nearby');
+  await page.goto('/sv/invites');
   await page.waitForURL('**/sv/auth/login?redirect=*');
 
   await expect(page.locator('html')).toHaveAttribute('lang', 'sv');

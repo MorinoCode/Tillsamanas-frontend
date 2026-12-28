@@ -18,9 +18,6 @@ const COPY: Record<Language, {
   emailRequired: string;
   emailInvalid: string;
   passwordShort: string;
-  nameRequired: string;
-  nameShort: string;
-  ageInvalid: string;
   createFailed: string;
   networkError: string;
   accountSuspended: string;
@@ -28,7 +25,6 @@ const COPY: Record<Language, {
   emailTaken: string;
   guidelinesOutdated: string;
   passwordHint: string;
-  namePlaceholder: string;
   haveAccount: string;
   signIn: string;
 }> = {
@@ -37,9 +33,6 @@ const COPY: Record<Language, {
     emailRequired: 'پست الکترونیک وارد کنید.',
     emailInvalid: 'آدرس ایمیل معتبر نیست.',
     passwordShort: 'رمز عبور باید حداقل ۸ کاراکتر باشد.',
-    nameRequired: 'نام و نام‌خانوادگی وارد کنید.',
-    nameShort: 'نام باید حداقل ۲ کاراکتر باشد.',
-    ageInvalid: 'سن باید بین ۱۶ تا ۹۹ سال باشد.',
     createFailed: 'خطا در ایجاد حساب کاربری.',
     networkError: 'ارتباط با سرور برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.',
     accountSuspended:
@@ -49,7 +42,6 @@ const COPY: Record<Language, {
     guidelinesOutdated:
       'قواعد جامعه تغییر کرده است. صفحه را دوباره بارگذاری کنید و نسخهٔ تازه را بخوانید.',
     passwordHint: 'حداقل ۸ کاراکتر',
-    namePlaceholder: 'مثال: پارسا صادقی',
     haveAccount: 'قبلاً ثبت‌نام کرده‌اید؟',
     signIn: 'وارد شوید',
   },
@@ -58,9 +50,6 @@ const COPY: Record<Language, {
     emailRequired: 'Ange din e-postadress.',
     emailInvalid: 'Ogiltig e-postadress.',
     passwordShort: 'Lösenordet måste vara minst 8 tecken.',
-    nameRequired: 'Ange ditt för- och efternamn.',
-    nameShort: 'Namnet måste vara minst 2 tecken.',
-    ageInvalid: 'Åldern måste vara mellan 16 och 99.',
     createFailed: 'Det gick inte att skapa kontot.',
     networkError: 'Kunde inte nå servern. Kontrollera anslutningen och försök igen.',
     accountSuspended:
@@ -70,7 +59,6 @@ const COPY: Record<Language, {
     guidelinesOutdated:
       'Gemenskapsreglerna har ändrats. Ladda om sidan och läs den aktuella versionen.',
     passwordHint: 'Minst 8 tecken',
-    namePlaceholder: 't.ex. Parsa Sadeghi',
     haveAccount: 'Har du redan ett konto?',
     signIn: 'Logga in',
   },
@@ -79,9 +67,6 @@ const COPY: Record<Language, {
     emailRequired: 'Please enter your email.',
     emailInvalid: 'Invalid email address.',
     passwordShort: 'Password must be at least 8 characters.',
-    nameRequired: 'Please enter your full name.',
-    nameShort: 'Name must be at least 2 characters.',
-    ageInvalid: 'Age must be between 16 and 99.',
     createFailed: 'Failed to create account.',
     networkError: 'Could not reach the server. Check your connection and try again.',
     accountSuspended:
@@ -91,7 +76,6 @@ const COPY: Record<Language, {
     guidelinesOutdated:
       'The community guidelines changed. Reload the page and read the current version.',
     passwordHint: 'At least 8 characters',
-    namePlaceholder: 'e.g. Parsa Sadeghi',
     haveAccount: 'Already have an account?',
     signIn: 'Sign in',
   },
@@ -111,8 +95,6 @@ export function RegisterView() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [fullName, setFullName] = useState('');
-  const [age, setAge] = useState('');
   const [acceptedGuidelines, setAcceptedGuidelines] = useState(false);
 
   const [isLoading, setIsLoading] = useState(false);
@@ -132,19 +114,6 @@ export function RegisterView() {
       setErrorMsg(copy.passwordShort);
       return;
     }
-    if (!fullName.trim()) {
-      setErrorMsg(copy.nameRequired);
-      return;
-    }
-    if (fullName.trim().length < 2) {
-      setErrorMsg(copy.nameShort);
-      return;
-    }
-    const ageNumber = Number(age);
-    if (!Number.isInteger(ageNumber) || ageNumber < 16 || ageNumber > 99) {
-      setErrorMsg(copy.ageInvalid);
-      return;
-    }
     if (!acceptedGuidelines) {
       setErrorMsg(
         lang === 'fa'
@@ -161,8 +130,6 @@ export function RegisterView() {
     const res = await api.register({
       email: email.trim(),
       password,
-      name: fullName.trim(),
-      age: ageNumber,
       lang,
       acceptGuidelines: true,
       guidelinesVersion: COMMUNITY_GUIDELINES_VERSION,
@@ -248,41 +215,6 @@ export function RegisterView() {
             <p id="register-password-hint" className="text-[10px] text-ink/70 mt-1">
               {copy.passwordHint}
             </p>
-          </div>
-
-          <div>
-            <label htmlFor="register-name" className="block text-xs font-medium text-ink/75 mb-1.5">
-              {t.fullName}
-            </label>
-            <input
-              id="register-name"
-              type="text"
-              required
-              autoComplete="name"
-              minLength={2}
-              maxLength={80}
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              placeholder={copy.namePlaceholder}
-              className="w-full px-3 py-2 bg-raised border border-line rounded-xl text-xs text-ink focus:border-saffron outline-none"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="register-age" className="block text-xs font-medium text-ink/75 mb-1.5">
-              {lang === 'fa' ? 'سن' : lang === 'sv' ? 'Ålder' : 'Age'}
-            </label>
-            <input
-              id="register-age"
-              type="number"
-              inputMode="numeric"
-              required
-              min={16}
-              max={99}
-              value={age}
-              onChange={(e) => setAge(e.target.value)}
-              className="w-full px-3 py-2 bg-raised border border-line rounded-xl text-xs text-ink focus:border-saffron outline-none"
-            />
           </div>
 
           <label className="flex items-start gap-2 rounded-xl border border-line bg-raised p-3 text-[11px] leading-5 text-ink/75">

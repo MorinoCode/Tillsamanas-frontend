@@ -1,0 +1,25 @@
+/* The cards of the home carousel, laid out as a page: the same size, centred while there are few. */
+.cards {
+  --card-height: 544px;
+
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 20px;
+}
+
+.cards > * {
+  flex: none;
+  width: 293px;
+}
+
+@media (max-width: 639px) {
+  .cards {
+    --card-height: 440px;
+    --rmc-title-scale: 0.8;
+  }
+
+  .cards > * {
+    width: min(100%, 340px);
+  }
+}

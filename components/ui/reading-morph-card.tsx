@@ -58,6 +58,12 @@ export {
   inkCut,
 };
 
+/** Direction of a text by its first letter; undefined leaves it to the card. */
+const textDirection = (text: string) => {
+  const letter = text.match(/\p{L}/u)?.[0];
+  return letter && (/[\u0590-\u08FF\uFB1D-\uFEFC]/.test(letter) ? 'rtl' : 'ltr');
+};
+
 export default function ReadingMorphCard({
   title = 'Cinderwake',
   author = 'by Tamsin Ardell',
@@ -321,7 +327,9 @@ export default function ReadingMorphCard({
       tabIndex={0}
       role="group"
       aria-roledescription={roleDescription}
-      aria-label={title + ', ' + author}
+      aria-label={author ? `${title}, ${author}` : title}
+      data-title-dir={textDirection(title)}
+      data-synopsis-dir={textDirection(synopsis)}
       data-open={isOpen ? 'true' : 'false'}
       onPointerEnter={(e) => {
         setActive(true);

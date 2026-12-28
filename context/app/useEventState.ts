@@ -10,6 +10,8 @@ export function useEventState(initialEvents?: EventItem[]) {
   const [events, setEvents] = useState<EventItem[]>(initialEvents ?? []);
   const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
   const [editingEvent, setEditingEvent] = useState<EventItem | null>(null);
+  /** Prefills the create dialog; the original event stays as it is. */
+  const [copiedEvent, setCopiedEvent] = useState<EventItem | null>(null);
   const [isCreateEventOpen, setIsCreateEventOpen] = useState(false);
   // A detail response may arrive after the member closed the modal or opened a
   // different event. Only the latest open request may update the modal.
@@ -30,6 +32,7 @@ export function useEventState(initialEvents?: EventItem[]) {
     setEvents([]);
     setSelectedEvent(null);
     setEditingEvent(null);
+    setCopiedEvent(null);
     setIsCreateEventOpen(false);
     return guestFeedRequest;
   };
@@ -41,6 +44,8 @@ export function useEventState(initialEvents?: EventItem[]) {
     setSelectedEvent,
     editingEvent,
     setEditingEvent,
+    copiedEvent,
+    setCopiedEvent,
     isCreateEventOpen,
     setIsCreateEventOpen,
     eventOpenRequest,

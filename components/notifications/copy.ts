@@ -109,6 +109,27 @@ export const NOTIFICATION_TEXT: Record<NotificationType, Record<Language, Copy>>
     sv: (data) => `En värd du följer skapade “${data.eventTitle || 'ett nytt evenemang'}”`,
     en: (data) => `A host you follow posted “${data.eventTitle || 'a new event'}”`,
   },
+  EVENT_MESSAGE_REPLY: {
+    fa: (data) => `${data.senderName || 'یک عضو'} در «${data.eventTitle || 'رویداد'}» به پیام شما پاسخ داد`,
+    sv: (data) =>
+      `${data.senderName || 'En medlem'} svarade dig i “${data.eventTitle || 'evenemanget'}”`,
+    en: (data) => `${data.senderName || 'A member'} replied to you in “${data.eventTitle || 'the event'}”`,
+  },
+  EVENT_HOST_MESSAGE: {
+    fa: (data) => `میزبان در چت «${data.eventTitle || 'رویداد'}» پیام داد`,
+    sv: (data) => `Värden skrev i chatten för “${data.eventTitle || 'evenemanget'}”`,
+    en: (data) => `The host wrote in the “${data.eventTitle || 'event'}” chat`,
+  },
+  EVENT_COMMENT: {
+    fa: (data) => `نظر تازه‌ای زیر «${data.eventTitle || 'رویداد'}» نوشته شد`,
+    sv: (data) => `Ny kommentar på “${data.eventTitle || 'evenemanget'}”`,
+    en: (data) => `New comment on “${data.eventTitle || 'your event'}”`,
+  },
+  EVENT_GUEST_REMOVED: {
+    fa: (data) => `میزبان حضور شما در «${data.eventTitle || 'رویداد'}» را لغو کرد`,
+    sv: (data) => `Värden tog bort dig från “${data.eventTitle || 'evenemanget'}”`,
+    en: (data) => `The host removed you from “${data.eventTitle || 'the event'}”`,
+  },
   REPORT_RESOLVED: {
     fa: () => 'گزارش شما بررسی شد و اقدام لازم انجام گرفت',
     sv: () => 'Din anmälan granskades och åtgärder vidtogs',
@@ -140,6 +161,10 @@ export const NOTIFICATION_HREF: Record<NotificationType, string> = {
   EVENT_RSVP_REJECTED: '/events',
   EVENT_WAITLIST_PROMOTED: '/events',
   HOST_NEW_EVENT: '/events',
+  EVENT_MESSAGE_REPLY: '/events',
+  EVENT_HOST_MESSAGE: '/events',
+  EVENT_COMMENT: '/events',
+  EVENT_GUEST_REMOVED: '/events',
   INVITE_RECEIVED: '/invites',
   INVITE_ACCEPTED: '/chat',
   REPORT_RESOLVED: '/profile',
@@ -170,9 +195,23 @@ export function notificationText(
   return copy(notification.data ?? {});
 }
 
-export function notificationHref(type: string): string {
-  return (NOTIFICATION_HREF as Record<string, string>)[type] ?? '/events';
+/**
+ * Event notices open the event itself. They go through the member's own events
+ * page because `/events?event=` only opens events that are publicly listed.
+ */
+export function notificationHref(type: string, data?: NotificationData): string {
+  const screen = (NOTIFICATION_HREF as Record<string, string>)[type] ?? '/events';
+  return screen === '/events' && data?.eventId
+    ? `/my-events?event=${encodeURIComponent(data.eventId)}`
+    : screen;
 }
+
+/** Notices that carry the host's own words to the guest. */
+export const HAS_HOST_REASON: ReadonlySet<string> = new Set([
+  'EVENT_RSVP_APPROVED',
+  'EVENT_RSVP_REJECTED',
+  'EVENT_GUEST_REMOVED',
+]);
 
 /** The host's decision reason, shown under RSVP outcomes. */
 export function notificationReasonLabel(lang: Language, reason: string): string {

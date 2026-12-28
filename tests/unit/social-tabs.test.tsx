@@ -948,13 +948,11 @@ describe('NearbyTab', () => {
   it('renders unknown, empty and populated states with actions', () => {
     const onOpen = vi.fn();
     const onInvite = vi.fn();
-    const onPlan = vi.fn();
     const { rerender } = render(
       <NearbyTab
         users={[]}
         onOpenUser={onOpen}
         onInviteToEvent={onInvite}
-        onSuggestPlan={onPlan}
         locationUnknown
         lang="en"
       />
@@ -968,7 +966,6 @@ describe('NearbyTab', () => {
         users={[]}
         onOpenUser={onOpen}
         onInviteToEvent={onInvite}
-        onSuggestPlan={onPlan}
         locationUnknown={false}
         lang="en"
       />
@@ -980,44 +977,43 @@ describe('NearbyTab', () => {
         users={users}
         onOpenUser={onOpen}
         onInviteToEvent={onInvite}
-        onSuggestPlan={onPlan}
         lang="en"
       />
     );
     const cards = screen.getAllByTestId('nearby-card');
     expect(cards).toHaveLength(2);
-    expect(within(cards[0]).getByText('Verified')).toBeInTheDocument();
-    expect(within(cards[0]).getByText(/4.2 km/)).toBeInTheDocument();
+    expect(within(cards[0]).getAllByText(/^Verified · /).length).toBeGreaterThan(0);
+    expect(within(cards[0]).getAllByText(/4.2 km/).length).toBeGreaterThan(0);
+    // No age and no distance: neither is invented.
+    expect(within(cards[1]).queryByText('Age')).not.toBeInTheDocument();
+    expect(within(cards[1]).queryByText(/km/)).not.toBeInTheDocument();
     fireEvent.click(within(cards[0]).getAllByRole('button')[0]);
     expect(onOpen).toHaveBeenCalledWith(users[0]);
     fireEvent.click(screen.getAllByRole('button', { name: /Invite to Event/ })[0]);
     expect(onInvite).toHaveBeenCalledWith(users[0]);
-    fireEvent.click(screen.getAllByRole('button', { name: /Suggest Plan/ })[0]);
-    expect(onPlan).toHaveBeenCalledWith(users[0]);
+    expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
-  it('labels the profile hover card controls for Persian and Swedish readers', () => {
+  it('labels the member card controls for Persian and Swedish readers', () => {
     const cases = [
-      ['fa', 'تأییدشده', 'دعوت به ایونت', 'پیشنهاد فیکا / قرار', 'مشاهده پروفایل Ali'],
-      ['sv', 'Verifierad', 'Bjud till evenemang', 'Föreslå en fika', 'Visa profilen för Ali'],
+      ['fa', 'تأییدشده', 'دعوت به ایونت'],
+      ['sv', 'Verifierad', 'Bjud till evenemang'],
     ] as const;
-    for (const [lang, verified, invite, plan, open] of cases) {
+    for (const [lang, verified, invite] of cases) {
       const onOpen = vi.fn();
       const { unmount } = render(
         <NearbyTab
           users={[users[0]]}
           onOpenUser={onOpen}
           onInviteToEvent={vi.fn()}
-          onSuggestPlan={vi.fn()}
           lang={lang}
         />
       );
       const card = screen.getByTestId('nearby-card');
-      expect(within(card).getByText(verified)).toBeInTheDocument();
-      fireEvent.click(within(card).getByRole('button', { name: open }));
+      expect(within(card).getAllByText(new RegExp(`^${verified} · `)).length).toBeGreaterThan(0);
+      fireEvent.click(within(card).getByRole('button', { name: users[0].name }));
       expect(onOpen).toHaveBeenCalledWith(users[0]);
-      expect(within(card).getByRole('button', { name: invite })).toBeEnabled();
-      expect(within(card).getByRole('button', { name: plan })).toBeEnabled();
+      expect(within(card).getByRole('button', { name: `${invite} — ${users[0].name}` })).toBeEnabled();
       unmount();
     }
   });
@@ -1028,7 +1024,6 @@ describe('NearbyTab', () => {
         users={[]}
         onOpenUser={vi.fn()}
         onInviteToEvent={vi.fn()}
-        onSuggestPlan={vi.fn()}
         locationUnknown
         lang="fa"
       />
@@ -1039,7 +1034,6 @@ describe('NearbyTab', () => {
         users={[]}
         onOpenUser={vi.fn()}
         onInviteToEvent={vi.fn()}
-        onSuggestPlan={vi.fn()}
         locationUnknown={false}
         lang="fa"
       />
@@ -1050,7 +1044,6 @@ describe('NearbyTab', () => {
         users={[]}
         onOpenUser={vi.fn()}
         onInviteToEvent={vi.fn()}
-        onSuggestPlan={vi.fn()}
         locationUnknown
         lang="sv"
       />
@@ -1061,7 +1054,6 @@ describe('NearbyTab', () => {
         users={[]}
         onOpenUser={vi.fn()}
         onInviteToEvent={vi.fn()}
-        onSuggestPlan={vi.fn()}
         locationUnknown={false}
         lang="sv"
       />
@@ -1078,7 +1070,6 @@ describe('NearbyTab', () => {
         ]}
         onOpenUser={vi.fn()}
         onInviteToEvent={vi.fn()}
-        onSuggestPlan={vi.fn()}
         lang="en"
       />
     );
@@ -1088,11 +1079,55 @@ describe('NearbyTab', () => {
 });
 
 describe('MobileNav', () => {
-  it('renders guest nothing and member navigation with badges and active state', async () => {
+  it('renders the site links for guests, with a lens only on a page in the bar', async () => {
     stubGuestBoundary();
-    const guest = await renderWithApp(<MobileNav />, { pathname: '/en/events' });
-    expect(screen.queryByRole('navigation', { name: /main navigation/i })).not.toBeInTheDocument();
-    guest.unmount();
+    const landing = await renderWithApp(<MobileNav />, { pathname: '/en' });
+    const nav = screen.getByRole('navigation', { name: /main navigation/i });
+    expect(within(nav).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/en',
+      '/en/events',
+      '/en/nearby',
+      '/en#how',
+      '/en#faq',
+    ]);
+    expect(within(nav).getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
+    expect(nav.querySelector('[style*="translateX(0%)"]')).toBeInTheDocument();
+    landing.unmount();
+
+    await renderWithApp(<MobileNav />, { pathname: '/en/privacy' });
+    expect(document.querySelector('[data-mobile-nav] [aria-current]')).toBeNull();
+    expect(document.querySelector('[data-mobile-nav] [style*="translateX"]')).toBeNull();
+  });
+
+  it('follows the landing sections while scrolling, right to left in Persian', async () => {
+    stubGuestBoundary();
+    const tops: Record<string, number> = { how: 100, faq: 900 };
+    const sections = Object.keys(tops).map((id) => {
+      const section = document.createElement('section');
+      section.id = id;
+      section.getBoundingClientRect = () => ({ top: tops[id] }) as DOMRect;
+      document.body.append(section);
+      return section;
+    });
+    try {
+      await renderWithApp(<MobileNav />, { pathname: '/' });
+      const nav = document.querySelector('[data-mobile-nav]') as HTMLElement;
+      expect(nav.querySelector('[aria-current="location"]')).toHaveAttribute('href', '/#how');
+      expect(nav.querySelector('[style*="translateX(-300%)"]')).toBeInTheDocument();
+
+      Object.assign(tops, { how: -1000, faq: 0 });
+      fireEvent.scroll(window);
+      expect(nav.querySelector('[aria-current="location"]')).toHaveAttribute('href', '/#faq');
+
+      Object.assign(tops, { how: 900, faq: 1800 });
+      fireEvent.scroll(window);
+      expect(nav.querySelector('[aria-current="page"]')).toHaveAttribute('href', '/');
+    } finally {
+      sections.forEach((section) => section.remove());
+    }
+  });
+
+  it('renders member navigation with badges and active state', async () => {
 
     stubMemberBoundary({
       invites: { received: [pendingEvent], sent: [] },

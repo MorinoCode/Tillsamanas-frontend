@@ -29,8 +29,6 @@ test('registering from the sign-in dialog opens onboarding', async ({ page, requ
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: 'Create account' }).click();
 
-  await dialog.getByLabel(/full name/i).fill('Modal Onboarding');
-  await dialog.getByLabel(/^age$/i).fill('29');
   await dialog.getByLabel(/e-?mail/i).fill(`pw.modal.${stamp}@example.test`);
   await dialog.getByLabel(/^password$/i).fill('Playwright-pass1!');
   await dialog.getByRole('checkbox').check();
@@ -56,6 +54,8 @@ test('registering from the sign-in dialog opens onboarding', async ({ page, requ
 
   // Finishing without a photo must work: the app keeps the neutral placeholder
   // instead of assigning a stock portrait to a real member.
+  await onboardingPanel.getByLabel(/full name/i).fill('Modal Onboarding');
+  await onboardingPanel.getByLabel(/^age$/i).fill('29');
   await onboardingPanel.locator('select').selectOption('Stockholm');
   await onboardingPanel.getByRole('button', { name: 'Coffee / Fika' }).click();
   await onboardingPanel.getByRole('button', { name: 'Next' }).click();
@@ -66,6 +66,6 @@ test('registering from the sign-in dialog opens onboarding', async ({ page, requ
   // The nearby snapshot captured at registration said "city unknown". Finish the
   // journey without a full reload to prove the radar was refreshed in context.
   await page.locator('a[href="/en/nearby"]').first().click();
-  await expect(page.getByRole('heading', { name: 'Nearby', exact: true, level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Iranians near you', level: 1 })).toBeVisible();
   await expect(page.getByText(/Your city is not set yet/)).toHaveCount(0);
 });

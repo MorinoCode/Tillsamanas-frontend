@@ -16,7 +16,9 @@ interface EventDetailFooterProps {
   hasEnded: boolean;
   lang: Language;
   onEdit?: (event: EventItem) => void;
+  onCopy?: (event: EventItem) => void;
   onCancel?: (eventId: string) => void;
+  onDelete?: (eventId: string) => void;
   onBlockHost?: (hostId: string, blocked: boolean) => void;
   onReportEvent?: (eventId: string) => void;
   onToggleRsvp: (eventId: string) => void;
@@ -31,7 +33,9 @@ export const EventDetailFooter: React.FC<EventDetailFooterProps> = ({
   hasEnded,
   lang,
   onEdit,
+  onCopy,
   onCancel,
+  onDelete,
   onBlockHost,
   onReportEvent,
   onToggleRsvp,
@@ -165,6 +169,40 @@ export const EventDetailFooter: React.FC<EventDetailFooterProps> = ({
         </div>
       ) : null}
 
+      {canManage && onCopy ? (
+        <button
+          type="button"
+          onClick={() => onCopy(event)}
+          className="btn-ghost mb-3 min-h-11 w-full py-2.5 text-xs"
+        >
+          {lang === 'fa'
+            ? 'ساخت رویداد تازه از روی این'
+            : lang === 'sv'
+              ? 'Skapa ett nytt utifrån det här'
+              : 'Create a new event from this one'}
+        </button>
+      ) : null}
+
+      {/* The server refuses while anybody holds or asked for a place. */}
+      {canManage && onDelete && event.attendees?.length === 0 ? (
+        <button
+          type="button"
+          onClick={() => {
+            const confirmed = window.confirm(
+              lang === 'fa'
+                ? 'این رویداد و همهٔ نظرهای آن برای همیشه حذف شود؟ این کار برگشت‌پذیر نیست.'
+                : lang === 'sv'
+                  ? 'Radera evenemanget och alla kommentarer för alltid? Det går inte att ångra.'
+                  : 'Delete this event and all its comments forever? This cannot be undone.'
+            );
+            if (confirmed) onDelete(event.id);
+          }}
+          className="mb-3 min-h-11 w-full rounded-[8px] border border-berry/25 py-2.5 text-xs font-bold text-berry transition hover:bg-berry/10"
+        >
+          {lang === 'fa' ? 'حذف کامل رویداد' : lang === 'sv' ? 'Radera helt' : 'Delete permanently'}
+        </button>
+      ) : null}
+
       {canShareEvent ? <EventShareRow event={event} lang={lang} /> : null}
 
       {viewerIsAuthenticated && !event.isDemo && !isCancelled && !hasEnded && (
@@ -283,7 +321,7 @@ export const EventDetailFooter: React.FC<EventDetailFooterProps> = ({
               ? 'Det här evenemanget har redan ägt rum.'
               : 'This event has already taken place.'}
         </p>
-      ) : event.rsvpStatus === 'REJECTED' ? (
+      ) : event.isHost && viewerIsAuthenticated ? null : event.rsvpStatus === 'REJECTED' ? (
         <p
           role="status"
           className="w-full rounded-xl border border-berry/20 bg-berry/10 px-4 py-3.5 text-center text-sm font-bold text-berry"

@@ -27,8 +27,9 @@ const CONTENT: Record<
       {
         heading: 'داده‌هایی که ذخیره می‌کنیم',
         body: [
-          'حساب: نام، سن، شهر، بیوگرافی، علایق، زبان‌ها، تصویر پروفایل (متادیتای EXIF هنگام آپلود خودکار حذف می‌شود) و ایمیل. در صورت استفاده اختیاری از ورود با Apple یا Google، فقط شناسهٔ یکتای OAuth و ایمیل تأییدشده ذخیره می‌شود. رمز عبور هرگز به‌صورت خام ذخیره نمی‌شود؛ فقط هش bcrypt آن نگه داشته می‌شود.',
-          'فعالیت: ایونت‌هایی که به آن‌ها پیوسته‌ای، دعوت‌نامه‌های ارسالی و دریافتی، چت گروهی ایونت‌ها، پیام‌های گفت‌وگوهایی که پس از پذیرش دعوت باز شده‌اند و در صورت رضایت شما، توکن پوش نوتیفیکیشن دستگاه.',
+          'حساب: نام، سن، شهر، بیوگرافی، علایق، زبان‌ها، تصویر پروفایل (متادیتای EXIF هنگام آپلود خودکار حذف می‌شود) و ایمیل. در صورت استفادهٔ اختیاری از ورود با Apple یا Google، شناسهٔ یکتای کاربری شما نزد آن سرویس، ایمیل تأییدشده و نامی که آن سرویس در اختیار ما می‌گذارد ذخیره می‌شود. از Google نشانی عکس نمایهٔ شما هم ذخیره می‌شود. نام و عکس را می‌توانید در پروفایل خود تغییر دهید. رمز عبور هرگز به‌صورت خام ذخیره نمی‌شود؛ فقط هش bcrypt آن نگه داشته می‌شود.',
+          'فعالیت: ایونت‌هایی که به آن‌ها پیوسته‌ای، دعوت‌نامه‌های ارسالی و دریافتی، چت گروهی ایونت‌ها، نظرهای عمومی زیر ایونت‌ها (برای همهٔ عضوها قابل خواندن)، پیام‌های گفت‌وگوهایی که پس از پذیرش دعوت باز شده‌اند و در صورت رضایت شما، توکن پوش نوتیفیکیشن دستگاه. این اعلان‌ها رمزنگاری‌شده از سرویس پوش مرورگر شما می‌گذرند.',
+          'ایمیل هفتگی: فقط اگر خودت انتخاب کنی، از شهر و علایقت برای ایمیل‌کردن ایونت‌های پیش‌رو استفاده می‌کنیم. از تنظیمات یا لینک پایین هر ایمیل خاموشش کن.',
           'عدم ردیابی تبلیغاتی: تیل‌ساماناس هیچ SDK تبلیغاتی یا ردیاب بین‌برنامه‌ای (Cross-App Tracking) ندارد و داده‌های شما را نمی‌فروشد.',
         ],
       },
@@ -42,7 +43,7 @@ const CONTENT: Record<
       {
         heading: 'چه کسی چه چیزی را می‌بیند',
         body: [
-          'پروفایل عمومی (نام، سن، شهر، بیو، علایق) فقط برای اعضای واردشده قابل مشاهده است. بازدیدکنندهٔ مهمان فقط ایونت‌های عمومی را می‌بیند و پروفایل اعضا برایش نمایش داده نمی‌شود.',
+          'پروفایل کامل (نام، سن، شهر، بیو، علایق) فقط برای اعضای واردشده قابل مشاهده است. بازدیدکنندهٔ مهمان ایونت‌های عمومی را می‌بیند و در صفحهٔ «افراد نزدیک» کارت چند عضو ۱۸ سال به بالا را، فقط با نام کوچک، عکس پروفایل، شهر و حداکثر سه علاقه‌مندی. با روشن کردن حالت خصوصی، کارت تو به مهمان‌ها نشان داده نمی‌شود.',
           'پیام‌ها فقط برای دو طرف گفت‌وگو قابل خواندن‌اند. ارسال پیام تا زمانی که دعوت‌نامه پذیرفته نشود، در سرور مسدود است.',
           'دسترسی به داده در سطح سرور بررسی می‌شود: هر درخواست با توکن امضاشده شناسایی می‌شود و شناسهٔ کاربر از توکن می‌آید، نه از ورودی مرورگر.',
         ],
@@ -74,8 +75,9 @@ const CONTENT: Record<
       {
         heading: 'Uppgifter vi sparar',
         body: [
-          'Konto: namn, ålder, stad, biografi, intressen, språk, profilbild (EXIF-metadata tas bort automatiskt vid uppladdning) och e-post. Om du väljer Logga in med Apple eller Google sparar vi bara det unika OAuth-id:t och den verifierade e-postadressen. Lösenordet sparas aldrig i klartext, bara som en bcrypt-hash.',
-          'Aktivitet: evenemang du anmält dig till, inbjudningar du skickat och fått, evenemangets gruppchatt, meddelanden i öppna samtal samt enhetens push-token om du själv aktiverar push-aviseringar.',
+          'Konto: namn, ålder, stad, biografi, intressen, språk, profilbild (EXIF-metadata tas bort automatiskt vid uppladdning) och e-post. Om du väljer att logga in med Apple eller Google sparar vi leverantörens unika användar-id, din verifierade e-postadress och det namn som leverantören delar med oss. Från Google sparar vi också länken till din profilbild. Du kan ändra namn och bild i din profil. Lösenordet sparas aldrig i klartext, bara som en bcrypt-hash.',
+          'Aktivitet: evenemang du anmält dig till, inbjudningar du skickat och fått, evenemangets gruppchatt, offentliga kommentarer på evenemang (alla medlemmar kan läsa dem), meddelanden i öppna samtal samt enhetens push-token om du själv aktiverar push-aviseringar. De skickas krypterat via webbläsarens push-tjänst.',
+          'Veckomejl: bara om du själv väljer det använder vi din stad och dina intressen för att mejla kommande evenemang. Du stänger av det i inställningarna eller via länken i varje mejl.',
           'Ingen spårning: Tillsamanas använder inga annons-SDK:er eller spårning mellan appar och säljer aldrig dina personuppgifter.',
         ],
       },
@@ -89,7 +91,7 @@ const CONTENT: Record<
       {
         heading: 'Vem ser vad',
         body: [
-          'Den publika profilen (namn, ålder, stad, bio, intressen) är bara synlig för inloggade medlemmar. Besökare ser bara publika evenemang; medlemsprofiler visas inte för dem.',
+          'Hela profilen (namn, ålder, stad, bio, intressen) är bara synlig för inloggade medlemmar. Besökare ser publika evenemang och, på sidan Nära dig, kort för några medlemmar som är minst 18 år: bara förnamn, profilbild, stad och högst tre intressen. Med privat läge påslaget visas ditt kort inte för besökare.',
           'Meddelanden kan bara läsas av de två deltagarna. Servern blockerar meddelanden tills inbjudan är accepterad.',
           'Åtkomst kontrolleras på servern: varje anrop identifieras av en signerad token, och användar-id:t kommer från token — aldrig från webbläsarens indata.',
         ],
@@ -121,8 +123,9 @@ const CONTENT: Record<
       {
         heading: 'What we store',
         body: [
-          'Account: name, age, city, bio, interests, languages, profile photo (EXIF metadata is automatically stripped on upload), and email. If you optionally sign in with Apple or Google, we store only the provider user identifier and verified email. Passwords are never stored in plain text — only a bcrypt hash.',
-          'Activity: events you joined, invitations you sent and received, event group chat messages, direct messages unlocked by an accepted invitation, and your push notification token if you opt in.',
+          'Account: name, age, city, bio, interests, languages, profile photo (EXIF metadata is automatically stripped on upload), and email. If you optionally sign in with Apple or Google, we store the provider user identifier, your verified email and the name the provider shares with us. From Google we also store the link to your profile photo. You can change your name and photo on your profile. Passwords are never stored in plain text — only a bcrypt hash.',
+          'Activity: events you joined, invitations you sent and received, event group chat messages, public comments on events (every member can read them), direct messages unlocked by an accepted invitation, and your push notification token if you opt in. Notifications travel encrypted through your browser’s push service.',
+          'Weekly email: only if you choose it, we use your city and interests to email you upcoming events. Turn it off in settings or with the link in every email.',
           'No cross-app tracking: Tillsamanas includes no third-party advertising SDKs, performs no cross-app tracking, and never sells your personal data.',
         ],
       },
@@ -136,7 +139,7 @@ const CONTENT: Record<
       {
         heading: 'Who sees what',
         body: [
-          'The public profile (name, age, city, bio, interests) is visible to signed-in members only. Guests see public events; member profiles are not shown to them.',
+          'The full profile (name, age, city, bio, interests) is visible to signed-in members only. Guests see public events and, on the Nearby page, cards for a few members aged 18 or over: first name, profile photo, city and at most three interests only. With private mode on, your card is not shown to guests.',
           'Messages are readable by the two participants only. The server rejects messages until the invitation is accepted.',
           'Access is enforced on the server: every request is identified by a signed token, and the user id comes from that token, never from browser input.',
         ],

@@ -22,6 +22,7 @@ const CreateEventModal = lazy(
 interface GlobalModalsProps {
   selectedEvent: EventItem | null;
   editingEvent: EventItem | null;
+  copiedEvent: EventItem | null;
   isCreateEventOpen: boolean;
   selectedUser: User | null;
   inviteToEventUser: User | null;
@@ -38,6 +39,8 @@ interface GlobalModalsProps {
     approve: boolean,
     reason?: string
   ) => Promise<boolean>;
+  onRemoveAttendee: (eventId: string, userId: string, reason?: string) => Promise<boolean>;
+  onDeleteEvent: (eventId: string) => void;
   onCloseEvent: () => void;
   onEditEvent: (event: EventItem) => void;
   onCloseCreate: () => void;
@@ -56,6 +59,7 @@ interface GlobalModalsProps {
 export function GlobalModals({
   selectedEvent,
   editingEvent,
+  copiedEvent,
   isCreateEventOpen,
   selectedUser,
   inviteToEventUser,
@@ -66,6 +70,8 @@ export function GlobalModals({
   reportTarget,
   connectionNotice,
   onDecideAttendee,
+  onRemoveAttendee,
+  onDeleteEvent,
   onCloseEvent,
   onEditEvent,
   onCloseCreate,
@@ -88,6 +94,7 @@ export function GlobalModals({
           onClose={onCloseEvent}
           onToggleRsvp={app.handleToggleRsvp}
           onEdit={onEditEvent}
+          onCopy={app.openCopyEvent}
           onCancel={app.handleCancelEvent}
           onOpenUser={app.isAuthenticated ? app.openUserProfile : undefined}
           onBlockHost={app.isAuthenticated ? app.handleBlockUser : undefined}
@@ -101,17 +108,20 @@ export function GlobalModals({
                   })
               : undefined
           }
-          onReportMember={
+          onReportMessage={
             app.isAuthenticated
-              ? (userId, label) =>
+              ? (messageId, label) =>
                   app.openReport({
-                    targetType: 'PROFILE',
-                    targetId: userId,
+                    targetType: 'MESSAGE',
+                    targetId: messageId,
                     label,
                   })
               : undefined
           }
           onDecideAttendee={app.isAuthenticated ? onDecideAttendee : undefined}
+          onRemoveAttendee={app.isAuthenticated ? onRemoveAttendee : undefined}
+          onDelete={app.isAuthenticated ? onDeleteEvent : undefined}
+          onSignIn={() => app.openAuthModal('login')}
           viewerIsAuthenticated={app.isAuthenticated}
           currentUserId={app.isAuthenticated ? app.currentUser.id : undefined}
           lang={app.lang}
@@ -126,6 +136,7 @@ export function GlobalModals({
           onClose={onCloseCreate}
           onCreate={app.handleCreateEvent}
           event={editingEvent}
+          template={copiedEvent}
           onUpdate={app.handleUpdateEvent}
           defaultCity={app.currentUser.city || ''}
           canHostExclusive={app.currentUser.canHostExclusive === true}

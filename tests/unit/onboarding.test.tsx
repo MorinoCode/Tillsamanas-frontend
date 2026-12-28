@@ -76,6 +76,7 @@ describe('OnboardingSteps', () => {
         interests: ['Coffee / Fika'],
         bio: 'I like long walks.',
         avatarUrl: '',
+        weeklyDigest: false,
       })
     );
   });

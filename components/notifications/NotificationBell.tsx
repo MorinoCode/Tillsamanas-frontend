@@ -14,6 +14,7 @@ import {
   NOTIFICATION_OPENING,
   NOTIFICATION_UNREAD,
   NOTIFICATION_UPDATE_FAILED,
+  HAS_HOST_REASON,
   notificationHref,
   notificationReasonLabel,
   notificationText,
@@ -122,9 +123,12 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onOpen }) =>
   if (!isAuthenticated) return null;
 
   const navigateToNotification = (notification: (typeof notifications)[number]) => {
-    const destination = localizedHref(lang, notificationHref(notification.type));
+    const destination = localizedHref(
+      lang,
+      notificationHref(notification.type, notification.data)
+    );
     setNotificationsPanelOpen(false);
-    if (destination === pathname) {
+    if (destination.split('?')[0] === pathname) {
       window.setTimeout(focusMainHeading, 0);
     } else {
       focusAfterNavigationRef.current = true;
@@ -261,7 +265,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onOpen }) =>
                 {notifications.slice(0, 8).map((notification) => {
                   const data = notification.data || {};
                   const text = notificationText(notification, lang);
-                  const href = notificationHref(notification.type);
+                  const href = notificationHref(notification.type, data);
                   const unread = !notification.readAt;
                   const pending = pendingNotificationId === notification.id;
                   const busy = markingAll || pendingNotificationId !== null;
@@ -285,9 +289,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onOpen }) =>
                         <span className="min-w-0 flex-1">
                           {unread ? <span className="sr-only">{unreadLabel}: </span> : null}
                           <p className="font-semibold leading-5 text-ink">{text}</p>
-                          {(notification.type === 'EVENT_RSVP_APPROVED' ||
-                            notification.type === 'EVENT_RSVP_REJECTED') &&
-                          data.reason ? (
+                          {HAS_HOST_REASON.has(notification.type) && data.reason ? (
                             <p className="mt-0.5 text-[10px] leading-5 text-ink/65">
                               {notificationReasonLabel(lang, data.reason)}
                             </p>

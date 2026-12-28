@@ -186,6 +186,19 @@ export function stockholmPickerValues(iso?: string | null): { date: string; time
 }
 
 /**
+ * Date for a copy of an event: the same weekday, moved on by whole weeks until
+ * it is at least a couple of hours away.
+ */
+export function nextWeeklyDate(startsAt: string, now: number = Date.now()): string {
+  const { date } = stockholmPickerValues(startsAt);
+  const [year, month, day] = date.split('-').map(Number);
+  const soonest = now + 2 * 60 * 60 * 1000;
+  const start = parse(startsAt)?.getTime() ?? now;
+  const weeks = Math.max(1, Math.floor((soonest - start) / (7 * DAY_MS)) + 1);
+  return new Date(Date.UTC(year, month - 1, day + weeks * 7)).toISOString().slice(0, 10);
+}
+
+/**
  * One owner for the "ended" rule the UI uses to hide a join control: an event
  * is over once its end (or, without one, its start) has passed. The API applies
  * the same rule and refuses the RSVP with 409.

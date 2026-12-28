@@ -7,7 +7,6 @@ import { categoryLabel, DICTIONARY, DOCUMENT_LANG, Language } from '@/lib/i18n';
 import { eventImageSrc } from '@/lib/images';
 import { formatEventDay, formatEventTime, hasEventEnded, isEventLive } from '@/lib/time';
 import { formatLocation } from '@/lib/location';
-import { DemoBadge } from './DemoData';
 
 export type EventCardVariant = 'featured' | 'list';
 
@@ -47,6 +46,7 @@ export const EventCard: React.FC<EventCardProps> = ({
   const cancelledLabel = lang === 'fa' ? 'لغو شد' : lang === 'sv' ? 'Inställt' : 'Cancelled';
   const inviteOnlyLabel =
     lang === 'fa' ? 'فقط با دعوت' : lang === 'sv' ? 'Endast inbjudan' : 'Invite only';
+  const manageLabel = lang === 'fa' ? 'مدیریت رویداد' : lang === 'sv' ? 'Hantera' : 'Manage';
   const declinedLabel =
     lang === 'fa' ? 'درخواست رد شد' : lang === 'sv' ? 'Begäran avslogs' : 'Request declined';
   const pendingLabel =
@@ -83,10 +83,14 @@ export const EventCard: React.FC<EventCardProps> = ({
   const inviteOnly = !isGoing && event.joinPolicy === 'INVITE_ONLY';
   const declined = !isGoing && event.rsvpStatus === 'REJECTED';
   const pending = !isGoing && event.rsvpStatus === 'PENDING';
+  // A host manages the event; tapping must never drop their own place.
+  const isHost = event.isHost === true;
   const actionLabel = isCancelled
     ? cancelledLabel
     : hasEnded
       ? endedLabel
+      : isHost
+        ? manageLabel
       : pending
         ? pendingLabel
         : inviteOnly
@@ -96,13 +100,14 @@ export const EventCard: React.FC<EventCardProps> = ({
             : isGoing
               ? t.going
               : t.join;
-  const actionDisabled = isCancelled || hasEnded || inviteOnly || declined;
+  const actionDisabled = isCancelled || hasEnded || (!isHost && (inviteOnly || declined));
 
   const handleCardClick = () => {
     if (onOpenDetails) onOpenDetails(event);
   };
 
   const handleRsvp = () => {
+    if (isHost) return handleCardClick();
     if (onToggleRsvp) onToggleRsvp(event.id);
   };
 
@@ -113,12 +118,9 @@ export const EventCard: React.FC<EventCardProps> = ({
       data-variant={variant}
       className="group relative cursor-pointer"
     >
-      {(event.isDemo || isLive) && (
-        <div className="pointer-events-none absolute -top-3 end-3 z-10 flex flex-wrap items-center justify-end gap-1.5">
-          {isLive && (
-            <span className="stamp border-brand/30 bg-surface text-brand-deep">{liveLabel}</span>
-          )}
-          {event.isDemo && <DemoBadge lang={lang} className="bg-surface" />}
+      {isLive && (
+        <div className="event-badges pointer-events-none absolute -top-3 end-3 z-10">
+          <span className="stamp border-brand/30 bg-surface text-brand-deep">{liveLabel}</span>
         </div>
       )}
       <ReadingMorphCard
@@ -135,7 +137,7 @@ export const EventCard: React.FC<EventCardProps> = ({
         openHref={href}
         priority={imagePriority}
         width="100%"
-        height="544px"
+        height="var(--card-height, 544px)"
         dir={DOCUMENT_LANG[lang].dir}
         labels={{
           roleDescription:

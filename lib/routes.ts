@@ -31,6 +31,7 @@ export function isLanguage(value: string | undefined): value is Language {
 export const APP_ROUTES = [
   'events',
   'nearby',
+  'my-events',
   'invites',
   'chat',
   'profile',
@@ -52,6 +53,7 @@ export function isAppRoute(value: string | undefined): value is AppRoute {
 export const ROUTE_PATH: Record<AppRoute, string> = {
   events: '/events',
   nearby: '/nearby',
+  'my-events': '/my-events',
   invites: '/invites',
   chat: '/chat',
   profile: '/profile',
@@ -202,6 +204,20 @@ const ROUTE_META: Record<AppRoute, Record<Language, Copy>> = {
       title: 'Iranians near you',
       description:
         'Find Iranians living near you in Sweden and invite them to an event or a fika. Chat unlocks only after an invite is accepted.',
+    },
+  },
+  'my-events': {
+    fa: {
+      title: 'ایونت‌های من',
+      description: 'ایونت‌هایی که می‌روید، میزبانشان هستید، در انتظار تأییدشان هستید یا ذخیره کرده‌اید.',
+    },
+    sv: {
+      title: 'Mina evenemang',
+      description: 'Evenemang du går på, är värd för, väntar på svar om eller har sparat.',
+    },
+    en: {
+      title: 'My events',
+      description: 'Events you are going to, hosting, waiting to join or have saved.',
     },
   },
   invites: {
@@ -439,9 +455,13 @@ export function authMetadata(route: AuthRoute, lang: Language): Metadata {
   };
 }
 
-/** Screens that only render for a signed-in member. */
+/**
+ * Screens kept out of search engines: they only render for a signed-in member,
+ * except `nearby`, whose guest cards show real members and must not be indexed.
+ */
 const PRIVATE_ROUTES: ReadonlySet<AppRoute> = new Set<AppRoute>([
   'nearby',
+  'my-events',
   'invites',
   'chat',
   'profile',
@@ -461,8 +481,7 @@ export function appRouteMetadata(route: AppRoute, lang: Language): Metadata {
   return {
     title,
     description: copy.description,
-    // A member-only screen behind an auth gate has nothing to index; keeping it
-    // out of the index also avoids crawlers hitting the login redirect.
+    // These screens hold member data or an auth gate, never public content.
     ...(PRIVATE_ROUTES.has(route) ? { robots: { index: false, follow: false } } : {}),
     alternates: alternatesFor(path, lang),
     ...shareCards(lang, canonical, title, copy.description),

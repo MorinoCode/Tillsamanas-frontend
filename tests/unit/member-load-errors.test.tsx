@@ -85,7 +85,6 @@ describe('member load errors', () => {
         loadError
         onOpenUser={vi.fn()}
         onInviteToEvent={vi.fn()}
-        onSuggestPlan={vi.fn()}
         onRefresh={vi.fn()}
         lang={lang}
       />

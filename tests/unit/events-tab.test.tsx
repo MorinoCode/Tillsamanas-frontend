@@ -16,13 +16,11 @@ async function renderTab(
   stubGuestBoundary({ events });
   const onToggleRsvp = vi.fn();
   const onOpenDetails = vi.fn();
-  const onOpenCreate = vi.fn();
   await renderWithApp(
     <EventsTab
       events={events}
       onToggleRsvp={onToggleRsvp}
       onOpenDetails={onOpenDetails}
-      onOpenCreate={onOpenCreate}
       lang="en"
       {...overrides}
     />,
@@ -31,7 +29,6 @@ async function renderTab(
   return {
     onToggleRsvp,
     onOpenDetails,
-    onOpenCreate,
     getEventsPage: vi.mocked(api.getEventsPage),
   };
 }
@@ -61,7 +58,6 @@ describe('EventsTab', () => {
         events={events}
         onToggleRsvp={vi.fn()}
         onOpenDetails={vi.fn()}
-        onOpenCreate={vi.fn()}
         lang="en"
       />,
       { initialEvents: events }
@@ -362,7 +358,6 @@ describe('EventsTab', () => {
         events={[]}
         onToggleRsvp={vi.fn()}
         onOpenDetails={vi.fn()}
-        onOpenCreate={vi.fn()}
         lang={lang}
       />,
       { pathname: `/${lang}/events`, initialEvents: [] }
@@ -500,16 +495,14 @@ describe('EventsTab', () => {
     expect(await screen.findByText('More filtered')).toBeInTheDocument();
   });
 
-  it('forwards card and mobile-create interactions', async () => {
-    const { onToggleRsvp, onOpenDetails, onOpenCreate } = await renderTab([
+  it('forwards card interactions', async () => {
+    const { onToggleRsvp, onOpenDetails } = await renderTab([
       makeEvent({ title: 'Open me' }),
     ]);
     fireEvent.click(screen.getByRole('button', { name: /join — open me/i }));
     expect(onToggleRsvp).toHaveBeenCalledWith('e1');
     fireEvent.click(screen.getByRole('article'));
     expect(onOpenDetails).toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: /host event/i }));
-    expect(onOpenCreate).toHaveBeenCalled();
   });
 
   it('refreshes only the RSVP card when a loaded result is outside the shared feed', async () => {
@@ -596,7 +589,6 @@ describe('EventsTab', () => {
         events={[first]}
         onToggleRsvp={vi.fn()}
         onOpenDetails={vi.fn()}
-        onOpenCreate={vi.fn()}
         lang="en"
       />,
       { initialEvents: [first] }
@@ -648,7 +640,6 @@ describe('EventsTab', () => {
           events={[makeEvent()]}
           onToggleRsvp={vi.fn()}
           onOpenDetails={vi.fn()}
-          onOpenCreate={vi.fn()}
           lang={lang}
         />,
         { pathname: `/${lang}/events`, initialEvents: [makeEvent()] }
@@ -753,7 +744,6 @@ describe('EventsTab', () => {
           events={[shared]}
           onToggleRsvp={vi.fn()}
           onOpenDetails={vi.fn()}
-          onOpenCreate={vi.fn()}
           lang="en"
         />
         <SignOutProbe />
@@ -833,7 +823,6 @@ describe('EventsTab', () => {
         events={events}
         onToggleRsvp={vi.fn()}
         onOpenDetails={vi.fn()}
-        onOpenCreate={vi.fn()}
         lang="en"
       />
     );
@@ -870,7 +859,6 @@ describe('EventsTab', () => {
         events={events}
         onToggleRsvp={vi.fn()}
         onOpenDetails={vi.fn()}
-        onOpenCreate={vi.fn()}
         lang="en"
       />
     );
@@ -943,14 +931,13 @@ describe('EventsTab', () => {
     api.isOnline = true;
   });
 
-  it('lays out event cards in one, two and three columns by screen size', async () => {
+  it('lays out all event cards in one list', async () => {
     await renderTab([
       makeEvent({ id: 'grid-1', title: 'Grid event one' }),
       makeEvent({ id: 'grid-2', title: 'Grid event two' }),
     ]);
     const card = (await screen.findByText('Grid event one')).closest('article');
     const grid = card?.parentElement;
-    expect(grid).toHaveClass('grid', 'grid-cols-1', 'md:grid-cols-2', 'xl:grid-cols-3');
     expect(grid?.querySelectorAll('article')).toHaveLength(2);
   });
 
@@ -966,8 +953,8 @@ describe('EventsTab', () => {
     const city = screen.getByLabelText('Filter by city');
     const category = screen.getByLabelText('Filter by category') as HTMLSelectElement;
     // Search, city and category live in one filter row.
-    const row = city.parentElement as HTMLElement;
-    expect(row).toBe(category.parentElement);
+    const row = city.parentElement?.parentElement as HTMLElement;
+    expect(row).toBe(category.parentElement?.parentElement);
     expect(row).toHaveClass('grid', 'grid-cols-2', 'sm:flex', 'sm:flex-row');
     expect(row).toContainElement(screen.getByRole('searchbox'));
     expect(row.querySelectorAll('select')).toHaveLength(2);
@@ -1003,5 +990,26 @@ describe('EventsTab', () => {
 
     fireEvent.click(publicLink);
     expect(onOpenDetails).toHaveBeenCalledWith(expect.objectContaining({ id: 'evt-1' }));
+  });
+
+  it('filters by today, weekend and free, and leaves the day out of the archive', async () => {
+    const { getEventsPage: page } = await renderTab();
+    fireEvent.click(screen.getByRole('button', { name: 'This weekend' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Free' }));
+    expect(window.location.search).toBe('?when=weekend&free=1');
+    expect(screen.getByRole('button', { name: 'Free' })).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() =>
+      expect(page).toHaveBeenLastCalledWith(
+        expect.objectContaining({ when: 'weekend', free: true, scope: 'upcoming' })
+      )
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
+    expect(screen.queryByRole('button', { name: 'Today' })).toBeNull();
+    await waitFor(() =>
+      expect(page).toHaveBeenLastCalledWith(
+        expect.objectContaining({ when: undefined, free: true, scope: 'past' })
+      )
+    );
   });
 });

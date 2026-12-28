@@ -53,8 +53,6 @@ function fillRegister() {
     target: { value: 'new@example.test' },
   });
   fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'longenough' } });
-  fireEvent.change(screen.getByLabelText('Full Name'), { target: { value: 'Nima' } });
-  fireEvent.change(screen.getByLabelText('Age'), { target: { value: '30' } });
   fireEvent.click(screen.getByRole('checkbox'));
   fireEvent.click(document.querySelector('button[type="submit"]') as HTMLButtonElement);
 }

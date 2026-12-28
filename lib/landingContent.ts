@@ -1,4 +1,5 @@
 import type { SwedishCity } from './cities';
+import type { GuideInlineLink } from './guideLinks';
 import type { GuideSlug } from './guides';
 import type { EventCategory } from './i18n';
 
@@ -19,13 +20,13 @@ import type { EventCategory } from './i18n';
  * prices or awards. Persian-only copy stays in `HomeClient`.
  */
 
-export type LandingCardIcon = 'globe' | 'lock' | 'pin';
-export type LandingSafetyIcon = 'lock' | 'flag' | 'eye' | 'shield';
-
-export interface LandingCard {
-  icon: LandingCardIcon;
-  title: string;
-  body: string;
+/** The “What is Tillsamanas?” text; each link phrase is matched once across the topics. */
+export interface LandingHowCopy {
+  titleLead: string;
+  titleAccent: string;
+  lead: string;
+  topics: { title: string; body: string }[];
+  links: GuideInlineLink[];
 }
 
 export interface LandingCategoryCard {
@@ -35,7 +36,6 @@ export interface LandingCategoryCard {
 }
 
 export interface LandingSafetyCard {
-  icon: LandingSafetyIcon;
   title: string;
   body: string;
 }
@@ -56,35 +56,55 @@ export interface LandingFaqItem {
   a: string;
 }
 
+export interface LandingSafetyCopy {
+  titleLead: string;
+  titleAccent: string;
+  intro: string;
+  cards: readonly LandingSafetyCard[];
+  noteTitle: string;
+  noteLead: string;
+  guidelines: string;
+  noteMid: string;
+  privacy: string;
+  noteEnd: string;
+  guideLead: string;
+  guideLabel: string;
+  guideEnd: string;
+  guideSlug: GuideSlug;
+}
+
+export interface LandingHostingCopy {
+  titleLead: string;
+  titleAccent: string;
+  intro: string;
+  cta: string;
+  link: string;
+  steps: readonly LandingStep[];
+}
+
+export interface LandingFaqCopy {
+  title: string;
+  items: readonly LandingFaqItem[];
+}
+
 export interface LandingSections {
   about: {
-    eyebrow: string;
     /** Text before the highlighted brand-coloured span. */
     titleLead: string;
     titleAccent: string;
     paragraphs: string[];
     imageAlt: string;
-    stamps: string[];
   };
-  how: {
-    eyebrow: string;
-    titleLead: string;
-    titleAccent: string;
-    /** One sentence built around the highlighted word `Tillsammans`. */
-    introHighlight: string;
-    introAfter: string;
-    cards: LandingCard[];
-  };
+  how: LandingHowCopy;
   categories: {
-    eyebrow: string;
     titleLead: string;
     titleAccent: string;
     intro: string;
     link: string;
+    linkTail?: string;
     items: LandingCategoryCard[];
   };
   cities: {
-    eyebrow: string;
     titleLead: string;
     titleAccent: string;
     paragraphs: string[];
@@ -92,47 +112,19 @@ export interface LandingSections {
     /** City names from the controlled list; hub cities link to their page. */
     chips: SwedishCity[];
     link: string;
+    linkTail?: string;
     guidesTitle: string;
     guides: LandingGuideLink[];
     allGuidesLabel: string;
   };
-  safety: {
-    eyebrow: string;
-    titleLead: string;
-    titleAccent: string;
-    intro: string;
-    cards: LandingSafetyCard[];
-    noteLead: string;
-    guidelines: string;
-    noteMid: string;
-    privacy: string;
-    noteEnd: string;
-    guideLead: string;
-    guideLabel: string;
-    guideEnd: string;
-    guideSlug: GuideSlug;
-  };
-  hosting: {
-    eyebrow: string;
-    titleLead: string;
-    titleAccent: string;
-    intro: string;
-    cta: string;
-    link: string;
-    steps: LandingStep[];
-  };
-  faq: {
-    eyebrow: string;
-    title: string;
-    aside: string;
-    items: LandingFaqItem[];
-  };
+  safety: LandingSafetyCopy;
+  hosting: LandingHostingCopy;
+  faq: LandingFaqCopy;
 }
 
 export const LANDING_SECTIONS: Record<'en' | 'sv', LandingSections> = {
   en: {
     about: {
-      eyebrow: 'Closer than you think',
       titleLead: 'People are ',
       titleAccent: 'closer than you think',
       paragraphs: [
@@ -140,39 +132,46 @@ export const LANDING_SECTIONS: Record<'en' | 'sv', LandingSections> = {
         'That is all Tillsamanas is. See who is nearby, invite them to a real event or suggest a plan, and the conversation opens once they accept.',
       ],
       imageAlt: 'DJ at a Tillsamanas gathering in Sweden',
-      stamps: ['Chat after an invite', 'FA · SV · EN', 'In person in Sweden'],
     },
     how: {
-      eyebrow: 'Tillsammans',
       titleLead: 'What is ',
       titleAccent: 'Tillsamanas?',
-      introHighlight: 'Tillsammans',
-      introAfter: ' is the Swedish word for “together” — and that is the whole idea.',
-      cards: [
+      lead: 'Tillsamanas is a community and events platform for Iranians in Sweden. The name comes from the Swedish word “tillsammans”, which means “together”, and that is the whole idea: less scrolling, more meeting in person.',
+      topics: [
         {
-          icon: 'globe',
-          title: 'Active across Sweden',
-          body: 'Stockholm, Gothenburg, Malmö, Uppsala and beyond — with no waiting list, open to members all over the country.',
+          title: 'Who is Tillsamanas for?',
+          body: 'For anyone who wants to meet Iranians in Sweden, whether you have just moved here, came to study or have lived here for years. You will find Iranian events in Stockholm, Gothenburg, Malmö, Uppsala and other Swedish cities: a relaxed fika, a poetry night, a concert, a walk, a games night or a Nowruz or Yalda celebration.',
         },
         {
-          icon: 'lock',
-          title: 'Safe, gated chat',
-          body: 'No spam and no unwanted messages. A conversation opens only after the other person accepts your invite or plan.',
+          title: 'How does it work?',
+          body: 'Create a free account, look through upcoming events by city or category and join the ones you like. You can also see members nearby and invite someone to an event or suggest a plan. The chat opens only once they accept, so nobody gets messages they did not ask for.',
         },
         {
-          icon: 'pin',
-          title: 'Persian · Svenska · English',
-          body: 'Three languages, right-to-left and left-to-right, with prices in Swedish krona (SEK).',
+          title: 'Can I host my own gathering?',
+          body: 'Yes, and hosting is free. Any member with a verified email can create an event and decide whether it is open to everyone, needs approval or is invite-only. The exact address is shown only to the host and approved guests.',
         },
+        {
+          title: 'Which languages does it support?',
+          body: 'Tillsamanas works fully in Persian, Swedish and English, and prices are shown in Swedish krona (SEK). Swedish partners and friends who do not speak Persian can find their way around too.',
+        },
+      ],
+      links: [
+        { phrase: 'meet Iranians in Sweden', href: '/guides/meet-iranians-sweden' },
+        { phrase: 'Stockholm', href: '/cities/stockholm' },
+        { phrase: 'Gothenburg', href: '/cities/goteborg' },
+        { phrase: 'Malmö', href: '/cities/malmo' },
+        { phrase: 'Uppsala', href: '/cities/uppsala' },
+        { phrase: 'upcoming events', href: '/events' },
+        { phrase: 'hosting is free', href: '/guides/host-a-safe-meetup' },
       ],
     },
     categories: {
-      eyebrow: 'Categories',
       titleLead: 'Every taste has ',
       titleAccent: 'a gathering',
       intro:
         'Tillsamanas events are sorted into seven clear categories so you can find what you are looking for faster. On the events page you can view the list by category or city.',
-      link: 'View all events',
+      link: 'View all',
+      linkTail: 'events',
       items: [
         {
           category: 'EXCLUSIVE',
@@ -205,7 +204,6 @@ export const LANDING_SECTIONS: Record<'en' | 'sv', LandingSections> = {
       ],
     },
     cities: {
-      eyebrow: 'Across Sweden',
       titleLead: 'From Stockholm to ',
       titleAccent: 'Lund and Umeå',
       paragraphs: [
@@ -228,7 +226,8 @@ export const LANDING_SECTIONS: Record<'en' | 'sv', LandingSections> = {
         'Jönköping',
         'Norrköping',
       ],
-      link: 'View all events',
+      link: 'View all',
+      linkTail: 'events',
       guidesTitle: 'Guides',
       guides: [
         { slug: 'fika-planning', label: 'Fika planning' },
@@ -248,33 +247,29 @@ export const LANDING_SECTIONS: Record<'en' | 'sv', LandingSections> = {
       allGuidesLabel: 'All guides',
     },
     safety: {
-      eyebrow: 'Safety and privacy',
       titleLead: 'Real meetups, with ',
       titleAccent: 'clear boundaries',
       intro:
         'Tillsamanas is built for meeting in person, so safety and privacy are part of the base, not an extra layer.',
       cards: [
         {
-          icon: 'lock',
           title: 'Gated chat',
           body: 'A conversation opens only after the other person accepts your invite or plan. Until they agree, no messages are sent.',
         },
         {
-          icon: 'flag',
           title: 'Report and block',
           body: 'You can report any profile, message or event; the safety team reviews reports. Blocking a member stops messages in both directions and removes them from Nearby, your events and your invites.',
         },
         {
-          icon: 'eye',
           title: 'Private mode',
           body: 'When you turn on private mode in your profile, your profile and location stay hidden from the Nearby radar.',
         },
         {
-          icon: 'shield',
           title: 'Verified email',
           body: 'The “verified” badge appears after you click the link in your email and is required to host an event. If you cannot access your email, request a manual review from your profile.',
         },
       ],
+      noteTitle: 'Your first meetup',
       noteLead:
         'For your first meetup, choose a busy public place, tell a friend where you are and arrange your own transport. Read the full ',
       guidelines: 'community guidelines',
@@ -287,7 +282,6 @@ export const LANDING_SECTIONS: Record<'en' | 'sv', LandingSections> = {
       guideSlug: 'host-a-safe-meetup',
     },
     hosting: {
-      eyebrow: 'Hosting an event',
       titleLead: 'Create your own event ',
       titleAccent: 'in a few minutes',
       intro:
@@ -318,9 +312,7 @@ export const LANDING_SECTIONS: Record<'en' | 'sv', LandingSections> = {
       ],
     },
     faq: {
-      eyebrow: 'FAQ',
       title: 'Frequently asked questions',
-      aside: 'Good to know',
       items: [
         {
           q: 'How do I connect with new people?',
@@ -339,7 +331,6 @@ export const LANDING_SECTIONS: Record<'en' | 'sv', LandingSections> = {
   },
   sv: {
     about: {
-      eyebrow: 'Närmare än du tror',
       titleLead: 'Människor är ',
       titleAccent: 'närmare än du tror',
       paragraphs: [
@@ -347,39 +338,46 @@ export const LANDING_SECTIONS: Record<'en' | 'sv', LandingSections> = {
         'Det är hela Tillsamanas. Du ser vem som är i närheten, bjuder in till ett riktigt evenemang eller föreslår en plan, och samtalet öppnas när personen tackar ja.',
       ],
       imageAlt: 'DJ på en Tillsamanas-träff i Sverige',
-      stamps: ['Chatt efter inbjudan', 'FA · SV · EN', 'På plats i Sverige'],
     },
     how: {
-      eyebrow: 'Tillsammans',
       titleLead: 'Vad är ',
       titleAccent: 'Tillsamanas?',
-      introHighlight: 'Tillsammans',
-      introAfter: ' är svenska för “med varandra” — och det är hela idén: att göra det enkelt att träffas på riktigt.',
-      cards: [
+      lead: 'Tillsamanas är en gemenskaps- och evenemangsplattform för iranier i Sverige. Namnet kommer från ordet ”tillsammans”, och det är hela idén: mindre skrollande och fler träffar på riktigt.',
+      topics: [
         {
-          icon: 'globe',
-          title: 'Aktivt i hela Sverige',
-          body: 'Stockholm, Göteborg, Malmö, Uppsala och fler städer — utan väntelista och öppet för medlemmar i hela landet.',
+          title: 'Vem är Tillsamanas till för?',
+          body: 'För dig som vill träffa iranier i Sverige, oavsett om du är nyinflyttad, studerar här eller har bott här i många år. Här hittar du iranska evenemang i Stockholm, Göteborg, Malmö, Uppsala och andra svenska städer: en lugn fika, en poesikväll, en konsert, en promenad, en spelkväll eller ett firande av nowruz eller yalda.',
         },
         {
-          icon: 'lock',
-          title: 'Trygg chatt med samtycke',
-          body: 'Ingen spam och inga oönskade meddelanden. Ett samtal öppnas först när den andra personen tackar ja till din inbjudan eller plan.',
+          title: 'Hur fungerar det?',
+          body: 'Skapa ett gratis konto, bläddra bland kommande evenemang efter stad eller kategori och häng med på dem du gillar. Du kan också se medlemmar i närheten och bjuda in någon till ett evenemang eller föreslå en plan. Chatten öppnas först när personen tackar ja, så ingen får meddelanden de inte har bett om.',
         },
         {
-          icon: 'pin',
-          title: 'Persiska · Svenska · English',
-          body: 'Tre språk, höger-till-vänster och vänster-till-höger, med priser i svenska kronor (SEK).',
+          title: 'Kan jag ordna en egen träff?',
+          body: 'Ja, och det är gratis att arrangera. Alla medlemmar med bekräftad e-post kan skapa ett evenemang och välja om det ska vara öppet för alla, kräva godkännande eller bara vara för inbjudna. Den exakta adressen visas bara för värden och godkända gäster.',
         },
+        {
+          title: 'Vilka språk finns?',
+          body: 'Hela Tillsamanas finns på persiska, svenska och engelska, och priserna visas i svenska kronor (SEK). Då hittar även svenska vänner och partner som inte talar persiska rätt.',
+        },
+      ],
+      links: [
+        { phrase: 'träffa iranier i Sverige', href: '/guides/meet-iranians-sweden' },
+        { phrase: 'Stockholm', href: '/cities/stockholm' },
+        { phrase: 'Göteborg', href: '/cities/goteborg' },
+        { phrase: 'Malmö', href: '/cities/malmo' },
+        { phrase: 'Uppsala', href: '/cities/uppsala' },
+        { phrase: 'kommande evenemang', href: '/events' },
+        { phrase: 'gratis att arrangera', href: '/guides/host-a-safe-meetup' },
       ],
     },
     categories: {
-      eyebrow: 'Kategorier',
       titleLead: 'Varje smak har ',
       titleAccent: 'en träff',
       intro:
         'Tillsamanas evenemang är indelade i sju tydliga kategorier så att du snabbare hittar det du letar efter. På evenemangssidan kan du se listan efter kategori eller stad.',
-      link: 'Visa alla evenemang',
+      link: 'Visa alla',
+      linkTail: 'evenemang',
       items: [
         {
           category: 'EXCLUSIVE',
@@ -412,7 +410,6 @@ export const LANDING_SECTIONS: Record<'en' | 'sv', LandingSections> = {
       ],
     },
     cities: {
-      eyebrow: 'I hela Sverige',
       titleLead: 'Från Stockholm till ',
       titleAccent: 'Lund och Umeå',
       paragraphs: [
@@ -435,7 +432,8 @@ export const LANDING_SECTIONS: Record<'en' | 'sv', LandingSections> = {
         'Jönköping',
         'Norrköping',
       ],
-      link: 'Visa alla evenemang',
+      link: 'Visa alla',
+      linkTail: 'evenemang',
       guidesTitle: 'Guider',
       guides: [
         { slug: 'fika-planning', label: 'Fikaplanering' },
@@ -455,33 +453,29 @@ export const LANDING_SECTIONS: Record<'en' | 'sv', LandingSections> = {
       allGuidesLabel: 'Alla guider',
     },
     safety: {
-      eyebrow: 'Trygghet och integritet',
       titleLead: 'Riktiga träffar, med ',
       titleAccent: 'tydliga gränser',
       intro:
         'Tillsamanas är byggt för att träffas på riktigt, så trygghet och integritet finns i grunden och är inte ett tillägg.',
       cards: [
         {
-          icon: 'lock',
           title: 'Chatt med samtycke',
           body: 'Ett samtal öppnas först när den andra personen tackar ja till din inbjudan eller plan. Tills dess skickas inga meddelanden.',
         },
         {
-          icon: 'flag',
           title: 'Anmäl och blockera',
           body: 'Du kan anmäla vilken profil, vilket meddelande eller vilket evenemang som helst; säkerhetsteamet granskar anmälningarna. Blockerar du en medlem stoppas meddelanden i båda riktningarna och medlemmen tas bort från Nära dig, dina evenemang och dina inbjudningar.',
         },
         {
-          icon: 'eye',
           title: 'Privat läge',
           body: 'När du slår på privat läge i din profil hålls din profil och din plats dold från radarn under Nära dig.',
         },
         {
-          icon: 'shield',
           title: 'Bekräftad e-post',
           body: 'Märket »verifierad« visas efter att du klickat på länken i mejlet och krävs för att arrangera ett evenemang. Om du inte kommer åt din e-post kan du begära manuell granskning i din profil.',
         },
       ],
+      noteTitle: 'Din första träff',
       noteLead:
         'För din första träff, välj en offentlig och befolkad plats, berätta för en vän var du är och ordna din egen transport. Läs hela ',
       guidelines: 'gemenskapsreglerna',
@@ -494,7 +488,6 @@ export const LANDING_SECTIONS: Record<'en' | 'sv', LandingSections> = {
       guideSlug: 'host-a-safe-meetup',
     },
     hosting: {
-      eyebrow: 'Arrangera evenemang',
       titleLead: 'Skapa ditt eget evenemang ',
       titleAccent: 'på några minuter',
       intro:
@@ -525,9 +518,7 @@ export const LANDING_SECTIONS: Record<'en' | 'sv', LandingSections> = {
       ],
     },
     faq: {
-      eyebrow: 'FAQ',
       title: 'Vanliga frågor',
-      aside: 'Bra att veta',
       items: [
         {
           q: 'Hur kommer jag i kontakt med nya människor?',

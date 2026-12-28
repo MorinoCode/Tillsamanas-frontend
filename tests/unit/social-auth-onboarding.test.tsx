@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -23,6 +24,9 @@ describe('Profile completeness & Apple/Google OAuth onboarding', () => {
 
   afterEach(() => {
     window.AppleID = origAppleId;
+    delete window.google;
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it('identifies every missing required field so incomplete profiles cannot bypass onboarding', () => {
@@ -41,12 +45,7 @@ describe('Profile completeness & Apple/Google OAuth onboarding', () => {
     expect(needsProfileCompletion(member)).toBe(false);
   });
 
-  it('renders Apple sign-in when configured, sends idToken + first-time name, and hides when unconfigured', async () => {
-    const { container: empty } = render(
-      <SocialAuthButtons mode="login" lang="en" onSuccess={vi.fn()} onError={vi.fn()} />
-    );
-    expect(empty.firstChild).toBeNull();
-
+  it('renders Apple sign-in when configured, sends idToken + first-time name', async () => {
     const signInMock = vi.fn().mockResolvedValue({
       authorization: { id_token: 'apple-id-token-1234567890' },
       user: { name: { firstName: 'Niloofar', lastName: 'Rezaei' } },
@@ -67,7 +66,7 @@ describe('Profile completeness & Apple/Google OAuth onboarding', () => {
       interests: [],
       guidelinesVersion: null,
     };
-    const loginSpy = vi.spyOn(api, 'loginWithApple').mockResolvedValueOnce({
+    const loginSpy = vi.spyOn(api, 'loginWithProvider').mockResolvedValueOnce({
       token: 'tok-apple',
       user: oauthUser,
       isNewUser: true,
@@ -87,12 +86,87 @@ describe('Profile completeness & Apple/Google OAuth onboarding', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /continue with apple/i }));
     await waitFor(() => expect(onSuccess).toHaveBeenCalledWith(oauthUser, 'tok-apple', true));
-    expect(loginSpy).toHaveBeenCalledWith({
-      idToken: 'apple-id-token-1234567890',
-      name: 'Niloofar Rezaei',
-      lang: 'en',
-    });
+    expect(loginSpy).toHaveBeenCalledWith(
+      'apple',
+      {
+        idToken: 'apple-id-token-1234567890',
+        nonce: expect.stringMatching(/^[0-9a-f]{64}$/),
+        name: 'Niloofar Rezaei',
+        lang: 'en',
+      },
+      expect.anything()
+    );
+    // The provider signs the hash; only the API receives the raw value.
+    const { nonce } = loginSpy.mock.calls[0][1];
+    expect(window.AppleID.auth!.init).toHaveBeenCalledWith(
+      expect.objectContaining({
+        nonce: createHash('sha256').update(nonce).digest('hex'),
+        usePopup: true,
+      })
+    );
     expect(onError).not.toHaveBeenCalled();
+  });
+
+  it('sends the Google credential with its nonce and explains an email that is already in use', async () => {
+    const initialize = vi.fn();
+    window.google = { accounts: { id: { initialize, renderButton: vi.fn() } } };
+    const loginSpy = vi.spyOn(api, 'loginWithProvider').mockResolvedValue(null);
+    vi.spyOn(api, 'getAuthError').mockReturnValue({ status: 409, code: 'OAUTH_EMAIL_IN_USE' });
+    const onError = vi.fn();
+    const { unmount } = render(
+      <SocialAuthButtons
+        mode="register"
+        lang="en"
+        acceptGuidelines
+        googleClientId="web-1"
+        onSuccess={vi.fn()}
+        onError={onError}
+      />
+    );
+    await waitFor(() => expect(initialize).toHaveBeenCalled());
+    const config = initialize.mock.calls[0][0];
+    await act(() => config.callback({ credential: 'google-credential' }));
+
+    const [provider, params, options] = loginSpy.mock.calls[0];
+    expect(provider).toBe('google');
+    expect(params).toMatchObject({ idToken: 'google-credential', acceptGuidelines: true });
+    expect(config.nonce).toBe(createHash('sha256').update(params.nonce).digest('hex'));
+    expect(onError).toHaveBeenCalledWith(expect.stringMatching(/already exists/i));
+
+    // A response that lands after the dialog closed must not sign anyone in.
+    expect(options!.isCurrent!()).toBe(true);
+    unmount();
+    expect(options!.isCurrent!()).toBe(false);
+  });
+
+  it.each([
+    ['en', /with apple/i, /with google/i, /unavailable/i],
+    ['sv', /med apple/i, /med google/i, /inte tillgängligt/],
+    ['fa', /با Apple/, /با Google/, /در دسترس نیست/],
+  ] as const)('shows both %s buttons without client ids and explains a click', (lang, apple, google, message) => {
+    const onError = vi.fn();
+    render(<SocialAuthButtons mode="register" lang={lang} onSuccess={vi.fn()} onError={onError} />);
+    fireEvent.click(screen.getByRole('button', { name: apple }));
+    fireEvent.click(screen.getByRole('button', { name: google }));
+    expect(onError).toHaveBeenCalledTimes(2);
+    expect(onError).toHaveBeenNthCalledWith(1, expect.stringMatching(message));
+    expect(onError).toHaveBeenNthCalledWith(2, expect.stringMatching(message));
+    expect(document.querySelector('script[src*="accounts.google"], script[src*="appleid"]')).toBeNull();
+  });
+
+  it('hides both buttons inside the native app, where Google blocks embedded sign-in', () => {
+    vi.stubGlobal('Capacitor', { isNativePlatform: () => true });
+    const { container } = render(
+      <SocialAuthButtons
+        mode="login"
+        lang="en"
+        googleClientId="web-1"
+        appleClientId="se.tillsamanas.web"
+        onSuccess={vi.fn()}
+        onError={vi.fn()}
+      />
+    );
+    expect(container.firstChild).toBeNull();
   });
 
   it('collects missing name, age, city, interests, and guidelines for OAuth accounts in OnboardingSteps', async () => {
@@ -119,7 +193,12 @@ describe('Profile completeness & Apple/Google OAuth onboarding', () => {
     fireEvent.change(screen.getByLabelText(/full name/i), { target: { value: 'Niloofar' } });
     expect(next).toBeDisabled();
 
-    fireEvent.change(screen.getByLabelText(/age/i), { target: { value: '27' } });
+    const age = screen.getByLabelText(/age/i);
+    fireEvent.change(age, { target: { value: '15' } });
+    fireEvent.blur(age);
+    expect(screen.getByRole('alert')).toHaveTextContent('Age must be between 16 and 99.');
+    fireEvent.change(age, { target: { value: '27' } });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(next).toBeDisabled();
 
     fireEvent.click(screen.getByRole('checkbox'));
@@ -137,9 +216,17 @@ describe('Profile completeness & Apple/Google OAuth onboarding', () => {
         interests: ['Poetry'],
         bio: oauthUser.bio,
         avatarUrl: '',
+        weeklyDigest: false,
         acceptGuidelines: true,
       })
     );
+  });
+
+  it('prefills the name a provider shared and still asks for the age', () => {
+    render(<OnboardingSteps lang="en" user={{ ...member, name: 'Sara Ahmadi', age: null }} onComplete={vi.fn()} />);
+    expect(screen.getByLabelText(/full name/i)).toHaveValue('Sara Ahmadi');
+    expect(screen.getByLabelText(/age/i)).toHaveValue(null);
+    expect(screen.getByRole('button', { name: /next/i })).toBeDisabled();
   });
 
   it('forces returning OAuth users back into onboarding after closing the tab without name or age', async () => {
@@ -157,6 +244,9 @@ describe('Profile completeness & Apple/Google OAuth onboarding', () => {
 
     expect(app.isAuthenticated).toBe(true);
     expect(app.isOnboarding).toBe(true);
+    // The API refuses member data until onboarding is done, so none is asked for.
+    expect(api.getInvites).not.toHaveBeenCalled();
+    expect(api.getNearbyUsers).not.toHaveBeenCalled();
 
     // Completing onboarding persists guidelines + missing name/age and unlocks the app.
     const acceptSpy = vi.spyOn(api, 'acceptGuidelines').mockResolvedValueOnce({
@@ -181,6 +271,8 @@ describe('Profile completeness & Apple/Google OAuth onboarding', () => {
     fireEvent.click(screen.getByRole('button', { name: /done/i }));
 
     await waitFor(() => expect(app.isOnboarding).toBe(false));
+    await waitFor(() => expect(api.getInvites).toHaveBeenCalled());
+    expect(api.getNearbyUsers).toHaveBeenCalled();
     expect(acceptSpy).toHaveBeenCalledWith(COMMUNITY_GUIDELINES_VERSION);
     expect(updateSpy).toHaveBeenCalledWith(
       expect.objectContaining({

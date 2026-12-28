@@ -52,10 +52,13 @@ describe('AppProvider onboarding and session end', () => {
       expect(vi.mocked(api.getNearbyUsers).mock.calls.length).toBeGreaterThan(nearbyCalls)
     );
     expect(profile).toHaveBeenLastCalledWith({
+      name: member.name,
+      age: member.age,
       city: 'Stockholm',
       interests: ['Coffee / Fika'],
       bio: 'Hello',
       onboardingCompleted: true,
+      weeklyDigest: false,
     });
 
     app.openCreateEvent();
@@ -80,6 +83,20 @@ describe('AppProvider onboarding and session end', () => {
     expect(app.currentUser.id).toBe('guest');
     expect(app.events.every((event) => !event.isGoing)).toBe(true);
     expect(api.logout).toHaveBeenCalled();
+  });
+
+  it('reopens onboarding when a profile edit clears a required field', async () => {
+    await renderApp();
+    await signIn();
+    expect(app.isOnboarding).toBe(false);
+    vi.mocked(api.updateProfile).mockResolvedValueOnce({
+      success: true,
+      user: { ...member, interests: [] },
+    });
+    await act(async () => {
+      await app.handleUpdateProfile({ interests: [] });
+    });
+    expect(app.isOnboarding).toBe(true);
   });
 
   it('drops host-only event data from the page and the open dialog on logout', async () => {

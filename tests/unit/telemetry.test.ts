@@ -143,6 +143,66 @@ describe('serverApi initial events', () => {
     expect(warn.mock.calls[0][0]).toContain('HTTP 503');
   });
 
+  it('reads the home cards and drops them all when one is malformed', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const text = { title: 'Fika', buttonLabel: 'Open', stats: [{ value: '20 kr' }] };
+    const card = {
+      id: 'c1',
+      imageUrl: '/a.jpg',
+      linkUrl: '/events',
+      content: { fa: text, sv: text, en: { ...text, subtitle: 'Stockholm', description: 'Cosy' } },
+    };
+    const respond = (data: unknown) => ({ ok: true, json: async () => ({ data }) });
+    const fetchMock = vi.fn().mockResolvedValueOnce(respond([card]));
+    vi.stubGlobal('fetch', fetchMock);
+    const { getHomeCards } = await import('@/lib/serverApi');
+    const [mapped] = await getHomeCards();
+    expect(mapped.content.sv).toEqual({
+      title: 'Fika',
+      subtitle: '',
+      description: '',
+      buttonLabel: 'Open',
+      stats: [{ value: '20 kr', label: '' }],
+    });
+    expect(mapped.content.en.subtitle).toBe('Stockholm');
+
+    for (const linkUrl of ['javascript:alert(1)', '//evil.test', '/\\\\evil.test']) {
+      fetchMock.mockResolvedValueOnce(respond([card, { ...card, linkUrl }]));
+      expect(await getHomeCards()).toEqual([]);
+    }
+    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => null });
+    expect(await getHomeCards()).toEqual([]);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it('picks twelve different home members and drops them all when one is malformed', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const text = { name: 'Sara', city: 'Uppsala', interests: ['Poetry'] };
+    const member = (id: string) => ({
+      id,
+      imageUrl: '/a.jpg',
+      age: null,
+      content: { fa: text, sv: text, en: { ...text, bio: 'Fika' } },
+    });
+    const respond = (data: unknown) => ({ ok: true, json: async () => ({ data }) });
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const { getHomeMembers } = await import('@/lib/serverApi');
+
+    const ids = Array.from({ length: 15 }, (_, index) => `p${index}`);
+    fetchMock.mockResolvedValueOnce(respond(ids.map(member)));
+    const picked = await getHomeMembers();
+    expect(new Set(picked.map(({ id }) => id)).size).toBe(12);
+    expect(picked.every(({ id }) => ids.includes(id))).toBe(true);
+    expect(picked[0].content.sv).toEqual({ ...text, bio: '' });
+    expect(picked[0].age).toBeNull();
+
+    fetchMock.mockResolvedValueOnce(respond([{ ...member('a'), age: 31 }]));
+    expect((await getHomeMembers())[0].age).toBe(31);
+    fetchMock.mockResolvedValueOnce(respond([member('a'), { ...member('b'), content: { fa: text } }]));
+    expect(await getHomeMembers()).toEqual([]);
+  });
+
   it('falls back from the internal URL to the public API and then localhost', async () => {
     vi.stubEnv('API_INTERNAL_URL', '');
     vi.stubEnv('NEXT_PUBLIC_API_URL', 'https://public.example.test/api/v1');

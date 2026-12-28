@@ -9,6 +9,8 @@ export interface CreateEventCopy {
   endTime: string;
   endsNextDay: string;
   timezoneHint: string;
+  copyTitle: string;
+  copyDateHint: string;
   image: string;
   imageHint: string;
   chooseCity: string;
@@ -37,6 +39,8 @@ export const CREATE_EVENT_COPY: Record<Language, CreateEventCopy> = {
     endTime: 'ساعت پایان (اختیاری)',
     endsNextDay: 'پایان در روز بعد است.',
     timezoneHint: 'زمان‌ها به وقت استکهلم (Europe/Stockholm) است.',
+    copyTitle: 'رویداد تازه از روی قبلی',
+    copyDateHint: 'همه‌چیز از رویداد قبلی آمده و تاریخ به همان روز هفته در آینده رفته است. پیش از ثبت بررسی‌اش کنید.',
     image: 'لینک تصویر (اختیاری)',
     imageHint: 'خالی بگذارید تا تصویر پیش‌فرض استفاده شود.',
     chooseCity: 'شهر رویداد را انتخاب کنید.',
@@ -63,6 +67,8 @@ export const CREATE_EVENT_COPY: Record<Language, CreateEventCopy> = {
     endTime: 'Sluttid (valfritt)',
     endsNextDay: 'Slutar nästa dag.',
     timezoneHint: 'Tiderna gäller Stockholms tid (Europe/Stockholm).',
+    copyTitle: 'Nytt evenemang från ett tidigare',
+    copyDateHint: 'Allt är hämtat från det tidigare evenemanget och datumet är flyttat till samma veckodag framöver. Kontrollera innan du sparar.',
     image: 'Bildlänk (valfritt)',
     imageHint: 'Lämna tomt för standardbilden.',
     chooseCity: 'Välj evenemangets stad.',
@@ -89,6 +95,8 @@ export const CREATE_EVENT_COPY: Record<Language, CreateEventCopy> = {
     endTime: 'End time (optional)',
     endsNextDay: 'Ends the next day.',
     timezoneHint: 'Times are in Stockholm time (Europe/Stockholm).',
+    copyTitle: 'New event from an earlier one',
+    copyDateHint: 'Everything comes from the earlier event and the date moved to the same weekday ahead. Check it before you save.',
     image: 'Image URL (optional)',
     imageHint: 'Leave empty to use the default image.',
     chooseCity: 'Choose the event city.',

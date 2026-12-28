@@ -42,6 +42,7 @@ async function firstEventTitle(request: APIRequestContext): Promise<string> {
       password: 'Playwright-pass1!',
       name: 'Playwright Guest Test',
       city: 'Stockholm',
+      interests: ['Coffee / Fika'],
       age: 30,
       lang: 'en',
       acceptGuidelines: true,

@@ -214,12 +214,12 @@ textarea:focus-visible {
     overflow: hidden;
   }
 
-  /* The signed-in bottom tab bar (57px) floats over the page on phones and
-     tablets; main's pb-16 covers the bar and this adds the breathing room plus
-     the phone's home-indicator inset. Guests have no bar and keep pb-16. */
+  /* The bottom navigation pill (12px up, 60px tall, with a taller lens) floats
+     over the page on phones and tablets; this keeps the end of the page clear
+     of it, plus the phone's home-indicator inset. */
   @media (max-width: 1023px) {
     body:has([data-mobile-nav]) main {
-      padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+      padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
     }
   }
 

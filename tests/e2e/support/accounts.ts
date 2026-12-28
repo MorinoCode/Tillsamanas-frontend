@@ -33,7 +33,9 @@ export async function register(
     password: PASSWORD,
     name,
     age: 30,
-    ...(options.city ? { city: options.city } : {}),
+    // A complete profile: the API refuses member routes before onboarding.
+    city: options.city ?? 'Stockholm',
+    interests: ['Coffee / Fika'],
     lang: options.lang ?? 'en',
     acceptGuidelines: true,
   };

@@ -23,6 +23,7 @@ async function hostAccount(request: APIRequestContext) {
         password: HOST_PASSWORD,
         name: 'Playwright Host',
         city: 'Stockholm',
+        interests: ['Coffee / Fika'],
         age: 31,
         lang: 'en',
         acceptGuidelines: true,
@@ -73,7 +74,7 @@ test('hosting uses real date/time pickers and renders the date in the page langu
   );
 
   await page.goto('/en/events');
-  const openHost = page.getByRole('button', { name: /host event/i }).first();
+  const openHost = page.getByRole('button', { name: /host a new event/i }).first();
   await expect(openHost).toBeVisible();
   await openHost.click();
 
@@ -177,6 +178,7 @@ test('hosting uses real date/time pickers and renders the date in the page langu
       password: HOST_PASSWORD,
       name: 'Playwright Guest',
       city: 'Stockholm',
+      interests: ['Coffee / Fika'],
       age: 29,
       lang: 'en',
       acceptGuidelines: true,

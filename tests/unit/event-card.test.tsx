@@ -86,12 +86,12 @@ describe('EventCard', () => {
     expect(screen.getByText('9')).toBeInTheDocument();
     expect(screen.getByText('attending')).toBeInTheDocument();
     expect(screen.getByText('Happening now')).toBeInTheDocument();
-    expect(screen.getByText('Demo')).toBeInTheDocument();
+    expect(screen.queryByText('Demo')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Going ✓ — Poetry and fika/i }));
     expect(onToggleRsvp).toHaveBeenCalledWith('e1');
   });
 
-  it('shows only the live stamp on a live event and only the demo badge on a future demo', () => {
+  it('shows the live stamp only on a live event and never a demo stamp', () => {
     const { rerender } = render(<EventCard event={makeEvent(LIVE_WINDOW)} lang="en" />);
     expect(screen.getByText('Happening now')).toBeInTheDocument();
     expect(screen.queryByText('Demo')).toBeNull();
@@ -106,7 +106,7 @@ describe('EventCard', () => {
         lang="en"
       />
     );
-    expect(screen.getByText('Demo')).toBeInTheDocument();
+    expect(screen.queryByText('Demo')).toBeNull();
     expect(screen.queryByText('Happening now')).toBeNull();
 
     rerender(
@@ -342,7 +342,7 @@ describe('EventCard', () => {
     expect(onToggleRsvp).toHaveBeenCalledTimes(2);
   });
 
-  it('shows demo and live flags on a featured card', () => {
+  it('shows the live flag, not a demo flag, on a featured card', () => {
     render(
       <EventCard
         event={makeEvent({
@@ -352,7 +352,7 @@ describe('EventCard', () => {
         lang="en"
       />
     );
-    expect(screen.getByText('Demo')).toBeInTheDocument();
+    expect(screen.queryByText('Demo')).toBeNull();
     expect(screen.getByText('Happening now')).toBeInTheDocument();
     expect(screen.getByRole('group')).toHaveAttribute('aria-roledescription', 'event card');
   });

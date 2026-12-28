@@ -83,17 +83,6 @@ describe('events list city browse strip', () => {
     });
     const copy = EVENT_BROWSE_LABELS[lang];
 
-    const feedLink = screen.getByRole('link', {
-      name: { fa: 'فید Atom ایونت‌ها', sv: 'Atom-flöde för evenemang', en: 'Events Atom feed' }[
-        lang
-      ],
-    });
-    expect(feedLink).toHaveAttribute(
-      'href',
-      { fa: '/feed.xml', sv: '/sv/feed.xml', en: '/en/feed.xml' }[lang]
-    );
-    expect(feedLink).toHaveAttribute('type', 'application/atom+xml');
-
     const cities = screen.getByRole('navigation', { name: copy.citiesAria });
     expect(within(cities).getByText(copy.citiesLead)).toBeInTheDocument();
     for (const hub of CITY_HUBS) {

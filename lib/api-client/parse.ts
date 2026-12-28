@@ -1,4 +1,4 @@
-import type { NotificationItem } from '../types';
+import type { HomeCard, HomeCardText, HomeMember, HomeMemberText, NotificationItem } from '../types';
 import { ApiError, readApiJson } from './errors';
 import type {
   WireBlockRow,
@@ -163,6 +163,70 @@ export function asInvite(value: unknown, path = 'invite'): WireInvite {
 function text(row: JsonRecord, key: string): string | undefined {
   const value = row[key];
   return typeof value === 'string' ? value : undefined;
+}
+
+function asHomeCardText(value: unknown, path: string): HomeCardText {
+  const row = asRecord(value, path);
+  return {
+    title: asString(row.title, `${path}.title`),
+    subtitle: text(row, 'subtitle') ?? '',
+    description: text(row, 'description') ?? '',
+    buttonLabel: asString(row.buttonLabel, `${path}.buttonLabel`),
+    stats: asArray(row.stats, `${path}.stats`).map((stat, index) => {
+      const fact = asRecord(stat, `${path}.stats[${index}]`);
+      return {
+        value: asString(fact.value, `${path}.stats[${index}].value`),
+        label: text(fact, 'label') ?? '',
+      };
+    }),
+  };
+}
+
+export function asHomeCard(value: unknown, path = 'homeCard'): HomeCard {
+  const row = asRecord(value, path);
+  const content = asRecord(row.content, `${path}.content`);
+  const linkUrl = asString(row.linkUrl, `${path}.linkUrl`);
+  // The link becomes an href, so no other scheme may reach the page.
+  if (!/^(\/(?![\\/])|https:\/\/)/.test(linkUrl)) {
+    throw new ApiShapeError(`${path}.linkUrl`, 'a local path or an https address');
+  }
+  return {
+    id: asString(row.id, `${path}.id`),
+    imageUrl: asString(row.imageUrl, `${path}.imageUrl`),
+    linkUrl,
+    content: {
+      fa: asHomeCardText(content.fa, `${path}.content.fa`),
+      sv: asHomeCardText(content.sv, `${path}.content.sv`),
+      en: asHomeCardText(content.en, `${path}.content.en`),
+    },
+  };
+}
+
+function asHomeMemberText(value: unknown, path: string): HomeMemberText {
+  const row = asRecord(value, path);
+  return {
+    name: asString(row.name, `${path}.name`),
+    city: asString(row.city, `${path}.city`),
+    bio: text(row, 'bio') ?? '',
+    interests: asArray(row.interests, `${path}.interests`).map((interest, index) =>
+      asString(interest, `${path}.interests[${index}]`)
+    ),
+  };
+}
+
+export function asHomeMember(value: unknown, path = 'homeMember'): HomeMember {
+  const row = asRecord(value, path);
+  const content = asRecord(row.content, `${path}.content`);
+  return {
+    id: asString(row.id, `${path}.id`),
+    imageUrl: asString(row.imageUrl, `${path}.imageUrl`),
+    age: typeof row.age === 'number' ? row.age : null,
+    content: {
+      fa: asHomeMemberText(content.fa, `${path}.content.fa`),
+      sv: asHomeMemberText(content.sv, `${path}.content.sv`),
+      en: asHomeMemberText(content.en, `${path}.content.en`),
+    },
+  };
 }
 
 function flag(row: JsonRecord, key: string): boolean | undefined {

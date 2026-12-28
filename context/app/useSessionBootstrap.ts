@@ -130,6 +130,15 @@ export function useSessionBootstrap({
         // while it is in flight. Any local feed change advances this token, and
         // the response only applies when it is still the newest request.
         const feedRequest = ++feedRefreshIdRef.current;
+        if (needsProfileCompletion(auth.user)) {
+          // The API serves an unfinished account only the public feed; the rest
+          // is loaded when onboarding completes.
+          const feed = await api.getEvents().catch(() => null);
+          if (!isCurrent()) return;
+          if (feed && feedRequest === feedRefreshIdRef.current) setEvents(feed);
+          setIsOnline(api.isOnline);
+          return;
+        }
         await loadMemberSnapshot({
           isActive: isCurrent,
           isCurrent,

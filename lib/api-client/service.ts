@@ -4,12 +4,13 @@ import type {
   ChatMessage,
   ChatMessagePage,
   InviteItem,
+  MyEventsTab,
   ReportReason,
   ReportTargetType,
   User,
 } from '../types';
 import { ApiTransport } from './core';
-import { AuthClient, type AuthAttemptOptions, type RegisterParams } from './auth';
+import { AuthClient, type AuthAttemptOptions, type OAuthParams, type RegisterParams } from './auth';
 import { ChatClient } from './chat';
 import {
   EventsClient,
@@ -74,25 +75,12 @@ export class ApiService extends ApiTransport {
     return this.authClient.login(params, options);
   }
 
-  loginWithGoogle(
-    idToken: string,
-    acceptGuidelines?: boolean,
-    lang?: Language,
+  loginWithProvider(
+    provider: 'google' | 'apple',
+    params: OAuthParams,
     options?: AuthAttemptOptions
   ) {
-    return this.authClient.loginWithGoogle(idToken, acceptGuidelines, lang, options);
-  }
-
-  loginWithApple(
-    params: {
-      idToken: string;
-      name?: string;
-      acceptGuidelines?: boolean;
-      lang?: Language;
-    },
-    options?: AuthAttemptOptions
-  ) {
-    return this.authClient.loginWithApple(params, options);
+    return this.authClient.loginWithProvider(provider, params, options);
   }
 
   revalidateSession() {
@@ -172,12 +160,41 @@ export class ApiService extends ApiTransport {
     return this.eventsClient.downloadEventCalendar(id, lang);
   }
 
-  getEventChat(eventId: string, options: { limit?: number; before?: string | null } = {}) {
+  getEventChat(eventId: string, options: Parameters<EventsClient['getEventChat']>[1] = {}) {
     return this.eventsClient.getEventChat(eventId, options);
   }
 
-  sendEventChatMessage(eventId: string, text: string, clientMessageId?: string) {
-    return this.eventsClient.sendEventChatMessage(eventId, text, clientMessageId);
+  sendEventChatMessage(
+    eventId: string,
+    text: string,
+    clientMessageId?: string,
+    options: Parameters<EventsClient['sendEventChatMessage']>[3] = {}
+  ) {
+    return this.eventsClient.sendEventChatMessage(eventId, text, clientMessageId, options);
+  }
+
+  editEventMessage(eventId: string, messageId: string, text: string) {
+    return this.eventsClient.editEventMessage(eventId, messageId, text);
+  }
+
+  deleteEventMessage(eventId: string, messageId: string) {
+    return this.eventsClient.deleteEventMessage(eventId, messageId);
+  }
+
+  setEventMuted(eventId: string, muted: boolean) {
+    return this.eventsClient.setEventMuted(eventId, muted);
+  }
+
+  listMyEvents(tab: MyEventsTab, cursor?: string) {
+    return this.eventsClient.listMyEvents(tab, cursor);
+  }
+
+  removeAttendee(eventId: string, userId: string, reason?: string) {
+    return this.eventsClient.removeAttendee(eventId, userId, reason);
+  }
+
+  deleteEventPermanently(id: string) {
+    return this.eventsClient.deleteEventPermanently(id);
   }
 
   joinWaitlist(eventId: string) {
@@ -206,6 +223,10 @@ export class ApiService extends ApiTransport {
 
   getNearbyUsers() {
     return this.peopleClient.getNearbyUsers();
+  }
+
+  getMemberPreviews() {
+    return this.peopleClient.getMemberPreviews();
   }
 
   updateProfile(profile: Partial<User> & { onboardingCompleted?: boolean }) {

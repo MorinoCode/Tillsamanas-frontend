@@ -4,104 +4,125 @@ import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { Calendar, Compass, Mail, MessageCircle, User as UserIcon } from '@/components/icons';
 import { useApp } from '@/context/AppContext';
-import { localizedHref, pathWithoutLocale } from '@/lib/routes';
+import { User, type IconComponent } from '@/components/icons';
+import { localizedHref } from '@/lib/routes';
 import { avatarImage } from '@/lib/images';
+import { guestNavLinks, memberNavLinks, useActiveNavIndex, type NavLink } from './navLinks';
+import styles from './MobileNav.module.css';
+
+const MAX_BADGE = 99;
+
+const Swell: React.FC<{ side: string }> = ({ side }) => (
+  <svg
+    viewBox="0 0 16 80"
+    preserveAspectRatio="none"
+    className={`${styles.swell} ${side}`}
+    aria-hidden="true"
+  >
+    <path d="M0 10C5 10 8 7 8 0h8v80H8c0-7-3-10-8-10Z" />
+  </svg>
+);
+
+const TabIcon: React.FC<{ Icon: IconComponent; avatar?: string }> = ({ Icon, avatar }) =>
+  avatar ? (
+    <Image
+      {...avatarImage(avatar)}
+      alt=""
+      width={26}
+      height={26}
+      sizes="26px"
+      className="h-[26px] w-[26px] rounded-full border border-white/70 object-cover"
+    />
+  ) : (
+    <Icon size={28} />
+  );
 
 /**
- * App-style bottom tab bar for signed-in members on phones and tablets.
+ * Floating bottom navigation for phones and tablets.
  *
- * The header keeps the brand and the hamburger menu; navigation lives within
- * thumb reach here, like a native app. Guests get the landing header only, so
- * nothing renders for them.
+ * A dark pill within thumb reach, like a native app: every tab is an icon, and
+ * the current one sits under a gold glass lens with its label. The header keeps the
+ * brand, the language switcher and the hamburger menu.
  */
 export const MobileNav: React.FC = () => {
   const pathname = usePathname();
   const { isAuthenticated, t, pendingInvitesCount, unreadMessagesCount, currentUser, lang } =
     useApp();
 
-  if (!isAuthenticated) {
-    return null;
-  }
-
-  const navItems = [
-    { href: '/events', label: t.events, icon: Calendar },
-    { href: '/nearby', label: t.nearby, icon: Compass },
-    { href: '/invites', label: t.invites, icon: Mail, badge: pendingInvitesCount },
-    { href: '/chat', label: t.chat, icon: MessageCircle, badge: unreadMessagesCount },
-    {
-      href: '/profile',
-      label: t.profile,
-      icon: UserIcon,
-      avatar: currentUser.avatarUrl,
-    },
-  ];
+  const links: (NavLink & { avatar?: string })[] = isAuthenticated
+    ? [
+        ...memberNavLinks(t, { invites: pendingInvitesCount, chat: unreadMessagesCount }),
+        {
+          href: '/profile',
+          label: t.profile,
+          Icon: User,
+          avatar: currentUser.avatarUrl,
+        },
+      ]
+    : guestNavLinks(t);
+  const active = useActiveNavIndex(pathname, links);
+  const isRtl = lang === 'fa';
+  // The pill ends inside the lens on the outermost tabs, so nothing swells there.
+  const endsLeft = active === (isRtl ? links.length - 1 : 0);
+  const endsRight = active === (isRtl ? 0 : links.length - 1);
 
   return (
     <nav
       aria-label={t.mainNavigation}
       data-mobile-nav
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-line/80 bg-paper/95 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] shadow-[0_-10px_28px_-20px_rgba(21,36,32,0.5)] backdrop-blur-xl lg:hidden"
+      className={`${styles.bar} fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md rounded-full px-1.5 lg:hidden`}
     >
-      <div className="mx-auto flex h-14 max-w-lg items-stretch justify-around px-2">
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          const avatar = item.avatar;
-          const normalizedPath = pathWithoutLocale(pathname);
-          const isActive =
-            normalizedPath === item.href ||
-            (item.href !== '/' && normalizedPath.startsWith(`${item.href}/`));
+      {active >= 0 ? (
+        <div className={styles.track} aria-hidden="true">
+          <div
+            className={`${styles.slot} relative`}
+            style={{
+              width: `${100 / links.length}%`,
+              transform: `translateX(${(isRtl ? -100 : 100) * active}%)`,
+            }}
+          >
+            <div className={styles.lens}>
+              <span
+                className={`${styles.pill} ${endsLeft ? styles.endLeft : ''} ${
+                  endsRight ? styles.endRight : ''
+                }`}
+              />
+              {endsLeft ? null : <Swell side={styles.swellLeft} />}
+              {endsRight ? null : <Swell side={styles.swellRight} />}
+            </div>
+          </div>
+        </div>
+      ) : null}
 
+      <div className="relative flex h-[60px] items-stretch">
+        {links.map(({ href, label, Icon, badge, avatar }, index) => {
+          const isActive = index === active;
           return (
             <Link
-              key={item.href}
-              href={localizedHref(lang, item.href)}
-              aria-current={isActive ? 'page' : undefined}
-              className={`group relative flex h-full flex-1 touch-manipulation select-none items-center justify-center transition ${
-                isActive ? 'text-brand' : 'text-ink/65 hover:text-ink'
-              }`}
+              key={href}
+              href={localizedHref(lang, href)}
+              aria-current={isActive ? (href.includes('#') ? 'location' : 'page') : undefined}
+              className={`${styles.tab} group flex min-w-0 flex-1 touch-manipulation select-none flex-col items-center justify-center gap-1 rounded-full`}
             >
-              <span className="sr-only">{item.label}</span>
               <span
-                className={`relative flex h-9 w-12 items-center justify-center rounded-full transition duration-200 group-active:scale-90 ${
-                  isActive ? 'bg-brand-wash' : ''
-                }`}
+                className="relative transition-transform duration-200 group-active:scale-90"
               >
-                {avatar ? (
-                  <Image
-                    {...avatarImage(avatar)}
-                    alt=""
-                    width={26}
-                    height={26}
-                    sizes="26px"
-                    className={`h-[26px] w-[26px] rounded-full object-cover transition ${
-                      isActive
-                        ? 'ring-2 ring-brand ring-offset-2 ring-offset-paper'
-                        : 'border border-line'
-                    }`}
-                  />
-                ) : (
-                  <Icon
-                    className={`h-6 w-6 transition-transform duration-200 ${
-                      isActive ? 'scale-110' : ''
-                    }`}
-                    aria-hidden="true"
-                  />
-                )}
-                {item.badge && item.badge > 0 ? (
-                  <span className="absolute -end-0.5 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-paper bg-[#c8101a] px-1 text-[10px] font-extrabold leading-none text-white">
-                    {item.badge > 99 ? '99+' : item.badge}
+                <TabIcon Icon={Icon} avatar={avatar} />
+                {badge ? (
+                  <span className="absolute -end-2.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-[#152420] bg-[#c8101a] px-1 text-[10px] font-extrabold leading-none text-white">
+                    {badge > MAX_BADGE ? `${MAX_BADGE}+` : badge}
                     <span className="sr-only"> {t.unreadBadge}</span>
                   </span>
                 ) : null}
               </span>
-              {isActive ? (
-                <span
-                  className="absolute bottom-1 h-1 w-1 rounded-full bg-brand"
-                  aria-hidden="true"
-                />
-              ) : null}
+              <span
+                className={
+                  isActive ? 'whitespace-nowrap text-[10px] font-bold leading-none' : 'sr-only'
+                }
+              >
+                {label}
+              </span>
             </Link>
           );
         })}

@@ -13,7 +13,13 @@ import { localizedHref } from './routes';
 export interface EventFilterValues {
   city?: SwedishCity;
   category?: EventCategory;
+  /** Upcoming events only, in Swedish time; the weekend starts Friday evening. */
+  when?: EventWhen;
+  /** Only events that cost nothing. */
+  free?: true;
 }
+
+export type EventWhen = 'today' | 'weekend';
 
 const ALLOWED_CITIES = new Set<string>(SWEDISH_CITIES);
 const ALLOWED_CATEGORIES = new Set<string>(EVENT_CATEGORIES);
@@ -28,6 +34,9 @@ export function parseEventFilters(search: string | URLSearchParams): EventFilter
   if (rawCategory && ALLOWED_CATEGORIES.has(rawCategory)) {
     filters.category = rawCategory as EventCategory;
   }
+  const rawWhen = params.get('when');
+  if (rawWhen === 'today' || rawWhen === 'weekend') filters.when = rawWhen;
+  if (params.get('free') === '1') filters.free = true;
   return filters;
 }
 
@@ -36,6 +45,8 @@ export function eventsFilterPath(filters: EventFilterValues = {}): string {
   const params = new URLSearchParams();
   if (filters.city) params.set('city', filters.city);
   if (filters.category) params.set('category', filters.category);
+  if (filters.when) params.set('when', filters.when);
+  if (filters.free) params.set('free', '1');
   const query = params.toString();
   return `/events${query ? `?${query}` : ''}`;
 }
@@ -47,13 +58,14 @@ export function eventsFilterHref(lang: Language, filters: EventFilterValues = {}
 }
 
 /**
- * Update city/category params in the current address without navigation.
+ * Update the filter params in the current address without navigation.
  * Other params (for example the shareable `?event=<id>`) stay in place.
  */
 export function replaceEventFilterParams(
   currentHref: string,
   city: string,
-  category: string
+  category: string,
+  { when, free }: Pick<EventFilterValues, 'when' | 'free'> = {}
 ): string {
   const url = new URL(currentHref);
   if (city && city !== 'all' && ALLOWED_CITIES.has(city)) url.searchParams.set('city', city);
@@ -63,5 +75,9 @@ export function replaceEventFilterParams(
   } else {
     url.searchParams.delete('category');
   }
+  if (when) url.searchParams.set('when', when);
+  else url.searchParams.delete('when');
+  if (free) url.searchParams.set('free', '1');
+  else url.searchParams.delete('free');
   return `${url.pathname}${url.search}${url.hash}`;
 }

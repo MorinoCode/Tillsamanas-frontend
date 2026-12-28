@@ -778,3 +778,15 @@ describe('ReadingMorphCardStyles', () => {
     card.unmount();
   });
 });
+
+describe('text direction', () => {
+  it.each([
+    ['🍸 Bar Hopping', 'ltr'],
+    ['«شب شعر» Stockholm', 'rtl'],
+    ['2027', null],
+  ])('reads the direction of %s from its first letter', (title, expected) => {
+    const { container } = render(<ReadingMorphCard title={title} dir="rtl" />);
+    const card = container.querySelector('.rmc-card') as HTMLElement;
+    expect(card.getAttribute('data-title-dir')).toBe(expected);
+  });
+});

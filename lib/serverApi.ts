@@ -1,6 +1,6 @@
-import type { EventItem } from './types';
+import type { EventItem, HomeCard, HomeMember } from './types';
 import { toEventCard, toEventDetail } from './api-client/map';
-import { asEvent, asRecordOrNull } from './api-client/parse';
+import { asArray, asEvent, asHomeCard, asHomeMember, asRecordOrNull } from './api-client/parse';
 import { isListedEvent, isPublicEventPage } from './eventPages';
 import { internalApiBase } from './internalApi';
 import { isSafeEventId } from './routes';
@@ -175,6 +175,43 @@ export async function getInitialEvents(): Promise<EventItem[]> {
     // not turn every page (and every build) into a 500. Fall back to no seed and
     // let the client fetch once the API is reachable again.
     warnOnce(`[serverApi] events unavailable for server render: ${(err as Error).message}`);
+    return [];
+  }
+}
+
+/** The home page carousel. Like the event seed, an outage must not break the page. */
+export async function getHomeCards(): Promise<HomeCard[]> {
+  try {
+    const json = asRecordOrNull(await fetchJson('/home-cards'));
+    return asArray(json?.data, 'data').map((card, index) => asHomeCard(card, `data[${index}]`));
+  } catch (err) {
+    warnOnce(`[serverApi] home cards unavailable for server render: ${(err as Error).message}`);
+    return [];
+  }
+}
+
+/** Enough for a varied carousel without sending the whole list to every guest. */
+const HOME_MEMBERS_SHOWN = 12;
+
+/** Each card gets a random sort key, so every order is equally likely. */
+function pickRandom<T>(items: readonly T[], count: number): T[] {
+  return items
+    .map((item) => ({ item, key: Math.random() }))
+    .sort((a, b) => a.key - b.key)
+    .slice(0, count)
+    .map(({ item }) => item);
+}
+
+/** A random handful of the admin-managed member cards. Picked here, not in the browser, so hydration matches. */
+export async function getHomeMembers(): Promise<HomeMember[]> {
+  try {
+    const json = asRecordOrNull(await fetchJson('/home-members'));
+    const members = asArray(json?.data, 'data').map((member, index) =>
+      asHomeMember(member, `data[${index}]`)
+    );
+    return pickRandom(members, HOME_MEMBERS_SHOWN);
+  } catch (err) {
+    warnOnce(`[serverApi] home members unavailable for server render: ${(err as Error).message}`);
     return [];
   }
 }

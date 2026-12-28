@@ -1,6 +1,7 @@
 'use client';
 
-import React from 'react';
+import React, { useSyncExternalStore } from 'react';
+import { isNativeRuntime } from '@/lib/nativeRuntime';
 import type { Language } from '@/lib/i18n';
 import type { User } from '@/lib/types';
 import { AppleSignInButton } from './AppleSignInButton';
@@ -23,9 +24,14 @@ const DIVIDER_COPY: Record<Language, string> = {
   en: 'or continue with',
 };
 
+const subscribeNoop = () => () => undefined;
+const notNativeOnServer = () => false;
+
 /**
  * Optional Apple and Google social sign-in / sign-up buttons.
- * Renders nothing when neither provider is configured in environment variables.
+ * A provider without a client id still shows its button; a click then explains
+ * that it is not available yet. Renders nothing inside the native app: Google
+ * blocks OAuth in embedded WebViews.
  */
 export const SocialAuthButtons: React.FC<SocialAuthButtonsProps> = ({
   mode,
@@ -37,10 +43,9 @@ export const SocialAuthButtons: React.FC<SocialAuthButtonsProps> = ({
   onSuccess,
   onError,
 }) => {
-  const hasGoogle = Boolean((googleClientId ?? process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? '').trim());
-  const hasApple = Boolean((appleClientId ?? process.env.NEXT_PUBLIC_APPLE_CLIENT_ID ?? '').trim());
+  const isNative = useSyncExternalStore(subscribeNoop, isNativeRuntime, notNativeOnServer);
 
-  if (!hasGoogle && !hasApple) return null;
+  if (isNative) return null;
 
   return (
     <div className="mt-4 space-y-2.5">
@@ -50,28 +55,24 @@ export const SocialAuthButtons: React.FC<SocialAuthButtonsProps> = ({
         <span className="h-px flex-1 bg-line" aria-hidden="true" />
       </div>
       <div className="flex flex-col gap-2">
-        {hasApple && (
-          <AppleSignInButton
-            mode={mode}
-            lang={lang}
-            acceptGuidelines={acceptGuidelines}
-            disabled={disabled}
-            clientId={appleClientId}
-            onSuccess={onSuccess}
-            onError={onError}
-          />
-        )}
-        {hasGoogle && (
-          <GoogleSignInButton
-            mode={mode}
-            lang={lang}
-            acceptGuidelines={acceptGuidelines}
-            disabled={disabled}
-            clientId={googleClientId}
-            onSuccess={onSuccess}
-            onError={onError}
-          />
-        )}
+        <AppleSignInButton
+          mode={mode}
+          lang={lang}
+          acceptGuidelines={acceptGuidelines}
+          disabled={disabled}
+          clientId={appleClientId}
+          onSuccess={onSuccess}
+          onError={onError}
+        />
+        <GoogleSignInButton
+          mode={mode}
+          lang={lang}
+          acceptGuidelines={acceptGuidelines}
+          disabled={disabled}
+          clientId={googleClientId}
+          onSuccess={onSuccess}
+          onError={onError}
+        />
       </div>
     </div>
   );

@@ -3,7 +3,7 @@ import { API, bearer, register, useSession } from './support/accounts';
 
 /**
  * The sending half of the invite loop: a member finds someone on the nearby
- * screen, suggests a fika from the card, and the recipient really receives it.
+ * screen, suggests a fika from their profile, and the recipient really receives it.
  * The modal's POST path used to exist only in unit tests, so a broken payload
  * (or an untranslated field) could reach members unnoticed.
  */
@@ -26,7 +26,9 @@ test('a member suggests a plan from the nearby screen and the recipient receives
 
   const card = page.getByTestId('nearby-card').filter({ hasText: recipient.user.name }).first();
   await expect(card).toBeVisible({ timeout: 15_000 });
-  await card.getByRole('button', { name: 'Suggest Plan', exact: true }).click();
+  // The card opens the profile, which holds the plan button.
+  await card.getByRole('button').first().click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Suggest Plan', exact: true }).click();
 
   const dialog = page.getByRole('dialog', { name: 'Suggest a plan' });
   await expect(dialog).toBeVisible();

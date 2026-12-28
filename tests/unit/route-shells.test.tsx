@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import robots from '@/app/robots';
 import sitemap, { guideLastModified } from '@/app/sitemap';
@@ -362,11 +362,12 @@ describe('app page views and demo/legal content', () => {
   it('renders the events page for guests and members', async () => {
     stubGuestBoundary({ events: [makeEvent()] });
     const guest = await renderWithApp(<EventsPageView />, { pathname: '/en/events' });
-    expect(await screen.findByText(/Browsing public events/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
-    expect(await screen.findByRole('dialog')).toBeInTheDocument();
-    fireEvent.click(screen.getAllByRole('button', { name: 'Create Account' })[0]);
-    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Iranian events in Sweden' })
+    ).toBeInTheDocument();
+    // Signing up lives in the navbar; only members get the host button here.
+    expect(screen.queryByRole('button', { name: 'Create Account' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Host a new event/ })).not.toBeInTheDocument();
     guest.unmount();
 
     stubMemberBoundary({ events: [makeEvent()] });
@@ -378,9 +379,8 @@ describe('app page views and demo/legal content', () => {
 
     stubGuestBoundary({ events: [makeEvent()] });
     const swedish = await renderWithApp(<EventsPageView />, { pathname: '/sv/events' });
-    expect(await screen.findByText(/Du ser den publika evenemangslistan/)).toBeInTheDocument();
     expect(
-      screen.getByText(/Logga in eller skapa ett konto för att anmäla dig/)
+      await screen.findByRole('heading', { level: 1, name: 'Iranska evenemang i Sverige' })
     ).toBeInTheDocument();
     swedish.unmount();
 
@@ -412,16 +412,48 @@ describe('app page views and demo/legal content', () => {
   it('renders the nearby page for a member', async () => {
     stubMemberBoundary({ nearbyUsers: [member] });
     const view = await renderWithApp(<NearbyPageView />, { pathname: '/en/nearby' });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Nearby' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Iranians near you' })
+    ).toBeInTheDocument();
+    expect(await screen.findByTestId('nearby-card')).toHaveTextContent(member.name);
+    expect(api.getMemberPreviews).not.toHaveBeenCalled();
     view.unmount();
 
     const sv = await renderWithApp(<NearbyPageView />, { pathname: '/sv/nearby' });
-    expect(await screen.findByText('Närhetsradar 50 km')).toBeInTheDocument();
-    expect(
-      screen.getByText(/Hitta iranska medlemmar nära dig/)
-    ).toBeInTheDocument();
-    expect(screen.queryByText('50 km proximity radar')).not.toBeInTheDocument();
+    expect(await screen.findByText(/Hitta iranier i Sverige inom 50 km/)).toBeInTheDocument();
     sv.unmount();
+  });
+
+  it('shows a guest reduced member cards whose every control asks for an account', async () => {
+    const sara = { name: 'Sara', avatarUrl: '/s.png', city: 'Uppsala', interests: ['Poetry'] };
+    for (const control of ['Sara', 'Get to know — Sara']) {
+      stubGuestBoundary({ memberPreviews: [sara] });
+      const view = await renderWithApp(<NearbyPageView />, { pathname: '/en/nearby' });
+      const card = await screen.findByTestId('nearby-card');
+      expect(card).toHaveTextContent('Uppsala');
+      expect(api.getNearbyUsers).not.toHaveBeenCalled();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      fireEvent.click(within(card).getByRole('button', { name: control }));
+      expect(await screen.findByRole('dialog')).toBeInTheDocument();
+      view.unmount();
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('tells a guest when the member cards are missing or failed, and retries', async () => {
+    stubGuestBoundary();
+    const empty = await renderWithApp(<NearbyPageView />, { pathname: '/en/nearby' });
+    expect(await screen.findByText('There are no members to show yet.')).toBeInTheDocument();
+    empty.unmount();
+
+    stubGuestBoundary({ memberPreviews: null });
+    await renderWithApp(<NearbyPageView />, { pathname: '/en/nearby' });
+    expect(await screen.findByText(/^Could not load people nearby/)).toBeInTheDocument();
+    vi.mocked(api.getMemberPreviews).mockResolvedValue([
+      { name: 'Sara', avatarUrl: '', city: 'Lund', interests: [] },
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByTestId('nearby-card')).toHaveTextContent('Sara');
   });
 
   it('links the footer to the community guidelines in every language', () => {
@@ -454,9 +486,10 @@ describe('app page views and demo/legal content', () => {
     }
   });
 
-  it('renders the inverted brand mark', () => {
-    render(<BrandMark inverted />);
-    expect(document.querySelector('.bg-saffron')).toBeInTheDocument();
+  it('renders the brand mark without a tile behind it', () => {
+    const { container } = render(<BrandMark />);
+    expect(container.firstElementChild).toHaveClass('w-8', 'h-8');
+    expect(container.innerHTML).not.toMatch(/\bbg-|#152420/);
   });
 
   it('labels demo content only when a demo row is present', () => {

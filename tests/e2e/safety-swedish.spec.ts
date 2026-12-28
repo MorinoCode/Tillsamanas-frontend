@@ -372,9 +372,8 @@ test('a Swedish member sees every safety surface in Swedish', async ({ page, req
     );
     await page.goto('/sv/nearby');
     await nearby.catch(() => undefined);
-    await expect(page.getByText('Närhetsradar 50 km')).toBeVisible();
-    await expect(page.getByText('50 km proximity radar')).toHaveCount(0);
-    await expect(page.getByText('Find Iranian community members', { exact: false })).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Iranier nära dig');
+    await expect(page.getByText('Find Iranians in Sweden', { exact: false })).toHaveCount(0);
     const card = page.getByTestId('nearby-card').filter({ hasText: host.user.name }).first();
     await expect(card).toBeVisible({ timeout: 15_000 });
     await card.getByRole('button').first().click();

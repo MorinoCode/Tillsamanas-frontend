@@ -34,8 +34,6 @@ test('registering an existing email shows the duplicate-email reason', async ({ 
     await page.goto('/en/auth/register');
     await page.locator('#register-email').fill(member.user.email);
     await page.locator('#register-password').fill(PASSWORD);
-    await page.locator('#register-name').fill('Duplicate Browser');
-    await page.locator('#register-age').fill('30');
     await page.getByRole('checkbox').check();
     const response = page.waitForResponse(
       (item) =>

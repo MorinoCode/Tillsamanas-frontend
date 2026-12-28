@@ -191,6 +191,23 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                 />
               </label>
             </div>
+
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <span className="block font-bold text-ink">{accountCopy.settingsDigest}</span>
+                <span className="text-[11px] text-ink/65">{accountCopy.settingsDigestHint}</span>
+              </div>
+              <label className="flex min-h-11 min-w-11 cursor-pointer items-center justify-end">
+                <input
+                  type="checkbox"
+                  checked={user.weeklyDigest === true && user.emailNotifications !== false}
+                  disabled={user.emailNotifications === false}
+                  onChange={(e) => onUpdateProfile({ weeklyDigest: e.target.checked })}
+                  aria-label={accountCopy.settingsDigest}
+                  className="h-4 w-4 accent-brand"
+                />
+              </label>
+            </div>
           </>
         )}
 
@@ -233,10 +250,10 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
             </span>
             <span className="block text-[11px] leading-5 text-ink/65">
               {lang === 'fa'
-                ? 'پیام‌های جدید چت، دعوت‌ها و تأیید RSVP'
+                ? 'درخواست حضور، جواب میزبان و جای خالی از لیست انتظار'
                 : lang === 'sv'
-                  ? 'Nya chattmeddelanden, inbjudningar och RSVP-svar'
-                  : 'New chat messages, invites & RSVP updates'}
+                  ? 'Förfrågningar om plats, värdens svar och plats från väntelistan'
+                  : 'Join requests, host answers and waitlist places'}
             </span>
             {pushStatus && (
               <span role="status" className="mt-1 block text-[10px] text-ink/70">

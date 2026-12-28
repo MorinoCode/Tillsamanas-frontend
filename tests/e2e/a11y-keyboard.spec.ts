@@ -51,7 +51,7 @@ test('the account and notification disclosures work with the keyboard', async ({
 
     await page.keyboard.press('Enter');
     await expect(page.locator('#notifications-panel')).toBeVisible();
-    await page.getByRole('heading', { name: 'Events list' }).click();
+    await page.getByRole('heading', { name: 'Iranian events in Sweden' }).click();
     await expect(page.locator('#notifications-panel')).toHaveCount(0);
     await expect(bell).toHaveAttribute('aria-expanded', 'false');
   } finally {

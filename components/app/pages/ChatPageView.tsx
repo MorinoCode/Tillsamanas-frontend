@@ -44,7 +44,7 @@ export function ChatPageView() {
           </div>
         </div>
 
-        <div className="h-[calc(100dvh-15.5rem)] min-h-[500px] lg:h-[calc(100vh-12rem)] lg:min-h-[560px]">
+        <div className="h-[calc(100dvh-17rem)] min-h-[500px] lg:h-[calc(100vh-12rem)] lg:min-h-[560px]">
           <ChatTab
             conversations={conversations}
             activeConversationId={activeConvId}

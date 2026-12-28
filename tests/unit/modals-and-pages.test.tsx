@@ -25,7 +25,7 @@ import { VerifyEmailView } from '@/components/auth/VerifyEmailView';
 import { EmailChangeView } from '@/components/auth/EmailChangeView';
 import { LandingClient } from '@/components/app/LandingClient';
 import { JsonLd } from '@/components/JsonLd';
-import { makeEvent, renderWithApp, setPathname } from './support/harness';
+import { makeEvent, renderWithApp, routerMock, setPathname } from './support/harness';
 import { stubGuestBoundary } from './support/boundaries';
 import { member } from './support/harness';
 import type { User } from '@/lib/types';
@@ -529,8 +529,11 @@ describe('AppError and GlobalError', () => {
       'href',
       '/sv'
     );
+    routerMock.refresh.mockClear();
     fireEvent.click(screen.getByRole('button', { name: /Försök igen/ }));
     expect(reset).toHaveBeenCalled();
+    // Without fresh server data the same crash would repeat.
+    expect(routerMock.refresh).toHaveBeenCalledTimes(1);
   });
 
   it('renders the root error document in Persian and retries', () => {

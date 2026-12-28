@@ -6,6 +6,7 @@ import { api } from '@/lib/api';
 import { avatarImage } from '@/lib/images';
 import { EventAttendee, EventAttendeeContext, EventItem, User } from '@/lib/types';
 import { Language, interestLabel } from '@/lib/i18n';
+import { RemoveGuestForm } from './RemoveGuestForm';
 
 /** Host-only attendance facts for one pending request, in one place. */
 const AttendanceHistory: React.FC<{
@@ -149,6 +150,7 @@ interface AttendeeDecisionPanelProps {
     approve: boolean,
     reason?: string
   ) => Promise<boolean>;
+  onRemoveAttendee?: (eventId: string, userId: string, reason?: string) => Promise<boolean>;
 }
 
 export const AttendeeDecisionPanel: React.FC<AttendeeDecisionPanelProps> = ({
@@ -157,6 +159,7 @@ export const AttendeeDecisionPanel: React.FC<AttendeeDecisionPanelProps> = ({
   lang,
   onOpenUser,
   onDecideAttendee,
+  onRemoveAttendee,
 }) => {
   const [decisionReasons, setDecisionReasons] = useState<Record<string, string>>({});
   const [deciding, setDeciding] = useState<Record<string, 'approve' | 'decline' | undefined>>({});
@@ -369,6 +372,13 @@ export const AttendeeDecisionPanel: React.FC<AttendeeDecisionPanelProps> = ({
                   );
                 })()}
               </div>
+              {attendee.status === 'APPROVED' && !attendee.deleted && canDecide && onRemoveAttendee && (
+                <RemoveGuestForm
+                  lang={lang}
+                  guestName={attendee.name}
+                  onRemove={(reason) => onRemoveAttendee(event.id, attendee.id, reason)}
+                />
+              )}
               {attendee.status === 'PENDING' && (
                 <AttendeeContextCard attendee={attendee} lang={lang} locale={locale} />
               )}

@@ -94,6 +94,36 @@ const COPY: Record<string, Record<Language, string>> = {
     sv: 'Värden har avslagit din förfrågan.',
     en: 'The host declined your request.',
   },
+  EVENT_HAS_GUESTS: {
+    fa: 'کسی به این رویداد پیوسته یا درخواست داده است؛ فقط می‌توانید آن را لغو کنید.',
+    sv: 'Någon har gått med eller bett om plats. Du kan bara ställa in evenemanget.',
+    en: 'Someone joined or asked to join this event. You can only cancel it.',
+  },
+  EVENT_UNDER_MODERATION: {
+    fa: 'این رویداد در حال بررسی تیم ایمنی است و فعلاً حذف نمی‌شود.',
+    sv: 'Evenemanget granskas av säkerhetsteamet och kan inte raderas just nu.',
+    en: 'The safety team is reviewing this event, so it cannot be deleted now.',
+  },
+  COMMENT_PRIVATE_LOCATION: {
+    fa: 'آدرس دقیق را در نظر عمومی ننویسید؛ آن را فقط در چت مهمان‌ها بفرستید.',
+    sv: 'Skriv inte den exakta adressen i en offentlig kommentar. Använd gästchatten.',
+    en: 'Do not write the exact address in a public comment. Use the guest chat.',
+  },
+  REPLY_UNAVAILABLE: {
+    fa: 'پیامی که به آن پاسخ می‌دهید دیگر در دسترس نیست.',
+    sv: 'Meddelandet du svarar på finns inte längre.',
+    en: 'The message you are replying to is no longer available.',
+  },
+  MESSAGE_EDIT_EXPIRED: {
+    fa: 'پیام فقط تا ۱۵ دقیقه پس از ارسال قابل ویرایش است.',
+    sv: 'Ett meddelande kan bara redigeras inom 15 minuter.',
+    en: 'A message can only be edited within 15 minutes.',
+  },
+  MESSAGE_NOT_FOUND: {
+    fa: 'این پیام دیگر در دسترس نیست.',
+    sv: 'Meddelandet finns inte längre.',
+    en: 'This message is no longer available.',
+  },
   EXCLUSIVE_CATEGORY_RESERVED: {
     fa: 'دستهٔ «ویژهٔ تیل‌ساماناس» فقط برای رویدادهای خود پلتفرم است.',
     sv: 'Kategorin "Tillsamanas exclusive" är bara för Tillsamanas egna evenemang.',

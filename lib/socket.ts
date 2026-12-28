@@ -10,6 +10,7 @@ const SOCKET_URL = (
 
 type MessageHandler = (msg: SocketRealtimeMessage) => void;
 type EventChatHandler = (msg: EventChatMessageItem) => void;
+type EventChatChangedHandler = (payload: { eventId?: string }) => void;
 type NotificationHandler = (notification: SocketNotificationFrame) => void;
 type MessageHiddenHandler = (payload: { messageId?: string }) => void;
 type MessageRestoredHandler = (payload: {
@@ -35,6 +36,7 @@ class SocketService {
   private emittedEventChats = new Set<string>();
   private messageHandlers = new Set<MessageHandler>();
   private eventChatHandlers = new Set<EventChatHandler>();
+  private eventChatChangedHandlers = new Set<EventChatChangedHandler>();
   private notificationHandlers = new Set<NotificationHandler>();
   private messageHiddenHandlers = new Set<MessageHiddenHandler>();
   private messageRestoredHandlers = new Set<MessageRestoredHandler>();
@@ -105,6 +107,9 @@ class SocketService {
     });
     socket.on('event_chat_message', (msg: EventChatMessageItem) => {
       this.eventChatHandlers.forEach((handler) => handler(msg));
+    });
+    socket.on('event_chat_changed', (payload) => {
+      this.eventChatChangedHandlers.forEach((handler) => handler(payload ?? {}));
     });
     socket.on('message_hidden', (payload) => {
       this.messageHiddenHandlers.forEach((handler) => handler(payload));
@@ -178,6 +183,14 @@ class SocketService {
     this.eventChatHandlers.add(callback);
     return () => {
       this.eventChatHandlers.delete(callback);
+    };
+  }
+
+  /** A message was deleted or hidden, or a notice was added: re-read the chat. */
+  onEventChatChanged(callback: EventChatChangedHandler): () => void {
+    this.eventChatChangedHandlers.add(callback);
+    return () => {
+      this.eventChatChangedHandlers.delete(callback);
     };
   }
 

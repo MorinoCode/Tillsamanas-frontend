@@ -228,7 +228,7 @@ describe('sitemap', () => {
       }
     }
     expect(entries.map((entry) => entry.path)).toContain('/en/cities/stockholm');
-    for (const privatePath of ['/nearby', '/invites', '/chat', '/profile', '/auth/login']) {
+    for (const privatePath of ['/nearby', '/my-events', '/invites', '/chat', '/profile', '/auth/login']) {
       expect(entries.map((entry) => entry.path)).not.toContain(privatePath);
     }
   });

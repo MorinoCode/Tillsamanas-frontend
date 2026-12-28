@@ -16,6 +16,8 @@ interface UseProfileActionsOptions {
   toastText: (fa: string, sv: string, en: string) => string;
   refreshNearby: () => Promise<void>;
   completeOnboarding: () => void;
+  startOnboarding: () => void;
+  loadMemberData: () => Promise<void>;
   sessionEpochRef: MutableRefObject<number>;
 }
 
@@ -28,6 +30,8 @@ export function useProfileActions({
   toastText,
   refreshNearby,
   completeOnboarding,
+  startOnboarding,
+  loadMemberData,
   sessionEpochRef,
 }: UseProfileActionsOptions) {
   const handleUpdateProfile = async (
@@ -51,7 +55,11 @@ export function useProfileActions({
       );
       return;
     }
-    if (result.user) setCurrentUser(result.user);
+    if (result.user) {
+      setCurrentUser(result.user);
+      // Clearing a required field locks member routes until it is filled again.
+      if (needsProfileCompletion(result.user)) startOnboarding();
+    }
     if (partial.city !== undefined) void refreshNearby();
     addToast(t.toastProfile || 'پروفایل با موفقیت ذخیره شد.');
   };
@@ -116,6 +124,7 @@ export function useProfileActions({
     interests: string[];
     bio: string;
     avatarUrl: string;
+    weeklyDigest?: boolean;
     acceptGuidelines?: boolean;
   }) => {
     const epoch = sessionEpochRef.current;
@@ -145,6 +154,7 @@ export function useProfileActions({
       interests: data.interests,
       bio: data.bio,
       onboardingCompleted: true,
+      ...(data.weeklyDigest === undefined ? {} : { weeklyDigest: data.weeklyDigest }),
       // An empty value means "keep the local placeholder"; the API rejects ''.
       ...(data.avatarUrl ? { avatarUrl: data.avatarUrl } : {}),
     });
@@ -173,13 +183,11 @@ export function useProfileActions({
       ...(data.avatarUrl ? { avatarUrl: data.avatarUrl } : {}),
     };
     setCurrentUser(merged);
-    if (!needsProfileCompletion(merged)) {
-      completeOnboarding();
-    }
-    // The account had no coordinates a moment ago, so the nearby answer cached
-    // at login is still the empty "city unknown" one. Refresh it before the
-    // member can open the radar.
-    await refreshNearby();
+    if (needsProfileCompletion(merged)) return;
+    completeOnboarding();
+    // The API held back nearby members, invites, chat and notifications until
+    // this moment, so load them all now.
+    await loadMemberData();
   };
 
   return {

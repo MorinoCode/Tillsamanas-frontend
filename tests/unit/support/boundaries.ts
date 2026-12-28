@@ -1,7 +1,7 @@
 import { vi } from 'vitest';
 import { api } from '@/lib/api';
 import { socketService } from '@/lib/socket';
-import type { ChatConversation, EventItem, InviteItem, NotificationItem, User } from '@/lib/types';
+import type { ChatConversation, EventItem, InviteItem, MemberPreview, NotificationItem, User } from '@/lib/types';
 import { member } from './harness';
 
 export interface BoundaryOptions {
@@ -10,6 +10,7 @@ export interface BoundaryOptions {
   events?: EventItem[];
   nearbyUsers?: User[];
   locationUnknown?: boolean;
+  memberPreviews?: MemberPreview[] | null;
   invites?: { received: InviteItem[]; sent: InviteItem[] };
   conversations?: ChatConversation[];
   notifications?: NotificationItem[];
@@ -37,6 +38,7 @@ export function stubAppBoundary(options: BoundaryOptions = {}) {
     events = [],
     nearbyUsers = [],
     locationUnknown = false,
+    memberPreviews = [],
     invites = { received: [], sent: [] },
     conversations = [],
     notifications = [],
@@ -73,6 +75,7 @@ export function stubAppBoundary(options: BoundaryOptions = {}) {
     return events.find((event) => event.id === id) ?? null;
   });
   vi.spyOn(api, 'getNearbyUsers').mockResolvedValue({ users: nearbyUsers, locationUnknown });
+  vi.spyOn(api, 'getMemberPreviews').mockResolvedValue(memberPreviews);
   vi.spyOn(api, 'getInvites').mockResolvedValue(invites);
   vi.spyOn(api, 'getConversations').mockResolvedValue(conversations);
   vi.spyOn(api, 'getMessagePage').mockResolvedValue({

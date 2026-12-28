@@ -43,6 +43,8 @@ export interface ProfileAccountCopy {
   settingsEmailHint: string;
   settingsReminders: string;
   settingsRemindersHint: string;
+  settingsDigest: string;
+  settingsDigestHint: string;
   settingsVersion: string;
   settingsEditDetails: string;
   settingsCloseButton: string;
@@ -93,9 +95,11 @@ const PROFILE_COPY: Record<Language, ProfileAccountCopy> = {
     settingsPrivate: 'حالت خصوصی',
     settingsPrivateHint: 'پنهان از رادار افراد نزدیک',
     settingsEmail: 'ایمیل اطلاع‌رسانی',
-    settingsEmailHint: 'دعوت‌ها، تغییر و لغو ایونت‌ها',
+    settingsEmailHint: 'دعوت‌ها، درخواست‌های حضور و جوابشان، تغییر و لغو ایونت‌ها',
     settingsReminders: 'یادآوری ایونت',
     settingsRemindersHint: '۲۴ ساعت قبل از شروع',
+    settingsDigest: 'ایمیل هفتگی',
+    settingsDigestHint: 'پنجشنبه‌ها، ایونت‌های شهر شما بر اساس علاقه‌هایتان',
     settingsVersion: 'نسخه وب‌اپلیکیشن',
     settingsEditDetails: 'ویرایش اطلاعات',
     settingsCloseButton: 'بستن',
@@ -144,9 +148,11 @@ const PROFILE_COPY: Record<Language, ProfileAccountCopy> = {
     settingsPrivate: 'Privat läge',
     settingsPrivateHint: 'Dold i närhetsradarn',
     settingsEmail: 'E-postaviseringar',
-    settingsEmailHint: 'Inbjudningar, ändrade och inställda evenemang',
+    settingsEmailHint: 'Inbjudningar, förfrågningar och svar, ändrade och inställda evenemang',
     settingsReminders: 'Evenemangspåminnelser',
     settingsRemindersHint: '24 timmar innan start',
+    settingsDigest: 'Veckomejl',
+    settingsDigestHint: 'På torsdagar, evenemang i din stad utifrån dina intressen',
     settingsVersion: 'Webbappens version',
     settingsEditDetails: 'Redigera uppgifterna',
     settingsCloseButton: 'Stäng',
@@ -195,9 +201,11 @@ const PROFILE_COPY: Record<Language, ProfileAccountCopy> = {
     settingsPrivate: 'Private mode',
     settingsPrivateHint: 'Hidden from the nearby radar',
     settingsEmail: 'Email notifications',
-    settingsEmailHint: 'Invites, changed and cancelled events',
+    settingsEmailHint: 'Invites, join requests and answers, changed and cancelled events',
     settingsReminders: 'Event reminders',
     settingsRemindersHint: '24 hours before it starts',
+    settingsDigest: 'Weekly email',
+    settingsDigestHint: 'On Thursdays, events in your city, closest to your interests first',
     settingsVersion: 'Web app version',
     settingsEditDetails: 'Edit details',
     settingsCloseButton: 'Close',

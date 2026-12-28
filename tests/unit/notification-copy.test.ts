@@ -74,6 +74,11 @@ describe('notification copy table', () => {
     expect(notificationHref('EVENT_RSVP_REQUESTED')).toBe('/events');
     expect(notificationHref('HOST_REVIEW_REJECTED')).toBe('/profile');
     expect(notificationHref('INVITE_ACCEPTED')).toBe('/chat');
+    // Event notices open the event itself, wherever the member reads them.
+    expect(notificationHref('EVENT_MESSAGE_REPLY', { eventId: 'e 1' })).toBe(
+      '/my-events?event=e%201'
+    );
+    expect(notificationHref('INVITE_RECEIVED', { eventId: 'e1' })).toBe('/invites');
     expect(Object.keys(NOTIFICATION_HREF).sort()).toEqual([...TYPES].sort());
   });
 

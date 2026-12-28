@@ -3,7 +3,7 @@ import { render, type RenderResult } from '@testing-library/react';
 import type { Mock } from 'vitest';
 import { AppProvider } from '@/context/AppContext';
 import { COMMUNITY_GUIDELINES_VERSION } from '@/lib/guidelines';
-import type { EventItem, User } from '@/lib/types';
+import type { EventItem, HomeCard, HomeMember, User } from '@/lib/types';
 
 export const routerMock = (
   globalThis as typeof globalThis & {
@@ -58,6 +58,39 @@ export const member: User = {
   isHosting: false,
   eventsJoinedCount: 4,
 };
+
+export function makeHomeMember(overrides: Partial<HomeMember> = {}): HomeMember {
+  const text = (lang: string) => ({
+    name: `Member ${lang}`,
+    city: 'Uppsala',
+    bio: 'Fika and poetry',
+    interests: ['Poetry'],
+  });
+  return {
+    id: 'p1',
+    imageUrl: '/assets/images/avatar-placeholder.png',
+    age: 29,
+    content: { fa: text('fa'), sv: text('sv'), en: text('en') },
+    ...overrides,
+  };
+}
+
+export function makeHomeCard(overrides: Partial<HomeCard> = {}): HomeCard {
+  const text = (lang: string) => ({
+    title: `Card ${lang}`,
+    subtitle: 'Stockholm',
+    description: 'An evening together.',
+    buttonLabel: 'See more',
+    stats: ['20 kr', '18:00', '12', 'Sara'].map((value) => ({ value, label: 'fact' })),
+  });
+  return {
+    id: 'c1',
+    imageUrl: '/assets/images/event-placeholder.png',
+    linkUrl: '/events',
+    content: { fa: text('fa'), sv: text('sv'), en: text('en') },
+    ...overrides,
+  };
+}
 
 export function makeEvent(overrides: Partial<EventItem> = {}): EventItem {
   return {

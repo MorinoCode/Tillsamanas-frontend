@@ -11,7 +11,7 @@ import {
   Language,
 } from '@/lib/i18n';
 import { Modal } from '@/components/ui/Modal';
-import { stockholmPickerValues } from '@/lib/time';
+import { nextWeeklyDate, stockholmPickerValues } from '@/lib/time';
 import { SWEDISH_CITIES } from '@/lib/cities';
 import { hasCustomEventImage } from '@/lib/images';
 import { CREATE_EVENT_COPY, validateAndBuildEventPayload } from './create-event/createEventCopy';
@@ -23,6 +23,8 @@ interface CreateEventModalProps {
   onCreate: (eventData: Partial<EventItem>) => Promise<boolean> | boolean;
   /** When set, the dialog edits this event instead of creating a new one. */
   event?: EventItem | null;
+  /** When set, a new event starts from this one's details, on a later date. */
+  template?: EventItem | null;
   onUpdate?: (eventId: string, eventData: Partial<EventItem>) => Promise<boolean> | boolean;
   /** Host's own city: the form must not silently place a new event elsewhere. */
   defaultCity?: string;
@@ -36,6 +38,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
   onClose,
   onCreate,
   event = null,
+  template = null,
   onUpdate,
   defaultCity = '',
   canHostExclusive = false,
@@ -69,27 +72,31 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
   // dialog never overwrites fast user input after paint.
   useLayoutEffect(() => {
     if (!isOpen) return;
-    const picker = stockholmPickerValues(event?.startsAt ?? null);
-    const endPicker = event?.endsAt ? stockholmPickerValues(event.endsAt) : null;
-    setTitle(event?.title ?? '');
-    setCategory(event?.category ?? 'CULTURE');
-    setCity(event ? event.city : defaultCity);
-    setDate(picker.date);
+    const source = event ?? template;
+    const picker = stockholmPickerValues(source?.startsAt ?? null);
+    const endPicker = source?.endsAt ? stockholmPickerValues(source.endsAt) : null;
+    setTitle(source?.title ?? '');
+    // A copy is a new event: the exclusive category needs the right again.
+    const keepsCategory =
+      event || canHostExclusive || source?.category !== EXCLUSIVE_EVENT_CATEGORY;
+    setCategory((keepsCategory && source?.category) || 'CULTURE');
+    setCity(source ? source.city : defaultCity);
+    setDate(!event && template ? nextWeeklyDate(template.startsAt) : picker.date);
     setTime(picker.time);
     setEndTime(endPicker ? endPicker.time : '');
-    setPriceSEK(event?.priceSEK ?? 0);
-    setCapacity(event?.spotsLeft == null ? '' : String(event.spotsLeft));
-    setVenue(event?.venue ?? '');
-    setPrivateVenue(event?.privateVenue ?? '');
-    setPrivateDetails(event?.privateDetails ?? '');
-    setSwishNumber(event?.swishNumber ?? '');
-    setSwishRecipient(event?.swishRecipient ?? '');
-    setJoinPolicy(event?.joinPolicy ?? 'OPEN');
-    setDescription(event?.description ?? '');
-    const existingImage = event?.imageUrl.trim() ?? '';
+    setPriceSEK(source?.priceSEK ?? 0);
+    setCapacity(source?.spotsLeft == null ? '' : String(source.spotsLeft));
+    setVenue(source?.venue ?? '');
+    setPrivateVenue(source?.privateVenue ?? '');
+    setPrivateDetails(source?.privateDetails ?? '');
+    setSwishNumber(source?.swishNumber ?? '');
+    setSwishRecipient(source?.swishRecipient ?? '');
+    setJoinPolicy(source?.joinPolicy ?? 'OPEN');
+    setDescription(source?.description ?? '');
+    const existingImage = source?.imageUrl.trim() ?? '';
     setImageUrl(hasCustomEventImage(existingImage) ? existingImage : '');
     setErrorMessage(null);
-  }, [isOpen, event, defaultCity]);
+  }, [isOpen, event, template, defaultCity, canHostExclusive]);
 
   const endsNextDay = Boolean(endTime) && endTime <= time;
 
@@ -163,7 +170,9 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                 : lang === 'sv'
                   ? 'Redigera evenemang'
                   : 'Edit event'
-              : t.hostEvent}
+              : template
+                ? copy.copyTitle
+                : t.hostEvent}
           </h3>
         </div>
         <button
@@ -291,6 +300,9 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
           </div>
         </div>
         <p className="-mt-2 text-[10px] text-ink/65">{copy.timezoneHint}</p>
+        {!event && template && (
+          <p className="-mt-2 text-xs text-ink/75">{copy.copyDateHint}</p>
+        )}
 
         <div className="grid grid-cols-2 gap-3">
           <div>

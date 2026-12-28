@@ -295,4 +295,18 @@ describe('socketService', () => {
     );
     expect(next.emit).not.toHaveBeenCalled();
   });
+
+  it('tells listeners which event chat changed until they unsubscribe', async () => {
+    const socket = fakeSocket();
+    ioMock.mockReturnValue(socket);
+    const service = await loadService();
+    service.connect('abc.def');
+    const changed = vi.fn();
+    const off = service.onEventChatChanged(changed);
+    socket.trigger('event_chat_changed', { eventId: 'e1' });
+    socket.trigger('event_chat_changed');
+    off();
+    socket.trigger('event_chat_changed', { eventId: 'e2' });
+    expect(changed.mock.calls).toEqual([[{ eventId: 'e1' }], [{}]]);
+  });
 });

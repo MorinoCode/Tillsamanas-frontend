@@ -103,6 +103,10 @@ export function useSession({
   const [isOnline, setIsOnline] = useState(api.isOnline);
   useEffect(() => api.onOnlineChange(setIsOnline), []);
 
+  const startOnboarding = useCallback(() => {
+    setIsOnboarding(true);
+  }, []);
+
   const completeOnboarding = useCallback(() => {
     setIsOnboarding(false);
   }, []);
@@ -190,6 +194,8 @@ export function useSession({
     isOnline,
     refreshCurrentUser,
     completeOnboarding,
+    startOnboarding,
+    loadMemberData: () => actions.loadMemberData(),
     handleAuthSuccess: actions.handleAuthSuccess,
     handleLogout: actions.handleLogout,
     handleGuidelinesSignOut: actions.handleGuidelinesSignOut,

@@ -27,6 +27,7 @@ test('sign-in, reload and logout keep member tokens out of web storage', async (
       name,
       age: 30,
       city: 'Stockholm',
+      interests: ['Coffee / Fika'],
       lang: 'en',
       acceptGuidelines: true,
     },
