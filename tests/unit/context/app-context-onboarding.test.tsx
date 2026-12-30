@@ -48,6 +48,9 @@ describe('AppProvider onboarding and session end', () => {
     fireEvent.click(screen.getByRole('button', { name: /done/i }));
     await waitFor(() => expect(app.isOnboarding).toBe(false));
     expect(app.currentUser.city).toBe('Stockholm');
+    await act(async () => {
+      await app.ensureNearbyLoaded();
+    });
     await waitFor(() =>
       expect(vi.mocked(api.getNearbyUsers).mock.calls.length).toBeGreaterThan(nearbyCalls)
     );

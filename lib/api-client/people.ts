@@ -14,6 +14,21 @@ import {
   reportShapeError,
 } from './parse';
 
+export interface NearbyUsersQuery {
+  limit?: number;
+  cursor?: string | null;
+  radius?: number;
+  city?: string;
+  goingOnly?: boolean;
+}
+
+export interface NearbyUsersResponse {
+  users: User[];
+  locationUnknown: boolean;
+  hasMore?: boolean;
+  nextCursor?: string | null;
+}
+
 export class PeopleClient {
   constructor(private readonly core: ApiTransportPort) {}
 
@@ -36,10 +51,17 @@ export class PeopleClient {
     }
   }
 
-  async getNearbyUsers(): Promise<{ users: User[]; locationUnknown: boolean } | null> {
+  async getNearbyUsers(options: NearbyUsersQuery = {}): Promise<NearbyUsersResponse | null> {
     if (!this.core.getToken()) return null;
     try {
-      const res = await this.core.request('/users/nearby?limit=60');
+      const params = new URLSearchParams();
+      params.set('limit', String(options.limit ?? 24));
+      if (options.radius) params.set('radius', String(options.radius));
+      if (options.city) params.set('city', options.city);
+      if (options.goingOnly) params.set('going_only', 'true');
+      if (options.cursor) params.set('cursor', options.cursor);
+
+      const res = await this.core.request(`/users/nearby?${params.toString()}`);
       const json = await readApiEnvelope(res);
       if (json.success && Array.isArray(json.data)) {
         return {
@@ -47,6 +69,8 @@ export class PeopleClient {
             normalizeUser(asUser(row, `data[${index}]`))
           ),
           locationUnknown: json.body.locationUnknown === true,
+          hasMore: json.body.hasMore === true,
+          nextCursor: typeof json.body.nextCursor === 'string' ? json.body.nextCursor : null,
         };
       }
     } catch (err) {

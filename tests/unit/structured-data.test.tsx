@@ -197,6 +197,7 @@ describe('eventsItemList', () => {
               price: 120,
               priceCurrency: 'SEK',
               availability: 'https://schema.org/InStock',
+              validFrom: '2026-12-25T17:00:00.000Z',
               url: itemUrl,
             },
           },
@@ -260,6 +261,7 @@ describe('eventsItemList', () => {
         price: 0,
         priceCurrency: 'SEK',
         availability: 'https://schema.org/InStock',
+        validFrom: '2026-12-25T17:00:00.000Z',
         url: `${SITE}/sv/events/city-only`,
       },
     });
@@ -325,19 +327,44 @@ describe('eventsItemList', () => {
     expect(list.itemListElement[0].item.url).toBe(`${SITE}/events/evt%2F2%20x`);
   });
 
-  it('caps the list at the first 50 eligible events in feed order', () => {
-    const events = Array.from({ length: 52 }, (_, index) =>
+  it('caps the list at the first 24 eligible events in feed order matching EventsTab PAGE_SIZE', () => {
+    const events = Array.from({ length: 30 }, (_, index) =>
       makeEvent({ id: `evt-${index}`, title: `Event ${index}` })
     );
 
     const list = eventsItemList(events, 'en', NOW) as unknown as ListShape;
 
-    expect(list.numberOfItems).toBe(50);
-    expect(list.itemListElement).toHaveLength(50);
+    expect(list.numberOfItems).toBe(24);
+    expect(list.itemListElement).toHaveLength(24);
     expect(list.itemListElement[0].position).toBe(1);
-    expect(list.itemListElement[49].position).toBe(50);
+    expect(list.itemListElement[23].position).toBe(24);
     expect(list.itemListElement[0].item.url).toBe(`${SITE}/en/events/evt-0`);
-    expect(list.itemListElement[49].item.url).toBe(`${SITE}/en/events/evt-49`);
+    expect(list.itemListElement[23].item.url).toBe(`${SITE}/en/events/evt-23`);
+  });
+
+  it('includes GeoCoordinates, updatedAt validFrom, and Persian title localization', () => {
+    const list = eventsItemList(
+      [
+        makeEvent({
+          id: 'evt-fa',
+          title: 'English Title',
+          persianTitle: 'عنوان فارسی دورهمی',
+          latitude: 59.3293,
+          longitude: 18.0686,
+          updatedAt: '2026-12-21T12:00:00.000Z',
+        }),
+      ],
+      'fa',
+      NOW
+    ) as unknown as ListShape;
+    const item = list.itemListElement[0].item;
+    expect(item.name).toBe('عنوان فارسی دورهمی');
+    expect((item.location as Record<string, unknown>).geo).toEqual({
+      '@type': 'GeoCoordinates',
+      latitude: 59.3293,
+      longitude: 18.0686,
+    });
+    expect((item.offers as Record<string, unknown>).validFrom).toBe('2026-12-21T12:00:00.000Z');
   });
 
   it('uses the current time when no clock is supplied', () => {
@@ -354,7 +381,7 @@ interface EventPageShape {
 
 describe('eventPageGraph', () => {
   it.each([
-    ['fa', `${SITE}/`, `${SITE}/events`, `${SITE}/events/evt-1`, 'خانه', 'ایونت‌ها'],
+    ['fa', SITE, `${SITE}/events`, `${SITE}/events/evt-1`, 'خانه', 'ایونت‌ها'],
     ['sv', `${SITE}/sv`, `${SITE}/sv/events`, `${SITE}/sv/events/evt-1`, 'Hem', 'Evenemang'],
     ['en', `${SITE}/en`, `${SITE}/en/events`, `${SITE}/en/events/evt-1`, 'Home', 'Events'],
   ] as const)(
@@ -408,11 +435,10 @@ describe('eventPageGraph', () => {
     });
   });
 
-  it('keeps the shared Organization and breadcrumb trail when the event is not listable', () => {
+  it('keeps the shared Organization and breadcrumb trail when the event is not listable, and emits EventCancelled for upcoming cancelled events', () => {
     const notListable: EventItem[] = [
       makeEvent({ isDemo: true }),
       makeEvent({ joinPolicy: 'INVITE_ONLY' }),
-      makeEvent({ cancelledAt: '2026-12-21T08:00:00.000Z' }),
       makeEvent({ startsAt: '2026-12-20T09:00:00.000Z', endsAt: '2026-12-20T12:00:00.000Z' }),
       makeEvent({ title: '   ' }),
       makeEvent({ venue: '', city: '' }),
@@ -425,6 +451,22 @@ describe('eventPageGraph', () => {
         'BreadcrumbList',
       ]);
     }
+
+    const cancelledUpcoming = makeEvent({
+      cancelledAt: '2026-12-21T08:00:00.000Z',
+    });
+    const cancelledGraph = eventPageGraph(
+      cancelledUpcoming,
+      'en',
+      NOW
+    ) as unknown as EventPageShape;
+    expect(cancelledGraph['@graph'].map((node) => node['@type'])).toEqual([
+      'Organization',
+      'Event',
+      'BreadcrumbList',
+    ]);
+    expect(cancelledGraph['@graph'][1].eventStatus).toBe('https://schema.org/EventCancelled');
+    expect(cancelledGraph['@graph'][1].offers).toBeUndefined();
   });
 
   it('points Tillsamanas-hosted and hostless events at the shared Organization id', () => {

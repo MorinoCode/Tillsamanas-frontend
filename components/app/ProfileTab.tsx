@@ -155,13 +155,13 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
       setDeleteOpen(false);
       if (onAccountDeleted) onAccountDeleted();
       else onLogout?.();
-      return;
+    } else {
+      setDeleteError(
+        result.message?.toLowerCase().includes('password')
+          ? accountCopy.wrongPassword
+          : accountCopy.deleteFailed
+      );
     }
-    setDeleteError(
-      result.message?.toLowerCase().includes('password')
-        ? accountCopy.wrongPassword
-        : accountCopy.deleteFailed
-    );
   };
 
   const safeInterests = Array.isArray(user.interests)

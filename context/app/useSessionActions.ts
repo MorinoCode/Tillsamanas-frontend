@@ -11,11 +11,13 @@ import type { NearbyResult } from './useNearby';
 import { loadMemberSnapshot } from './sessionData';
 import { forgetWebPushSubscription } from '@/lib/pushNotifications';
 import { needsProfileCompletion } from '@/lib/profileCompleteness';
+import { pathWithoutLocale } from '@/lib/routes';
 
 interface UseSessionActionsOptions {
   t: (typeof DICTIONARY)['fa'];
   addToast: (message: string, type?: 'success' | 'error') => void;
   currentUserIdRef: MutableRefObject<string>;
+  pathnameRef: MutableRefObject<string>;
   feedRefreshIdRef: MutableRefObject<number>;
   setCurrentUser: Dispatch<SetStateAction<User>>;
   setIsAuthenticated: Dispatch<SetStateAction<boolean>>;
@@ -47,6 +49,7 @@ export function useSessionActions({
   t,
   addToast,
   currentUserIdRef,
+  pathnameRef,
   feedRefreshIdRef,
   setCurrentUser,
   setIsAuthenticated,
@@ -80,6 +83,7 @@ export function useSessionActions({
     try {
       await loadMemberSnapshot({
         isCurrent: () => sessionEpoch === sessionEpochRef.current,
+        includeNearby: pathWithoutLocale(pathnameRef.current) === '/nearby',
         isFeedCurrent: () => feedRequest === feedRefreshIdRef.current,
         setEvents,
         applyNearby,

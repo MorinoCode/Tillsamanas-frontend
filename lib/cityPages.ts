@@ -8,7 +8,13 @@ import type { Language } from './i18n';
 import { alternatesFor, localizedHref } from './routes';
 import { shareCards } from './siteMetadata';
 import { SITE_URL } from './siteConfig';
-import { ORGANIZATION_ID, eventObject, SCHEMA_LANGUAGE } from './structuredData';
+import {
+  ORGANIZATION_ID,
+  SCHEMA_LANGUAGE,
+  canonicalAbsoluteUrl,
+  eventObject,
+  organizationNode,
+} from './structuredData';
 import type { EventItem } from './types';
 
 /**
@@ -569,6 +575,7 @@ export function cityPageGraph(
   const card = cityHubCardImage(hub, lang);
   const listed = cityUpcomingEvents(events, hub.city, now);
   const graph: Record<string, unknown>[] = [
+    organizationNode(lang),
     {
       '@type': 'CollectionPage',
       '@id': `${pageUrl}#webpage`,
@@ -608,7 +615,7 @@ export function cityPageGraph(
         '@type': 'ListItem',
         position: 1,
         name: EVENT_CRUMB_LABELS[lang].home,
-        item: new URL(localizedHref(lang, '/'), SITE_URL).toString(),
+        item: canonicalAbsoluteUrl(localizedHref(lang, '/')),
       },
       {
         '@type': 'ListItem',

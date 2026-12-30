@@ -13,6 +13,7 @@ import type { DICTIONARY, Language } from '@/lib/i18n';
 import type { ToastItem } from '@/components/ui/Toast';
 import type { ReportTarget } from '@/components/app/modals/ReportModal';
 import type { LogoutAllResult } from '@/lib/api-client/auth';
+import type { NearbyFilters } from './useNearby';
 
 /** The public surface every consumer of `useApp()` sees. */
 export interface AppContextType {
@@ -30,6 +31,10 @@ export interface AppContextType {
   locationUnknown: boolean;
   /** The last nearby request failed; do not show it as an empty result. */
   nearbyError: boolean;
+  nearbyLoading: boolean;
+  nearbyLoadingMore: boolean;
+  nearbyHasMore: boolean;
+  nearbyFilters: NearbyFilters;
   invites: { received: InviteItem[]; sent: InviteItem[] };
   /** The last invite request failed; do not show it as an empty inbox. */
   invitesError: boolean;
@@ -66,6 +71,12 @@ export interface AppContextType {
   handleLoadOlderMessages: (convId: string) => Promise<boolean>;
   /** Re-read the member lists after a failed or stale initial load. */
   refreshNearby: () => Promise<void>;
+  /** Lazy-load nearby members when entering /nearby (serves fresh client cache for 60s). */
+  ensureNearbyLoaded: () => Promise<void>;
+  /** Append the next cursor page of nearby members. */
+  loadMoreNearby: () => Promise<void>;
+  /** Update radius/city/goingOnly filters and reload page 1. */
+  setNearbyFilters: (patch: Partial<NearbyFilters>) => void;
   /** Re-issue the current route's request after a connectivity recovery. */
   refreshCurrentView: () => Promise<void>;
   refreshInvites: () => Promise<void>;

@@ -27,10 +27,9 @@ async function fetchJson(path: string): Promise<unknown> {
     // A slow or dead API must not hold every page (including 404s) below the
     // document `load` event. The page falls back to client fetching instead.
     signal: AbortSignal.timeout(2500),
-    // A cache:no-store fetch keeps a failed API call from poisoning the Next
-    // data cache: on a dynamic 404 rewrite that failure left the response
-    // stream open. Pages render on demand and fall back to client fetching.
-    cache: 'no-store',
+    // Bounded 60s ISR revalidation lets Next.js cache public pages and the
+    // sitemap instead of forcing dynamic SSR (`no-store`) on every request.
+    next: { revalidate: 60 },
   });
 
   if (!res.ok) {
@@ -58,7 +57,7 @@ export async function getEventForPage(id: string): Promise<EventPageResult> {
     const res = await fetch(`${internalApiBase()}/events/${encodeURIComponent(id)}`, {
       headers: { accept: 'application/json' },
       signal: AbortSignal.timeout(2500),
-      cache: 'no-store',
+      next: { revalidate: 60 },
     });
     if (res.status === 404) return { status: 'not-found' };
     if (!res.ok) return { status: 'unavailable' };

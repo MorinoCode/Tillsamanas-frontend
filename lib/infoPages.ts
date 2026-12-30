@@ -1,7 +1,12 @@
 import type { Language } from './i18n';
 import { ROUTE_PATH, localizedHref } from './routes';
 import { SITE_URL } from './siteConfig';
-import { ORGANIZATION_ID, SCHEMA_LANGUAGE, organizationNode } from './structuredData';
+import {
+  ORGANIZATION_ID,
+  SCHEMA_LANGUAGE,
+  canonicalAbsoluteUrl,
+  organizationNode,
+} from './structuredData';
 
 /**
  * Trust pages: `/about` and `/contact` (plus `/sv/...` and `/en/...`).
@@ -490,8 +495,8 @@ const INFO_PAGE_META: Record<InfoPageSlug, { type: 'AboutPage' | 'ContactPage' }
 export function infoPageGraph(page: InfoPageSlug, lang: Language): Record<string, unknown> {
   const labels = INFO_PAGE_LABELS[lang];
   const meta = INFO_PAGE_META[page];
-  const url = new URL(localizedHref(lang, ROUTE_PATH[page]), SITE_URL).toString();
-  const homeUrl = new URL(localizedHref(lang, '/'), SITE_URL).toString();
+  const url = canonicalAbsoluteUrl(localizedHref(lang, ROUTE_PATH[page]));
+  const homeUrl = canonicalAbsoluteUrl(localizedHref(lang, '/'));
   const name = labels[page];
 
   return {

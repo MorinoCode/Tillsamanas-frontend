@@ -125,7 +125,7 @@ describe('serverApi initial events', () => {
     expect(events[2]).toMatchObject({ id: 'e3', attendeeCount: 0 });
     expect(fetchMock).toHaveBeenCalledWith(
       'https://api.tillsamanas.test/api/v1/events?limit=100',
-      expect.objectContaining({ cache: 'no-store' })
+      expect.objectContaining({ next: { revalidate: 60 } })
     );
   });
 

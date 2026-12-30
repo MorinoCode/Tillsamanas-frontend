@@ -24,6 +24,9 @@ describe('AppProvider invites, profile and moderation', () => {
 
   it('sends event and plan invites with optimistic rollback', async () => {
     await ready();
+    await act(async () => {
+      await app.ensureNearbyLoaded();
+    });
     const sendInvite = vi.mocked(api.sendInvite);
     const sentBeforeEvent = app.invites.sent.length;
     await act(async () => {
@@ -236,6 +239,9 @@ describe('AppProvider invites, profile and moderation', () => {
 
   it('shows the API refusal reason for an invitation', async () => {
     await ready();
+    await act(async () => {
+      await app.ensureNearbyLoaded();
+    });
     const sendInvite = vi.mocked(api.sendInvite);
 
     sendInvite.mockResolvedValueOnce({
@@ -314,6 +320,9 @@ describe('AppProvider invites, profile and moderation', () => {
 
   it('keeps the feed when a block refresh returns no data', async () => {
     await ready();
+    await act(async () => {
+      await app.ensureNearbyLoaded();
+    });
     const eventsBefore = app.events;
     const invitesBefore = app.invites;
     const hosted = makeEvent({ id: 'host-e', hostId: 'u2', title: 'Host event' });

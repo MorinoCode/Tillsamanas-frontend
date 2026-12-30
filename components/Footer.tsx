@@ -2,12 +2,13 @@
 
 import React from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { LANDING_COLUMN } from '@/components/app/landingStyles';
 import { BrandMark } from '@/components/ui/BrandMark';
 import { CITY_HUBS, cityHubPath } from '@/lib/cities';
 import { EVENT_FEED_LINK_LABEL, eventFeedPath } from '@/lib/eventFeed';
 import { DICTIONARY, Language } from '@/lib/i18n';
-import { localizedHref } from '@/lib/routes';
+import { languageSwitchHref, localizedHref } from '@/lib/routes';
 
 interface FooterProps {
   lang: Language;
@@ -82,6 +83,7 @@ function FooterGroup({ title, children }: { title: string; children: React.React
 }
 
 export const Footer: React.FC<FooterProps> = ({ lang }) => {
+  const pathname = usePathname() || localizedHref(lang, '/');
   const t = DICTIONARY[lang];
   const copy = COPY[lang];
   const link = (path: string, label: string) => (
@@ -128,7 +130,7 @@ export const Footer: React.FC<FooterProps> = ({ lang }) => {
           {LANGUAGE_LINKS.map(({ lang: target, name }) => (
             <Link
               key={target}
-              href={localizedHref(target, '/')}
+              href={languageSwitchHref(pathname, target)}
               hrefLang={target}
               lang={target}
               aria-current={target === lang ? 'true' : undefined}

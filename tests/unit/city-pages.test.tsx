@@ -35,7 +35,7 @@ import { EVENT_CRUMB_LABELS } from '@/lib/eventPages';
 import { GUIDE_COPY } from '@/lib/guideCopy';
 import { guidePath } from '@/lib/guides';
 import { LANGUAGES } from '@/lib/routes';
-import { NOT_FOUND_METADATA } from '@/lib/siteMetadata';
+import { NOT_FOUND_METADATA, alternateOgLocales } from '@/lib/siteMetadata';
 import { SCHEMA_LANGUAGE } from '@/lib/structuredData';
 import type { EventItem } from '@/lib/types';
 import { makeEvent } from './support/harness';
@@ -191,6 +191,7 @@ describe('cityHubMetadata', () => {
         type: 'website',
         siteName: 'Tillsamanas',
         locale,
+        alternateLocale: alternateOgLocales(lang),
         url: canonical,
         title,
         description: copy.metaDescription,
@@ -264,11 +265,12 @@ describe('cityPageGraph', () => {
 
     expect(graph['@context']).toBe('https://schema.org');
     expect(graph['@graph'].map((node) => node['@type'])).toEqual([
+      'Organization',
       'CollectionPage',
       'ItemList',
       'BreadcrumbList',
     ]);
-    const [page, list, breadcrumbs] = graph['@graph'];
+    const [, page, list, breadcrumbs] = graph['@graph'];
     const copy = CITY_HUB_COPY.stockholm.en;
     expect(page).toEqual({
       '@type': 'CollectionPage',
@@ -320,11 +322,12 @@ describe('cityPageGraph', () => {
     ) as { '@graph': Array<Record<string, unknown>> };
 
     expect(graph['@graph'].map((node) => node['@type'])).toEqual([
+      'Organization',
       'CollectionPage',
       'BreadcrumbList',
     ]);
-    expect(graph['@graph'][0]).not.toHaveProperty('mainEntity');
-    expect(graph['@graph'][1]).toEqual({
+    expect(graph['@graph'][1]).not.toHaveProperty('mainEntity');
+    expect(graph['@graph'][2]).toEqual({
       '@type': 'BreadcrumbList',
       itemListElement: [
         { '@type': 'ListItem', position: 1, name: 'Hem', item: `${SITE}/sv` },
@@ -347,16 +350,17 @@ describe('cityPageGraph', () => {
     };
 
     expect(graph['@graph'].map((node) => node['@type'])).toEqual([
+      'Organization',
       'CollectionPage',
       'ItemList',
       'BreadcrumbList',
     ]);
-    const list = graph['@graph'][1];
+    const list = graph['@graph'][2];
     expect(list.url).toBe(`${SITE}/cities/uppsala`);
     expect(list.name).toBe('ایونت‌های پیش رو در اوپسالا');
     const items = list.itemListElement as Array<{ item: Record<string, unknown> }>;
     expect(items[0].item.url).toBe(`${SITE}/events/evt-future`);
-    const breadcrumbs = graph['@graph'][2] as {
+    const breadcrumbs = graph['@graph'][3] as {
       itemListElement: Array<{ name: string; item: string }>;
     };
     expect(breadcrumbs.itemListElement.map((item) => item.name)).toEqual([
@@ -561,11 +565,12 @@ describe('city hub pages', () => {
       '@graph': Array<Record<string, unknown>>;
     };
     expect(graph['@graph'].map((node) => node['@type'])).toEqual([
+      'Organization',
       'CollectionPage',
       'ItemList',
       'BreadcrumbList',
     ]);
-    expect(graph['@graph'][1]).toMatchObject({
+    expect(graph['@graph'][2]).toMatchObject({
       url: `${SITE}/cities/stockholm`,
       numberOfItems: 1,
       itemListElement: [

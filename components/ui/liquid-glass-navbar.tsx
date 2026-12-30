@@ -13,7 +13,7 @@
  * The parent owns the active item: links navigate, and the route decides.
  */
 
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { FRAGMENT_SHADER, VERTEX_SHADER } from './liquid-glass-shader';
 import './liquid-glass-navbar.css';
@@ -301,8 +301,11 @@ export const LiquidNavbar: React.FC<LiquidNavbarProps> = ({
 
   useLayoutEffect(measure, [measure]);
 
+  // Both observers use layout effects: React clears the refs before it runs the
+  // cleanup of a plain effect, and a callback in between would find them null.
+
   // Late fonts, a new language or a badge change the pill's width.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const observer = new ResizeObserver(() => {
       if (navRef.current!.offsetWidth === state.current.w) return;
       state.current.ready = false;
@@ -312,7 +315,7 @@ export const LiquidNavbar: React.FC<LiquidNavbarProps> = ({
     return () => observer.disconnect();
   }, [measure]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const s = state.current;
     const canvas = canvasRef.current!;
     s.reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;

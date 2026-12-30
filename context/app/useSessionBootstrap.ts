@@ -16,6 +16,7 @@ import { mergeSelectedEvent } from './helpers';
 import { loadMemberSnapshot } from './sessionData';
 import type { NearbyResult } from './useNearby';
 import { needsProfileCompletion } from '@/lib/profileCompleteness';
+import { pathWithoutLocale } from '@/lib/routes';
 
 interface UseSessionBootstrapOptions {
   initialEvents?: EventItem[];
@@ -40,6 +41,7 @@ interface UseSessionBootstrapOptions {
   resetNotifications: () => void;
   resetChat: () => void;
   currentUserIdRef: MutableRefObject<string>;
+  pathnameRef: MutableRefObject<string>;
   feedRefreshIdRef: MutableRefObject<number>;
   eventOpenRequest: MutableRefObject<number>;
   chatSession: ChatSession;
@@ -77,6 +79,7 @@ export function useSessionBootstrap({
   resetNotifications,
   resetChat,
   currentUserIdRef,
+  pathnameRef,
   feedRefreshIdRef,
   eventOpenRequest,
   chatSession,
@@ -142,6 +145,7 @@ export function useSessionBootstrap({
         await loadMemberSnapshot({
           isActive: isCurrent,
           isCurrent,
+          includeNearby: pathWithoutLocale(pathnameRef.current) === '/nearby',
           isFeedCurrent: () => feedRequest === feedRefreshIdRef.current,
           setEvents,
           applyNearby,

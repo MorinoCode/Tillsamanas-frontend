@@ -67,6 +67,7 @@ interface UseSessionOptions {
   t: (typeof DICTIONARY)['fa'];
   addToast: (message: string, type?: 'success' | 'error') => void;
   currentUserIdRef: MutableRefObject<string>;
+  pathnameRef: MutableRefObject<string>;
   eventState: EventState;
   chat: SessionChat;
   invites: SessionInvites;
@@ -85,6 +86,7 @@ export function useSession({
   t,
   addToast,
   currentUserIdRef,
+  pathnameRef,
   eventState,
   chat,
   invites,
@@ -115,6 +117,7 @@ export function useSession({
     t,
     addToast,
     currentUserIdRef,
+    pathnameRef,
     feedRefreshIdRef: eventState.feedRefreshIdRef,
     setCurrentUser,
     setIsAuthenticated,
@@ -164,6 +167,7 @@ export function useSession({
     resetNotifications: notifications.resetNotifications,
     resetChat: chat.resetChat,
     currentUserIdRef,
+    pathnameRef,
     feedRefreshIdRef: eventState.feedRefreshIdRef,
     eventOpenRequest: eventState.eventOpenRequest,
     chatSession: chat.chatSession,

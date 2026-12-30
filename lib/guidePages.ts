@@ -10,9 +10,14 @@ import {
 } from './guideCopy';
 import type { Language } from './i18n';
 import { alternatesFor, localizedHref } from './routes';
-import { OG_LOCALE, shareCards } from './siteMetadata';
+import { OG_LOCALE, alternateOgLocales, shareCards } from './siteMetadata';
 import { SITE_URL } from './siteConfig';
-import { ORGANIZATION_ID, organizationNode, SCHEMA_LANGUAGE } from './structuredData';
+import {
+  ORGANIZATION_ID,
+  SCHEMA_LANGUAGE,
+  canonicalAbsoluteUrl,
+  organizationNode,
+} from './structuredData';
 
 /**
  * Metadata and structured data for the localized guide pages. Copy lives in
@@ -93,6 +98,7 @@ export function guideMetadata(slug: GuideSlug, lang: Language): Metadata {
       type: 'article',
       siteName: 'Tillsamanas',
       locale: OG_LOCALE[lang],
+      alternateLocale: alternateOgLocales(lang),
       url: canonical,
       title,
       description: copy.metaDescription,
@@ -111,7 +117,7 @@ export function guideMetadata(slug: GuideSlug, lang: Language): Metadata {
 }
 
 function absoluteUrl(path: string): string {
-  return new URL(path, SITE_URL).toString();
+  return canonicalAbsoluteUrl(path);
 }
 
 /**

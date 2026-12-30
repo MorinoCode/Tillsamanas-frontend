@@ -269,6 +269,11 @@ describe('AppProvider guest and event lifecycle', () => {
     await renderApp();
     await signIn();
     expect(app.events).toHaveLength(2);
+    // Nearby is lazy-loaded only when the member visits /nearby.
+    expect(app.nearbyUsers).toHaveLength(0);
+    await act(async () => {
+      await app.ensureNearbyLoaded();
+    });
     expect(app.nearbyUsers).toHaveLength(1);
 
     app.openEventDetail(events[0]);

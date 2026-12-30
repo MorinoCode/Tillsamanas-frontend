@@ -72,6 +72,8 @@ export const OVERLAY_TIMINGS: ReadonlyArray<readonly [number, number, number, nu
 export interface HeroCopy {
   canvasLabel: string;
   s0Lines: readonly [string, string];
+  /** Screen-reader/search context appended inside the landing h1 without altering visual typography. */
+  s0SrContext: string;
   s0Sub: string;
   s1Big: string;
   s1Sub: string;
@@ -89,6 +91,7 @@ export const HERO_COPY: Record<Language, HeroCopy> = {
     canvasLabel:
       'گلوله نخ قرمزی که از دنیای بافتنی می‌گذرد و در پایان به طرح لباس سه دوست خندان در کنار هم تبدیل می‌شود',
     s0Lines: ['با یک دعوت', 'شروع می‌شه.'],
+    s0SrContext: ' — دورهمی و ایونت‌های ایرانیان سوئد',
     s0Sub: 'دورهمی واقعی ایرانی‌های سوئد.',
     s1Big: 'دورهمی.',
     s1Sub: 'فیکا، شب شعر و کنسرت.',
@@ -104,6 +107,7 @@ export const HERO_COPY: Record<Language, HeroCopy> = {
     canvasLabel:
       'Ett rött garnnystan rullar över en stickad värld som visar sig vara mönstret på en tröja',
     s0Lines: ['Allt börjar med', 'en inbjudan.'],
+    s0SrContext: ' — Iranska evenemang och gemenskap i Sverige',
     s0Sub: 'Riktiga träffar för iranier i Sverige.',
     s1Big: 'Träffas.',
     s1Sub: 'Fika, konserter och spelkvällar.',
@@ -119,6 +123,7 @@ export const HERO_COPY: Record<Language, HeroCopy> = {
     canvasLabel:
       'A ball of red yarn crosses a world made of wool, which turns out to be the pattern on a jumper',
     s0Lines: ['It starts with', 'one invite.'],
+    s0SrContext: ' — Iranian events and community in Sweden',
     s0Sub: 'Real gatherings for Iranians in Sweden.',
     s1Big: 'Gather.',
     s1Sub: 'Fika, concerts and game nights.',

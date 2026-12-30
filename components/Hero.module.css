@@ -35,7 +35,20 @@
   background: var(--h-stage-bg);
 }
 
+.poster {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  pointer-events: none;
+  z-index: 0;
+}
+
 .canvas {
+  position: relative;
+  z-index: 1;
   display: block;
   width: 100%;
   height: 100%;
@@ -46,6 +59,7 @@
   inset: var(--h-header) 0 0;
   pointer-events: none;
   visibility: hidden;
+  z-index: 2;
 }
 
 /* The opening headline is the landing's LCP element: show it in the server

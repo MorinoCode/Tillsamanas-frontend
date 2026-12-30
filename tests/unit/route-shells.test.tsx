@@ -2,7 +2,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import robots from '@/app/robots';
-import sitemap, { guideLastModified } from '@/app/sitemap';
+import sitemap, { eventFeedLastModified, guideLastModified } from '@/app/sitemap';
 import { GUIDES_INDEX_UPDATED_AT, guideDates } from '@/lib/guideCopy';
 import { GUIDE_SLUGS, guidePath } from '@/lib/guides';
 import manifest from '@/app/manifest';
@@ -52,7 +52,7 @@ describe('static metadata routes', () => {
   it('builds robots rules and the sitemap from the site config', async () => {
     const bots = robots();
     expect(bots.sitemap).toContain('/sitemap.xml');
-    expect(bots.host).toBeTruthy();
+    expect(bots.host).toBe('tillsamanas.test');
     const rule = (bots.rules as Array<{ allow?: string; disallow?: string[] }>)[0];
     // noindex screens must stay crawlable so Google can read their noindex
     // directive; the sitemap is what keeps them out of search.
@@ -70,7 +70,7 @@ describe('static metadata routes', () => {
     const entries = await sitemap();
     expect(fetchMock).toHaveBeenCalledWith(
       'https://api.tillsamanas.test/api/v1/events?limit=100',
-      expect.objectContaining({ cache: 'no-store' })
+      expect.objectContaining({ next: { revalidate: 60 } })
     );
     expect(entries.length).toBeGreaterThan(0);
     expect(entries[0]).toEqual(
@@ -120,6 +120,42 @@ describe('static metadata routes', () => {
     expect(guideLastModified('/en/guides')).toEqual(latestGuideUpdate);
     expect(guideLastModified('/sv/guides/fika-planning')).toEqual(fikaLastModified);
     expect(guideLastModified('/cities/stockholm')).toBeNull();
+    const sampleEvents = [
+      makeEvent({
+        id: 'e-sthlm',
+        city: 'Stockholm',
+        startsAt: '2999-01-01T18:00:00.000Z',
+        updatedAt: '2026-12-28T10:00:00.000Z',
+      }),
+      makeEvent({
+        id: 'e-gbg',
+        city: 'Göteborg',
+        startsAt: '2999-01-02T18:00:00.000Z',
+        updatedAt: '2026-12-29T12:00:00.000Z',
+      }),
+      makeEvent({
+        id: 'e-demo',
+        city: 'Stockholm',
+        isDemo: true,
+        startsAt: '2999-01-03T18:00:00.000Z',
+        updatedAt: '2026-12-30T12:00:00.000Z',
+      }),
+      makeEvent({
+        id: 'e-no-date',
+        city: 'Malmö',
+        startsAt: '2999-01-04T18:00:00.000Z',
+        updatedAt: undefined,
+      }),
+    ];
+    expect(eventFeedLastModified('/events', sampleEvents)).toEqual(
+      new Date('2026-12-29T12:00:00.000Z')
+    );
+    expect(eventFeedLastModified('/cities/stockholm', sampleEvents)).toEqual(
+      new Date('2026-12-28T10:00:00.000Z')
+    );
+    expect(eventFeedLastModified('/cities/malmo', sampleEvents)).toBeNull();
+    expect(eventFeedLastModified('/cities/unknown', sampleEvents)).toBeNull();
+    expect(eventFeedLastModified('/about', sampleEvents)).toBeNull();
     // Guide pages ship with their own hreflang cluster, monthly cadence and date.
     const guideEntry = entries.find(
       (entry) => entry.url === 'https://tillsamanas.test/guides/fika-planning'
@@ -469,6 +505,32 @@ describe('app page views and demo/legal content', () => {
       'href',
       '/guidelines'
     );
+  });
+
+  it('links footer language switchers to the localized equivalent of the current page', () => {
+    const g = globalThis as typeof globalThis & { __nextPathname?: string };
+    const prev = g.__nextPathname;
+    try {
+      g.__nextPathname = '/guides/fika-planning';
+      const subpage = render(<Footer lang="fa" />);
+      expect(screen.getByRole('link', { name: 'Svenska' })).toHaveAttribute(
+        'href',
+        '/sv/guides/fika-planning'
+      );
+      expect(screen.getByRole('link', { name: 'English' })).toHaveAttribute(
+        'href',
+        '/en/guides/fika-planning'
+      );
+      subpage.unmount();
+
+      g.__nextPathname = '';
+      const fallback = render(<Footer lang="en" />);
+      expect(screen.getByRole('link', { name: 'فارسی' })).toHaveAttribute('href', '/');
+      expect(screen.getByRole('link', { name: 'Svenska' })).toHaveAttribute('href', '/sv');
+      fallback.unmount();
+    } finally {
+      g.__nextPathname = prev;
+    }
   });
 
   it('links the localized Atom feeds from the footer', () => {

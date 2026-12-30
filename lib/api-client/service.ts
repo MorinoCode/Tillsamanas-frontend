@@ -11,7 +11,7 @@ import type {
 } from '../types';
 import { ApiTransport } from './core';
 import { AuthClient, type AuthAttemptOptions, type OAuthParams, type RegisterParams } from './auth';
-import { ChatClient } from './chat';
+import { ChatClient, type ConversationPageParams } from './chat';
 import {
   EventsClient,
   type CreateEventPayload,
@@ -19,9 +19,13 @@ import {
   type EventsPageParams,
   type UpdateEventPayload,
 } from './events';
-import { InvitesClient, type InvitePayload } from './invites';
-import { NotificationsClient, type PushSubscriptionInput } from './notifications';
-import { PeopleClient } from './people';
+import { InvitesClient, type InvitePageParams, type InvitePayload } from './invites';
+import {
+  NotificationsClient,
+  type NotificationPageParams,
+  type PushSubscriptionInput,
+} from './notifications';
+import { PeopleClient, type NearbyUsersQuery } from './people';
 import { SafetyClient } from './safety';
 import { UploadsClient, type UploadImageKind } from './uploads';
 
@@ -221,8 +225,8 @@ export class ApiService extends ApiTransport {
     return this.peopleClient.requestHostReview(note);
   }
 
-  getNearbyUsers() {
-    return this.peopleClient.getNearbyUsers();
+  getNearbyUsers(options?: NearbyUsersQuery) {
+    return this.peopleClient.getNearbyUsers(options);
   }
 
   getMemberPreviews() {
@@ -280,6 +284,10 @@ export class ApiService extends ApiTransport {
     return this.invitesClient.getInvites();
   }
 
+  getInvitesPage(type: 'received' | 'sent', params: InvitePageParams = {}) {
+    return this.invitesClient.getInvitesPage(type, params);
+  }
+
   sendInvite(payload: InvitePayload) {
     return this.invitesClient.sendInvite(payload);
   }
@@ -294,6 +302,10 @@ export class ApiService extends ApiTransport {
 
   getConversations(): Promise<ChatConversation[] | null> {
     return this.chatClient.getConversations();
+  }
+
+  getConversationsPage(params: ConversationPageParams = {}) {
+    return this.chatClient.getConversationsPage(params);
   }
 
   getMessages(conversationId: string): Promise<ChatMessage[] | null> {
@@ -311,8 +323,8 @@ export class ApiService extends ApiTransport {
     return this.chatClient.sendMessage(conversationId, text, clientMessageId);
   }
 
-  getNotifications() {
-    return this.notificationsClient.getNotifications();
+  getNotifications(params: NotificationPageParams = {}) {
+    return this.notificationsClient.getNotifications(params);
   }
 
   markNotificationRead(id: string) {

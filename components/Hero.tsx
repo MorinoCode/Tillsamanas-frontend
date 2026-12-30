@@ -4,7 +4,7 @@ import React, { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import type { Language } from '@/lib/i18n';
 import { localizedHref } from '@/lib/routes';
-import { HERO_COPY } from './heroData';
+import { HERO_COPY, STILL_FRAMES } from './heroData';
 import { mountHero } from './heroRuntime';
 import styles from './Hero.module.css';
 
@@ -56,6 +56,16 @@ export const Hero: React.FC<HeroProps> = ({ lang }) => {
         className={`${styles.hero} ${isRtl ? styles.heroRtl : ''}`}
       >
         <div ref={stageRef} className={styles.stage}>
+          {/* SSR poster behind the canvas so the opening still paints immediately
+              as the LCP image without waiting for React hydration or canvas decode. */}
+          <img
+            src={STILL_FRAMES[0].url}
+            alt=""
+            aria-hidden="true"
+            fetchPriority="high"
+            decoding="async"
+            className={styles.poster}
+          />
           <canvas
             ref={canvasRef}
             className={styles.canvas}
@@ -83,6 +93,7 @@ export const Hero: React.FC<HeroProps> = ({ lang }) => {
                     {copy.s0Lines[1]}
                   </span>
                 </span>
+                <span className="sr-only">{copy.s0SrContext}</span>
               </h1>
               <p className={`${styles.sub} ${styles.s0Sub} ${styles.subOnLight}`}>
                 <span className={styles.ln}>

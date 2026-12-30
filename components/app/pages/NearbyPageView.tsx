@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useApp } from '@/context/AppContext';
 import { EventsBrowseStrip } from '@/components/app/EventsBrowseStrip';
 import { GuestMembers } from '@/components/app/GuestMembers';
@@ -49,13 +49,26 @@ export function NearbyPageView() {
     nearbyUsers,
     locationUnknown,
     nearbyError,
+    nearbyLoading,
+    nearbyLoadingMore,
+    nearbyHasMore,
+    nearbyFilters,
     openAuthModal,
     openUserProfile,
     openInviteToEvent,
     refreshNearby,
+    ensureNearbyLoaded,
+    loadMoreNearby,
+    setNearbyFilters,
     lang,
   } = useApp();
   const copy = COPY[lang];
+
+  useEffect(() => {
+    if (isAuthenticated && !isAuthLoading) {
+      void ensureNearbyLoaded();
+    }
+  }, [isAuthenticated, isAuthLoading, ensureNearbyLoaded]);
 
   return (
     <>
@@ -80,6 +93,12 @@ export function NearbyPageView() {
             onInviteToEvent={openInviteToEvent}
             locationUnknown={locationUnknown}
             loadError={nearbyError}
+            loading={nearbyLoading}
+            loadingMore={nearbyLoadingMore}
+            hasMore={nearbyHasMore}
+            filters={nearbyFilters}
+            onFiltersChange={setNearbyFilters}
+            onLoadMore={loadMoreNearby}
             onRefresh={refreshNearby}
             lang={lang}
           />

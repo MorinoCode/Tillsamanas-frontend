@@ -95,7 +95,7 @@ describe('EventsTab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('Recovered event')).toBeInTheDocument();
     expect(page).toHaveBeenLastCalledWith(
-      expect.objectContaining({ scope: 'upcoming', limit: 50 })
+      expect.objectContaining({ scope: 'upcoming', limit: 24 })
     );
 
     api.isOnline = true;
@@ -180,7 +180,7 @@ describe('EventsTab', () => {
     });
     await waitFor(() =>
       expect(page).toHaveBeenCalledWith(
-        expect.objectContaining({ q: 'poetry', scope: 'upcoming', limit: 50 })
+        expect.objectContaining({ q: 'poetry', scope: 'upcoming', limit: 24 })
       )
     );
     expect(await screen.findByText('Filtered result')).toBeInTheDocument();
@@ -321,7 +321,7 @@ describe('EventsTab', () => {
     fireEvent.change(category, { target: { value: 'EXCLUSIVE' } });
     await waitFor(() =>
       expect(page).toHaveBeenLastCalledWith(
-        expect.objectContaining({ category: 'EXCLUSIVE', scope: 'upcoming', limit: 50 })
+        expect.objectContaining({ category: 'EXCLUSIVE', scope: 'upcoming', limit: 24 })
       )
     );
     expect(await screen.findByText('Tillsamanas night')).toBeInTheDocument();
@@ -341,7 +341,7 @@ describe('EventsTab', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Load more' }));
     expect(await screen.findByText('Third page')).toBeInTheDocument();
     expect(page).toHaveBeenLastCalledWith(
-      expect.objectContaining({ cursor: 'cursor-2', limit: 50 })
+      expect.objectContaining({ cursor: 'cursor-2', limit: 24 })
     );
 
     page.mockResolvedValueOnce(null);
@@ -619,7 +619,7 @@ describe('EventsTab', () => {
         city: undefined,
         category: undefined,
         scope: 'past',
-        limit: 50,
+        limit: 24,
         cursor: 'cursor-1',
       })
     );
@@ -767,7 +767,7 @@ describe('EventsTab', () => {
       await screen.findByText('Public feed', undefined, { timeout: 2000 })
     ).toBeInTheDocument();
     expect(page).toHaveBeenCalledWith(
-      expect.objectContaining({ scope: 'upcoming', q: undefined, limit: 50 })
+      expect.objectContaining({ scope: 'upcoming', q: undefined, limit: 24 })
     );
   });
 
@@ -789,7 +789,7 @@ describe('EventsTab', () => {
           city: undefined,
           category: undefined,
           scope: 'upcoming',
-          limit: 50,
+          limit: 24,
         }),
       { timeout: 1500 }
     );
@@ -797,7 +797,7 @@ describe('EventsTab', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Load more' }));
     expect(await screen.findByText('Second upcoming')).toBeInTheDocument();
     expect(page).toHaveBeenLastCalledWith(
-      expect.objectContaining({ scope: 'upcoming', cursor: 'cursor-1', limit: 50 })
+      expect.objectContaining({ scope: 'upcoming', cursor: 'cursor-1', limit: 24 })
     );
     // A row repeated on the next page is not rendered twice.
     expect(screen.getAllByText('First upcoming')).toHaveLength(1);
@@ -868,7 +868,7 @@ describe('EventsTab', () => {
     view.rerender(<AppProvider initialEvents={[first]}>{tab([first, added])}</AppProvider>);
     expect(await screen.findByText('Newly created', undefined, { timeout: 1500 })).toBeInTheDocument();
     expect(page).toHaveBeenLastCalledWith(
-      expect.objectContaining({ scope: 'upcoming', q: undefined, limit: 50 })
+      expect.objectContaining({ scope: 'upcoming', q: undefined, limit: 24 })
     );
     expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
     expect(screen.getByText('Showing 2 events')).toBeInTheDocument();
@@ -962,7 +962,7 @@ describe('EventsTab', () => {
     fireEvent.change(category, { target: { value: 'PARTY' } });
     await waitFor(() =>
       expect(page).toHaveBeenLastCalledWith(
-        expect.objectContaining({ category: 'PARTY', scope: 'upcoming', limit: 50 })
+        expect.objectContaining({ category: 'PARTY', scope: 'upcoming', limit: 24 })
       )
     );
     expect(await screen.findByText('Party night')).toBeInTheDocument();

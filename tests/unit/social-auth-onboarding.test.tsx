@@ -272,6 +272,11 @@ describe('Profile completeness & Apple/Google OAuth onboarding', () => {
 
     await waitFor(() => expect(app.isOnboarding).toBe(false));
     await waitFor(() => expect(api.getInvites).toHaveBeenCalled());
+    // Nearby is lazy-loaded only when entering /nearby
+    expect(api.getNearbyUsers).not.toHaveBeenCalled();
+    await act(async () => {
+      await app.ensureNearbyLoaded();
+    });
     expect(api.getNearbyUsers).toHaveBeenCalled();
     expect(acceptSpy).toHaveBeenCalledWith(COMMUNITY_GUIDELINES_VERSION);
     expect(updateSpy).toHaveBeenCalledWith(

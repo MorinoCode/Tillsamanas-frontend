@@ -13,6 +13,7 @@ import { GUIDE_COPY, GUIDE_PAGE_LABELS } from '@/lib/guideCopy';
 import { GUIDE_SLUGS, guidePath } from '@/lib/guides';
 import { CITY_GUIDE } from '@/lib/eventBrowse';
 import { EVENT_CRUMB_LABELS, eventPageHref } from '@/lib/eventPages';
+import { eventLocalizedTitle } from '@/lib/eventFacts';
 import { authHref, localizedHref } from '@/lib/routes';
 import { categoryLabel, DICTIONARY, type Language } from '@/lib/i18n';
 import { canOptimizeImage } from '@/lib/images';
@@ -34,7 +35,7 @@ interface CityEventCardProps {
 function CityEventCard({ event, lang, priority }: CityEventCardProps) {
   const t = DICTIONARY[lang];
   const labels = CITY_PAGE_LABELS[lang];
-  const title = event.title.trim();
+  const title = eventLocalizedTitle(event, lang);
   const category = categoryLabel(event.category, lang);
   const location = formatLocation(event.venue, event.city, lang);
   const priceLabel = event.priceSEK === 0 ? t.free : `${event.priceSEK} kr`;

@@ -13,6 +13,7 @@ import { LANDING_BUTTON } from '@/components/app/landingStyles';
 import { SWEDISH_CITIES } from '@/lib/cities';
 import { replaceEventFilterParams, parseEventFilters, type EventWhen } from '@/lib/eventFilters';
 import { eventPageHref, isPublicEventPage } from '@/lib/eventPages';
+import { EVENTS_LIST_PAGE_SIZE } from '@/lib/structuredData';
 
 interface EventsTabProps {
   events: EventItem[];
@@ -21,7 +22,15 @@ interface EventsTabProps {
   lang: Language;
 }
 
-const PAGE_SIZE = 50;
+const PAGE_SIZE = EVENTS_LIST_PAGE_SIZE;
+const QUERY_CACHE_TTL_MS = 30_000;
+const QUERY_CACHE_MAX = 40;
+
+interface QueryCacheEntry {
+  data: EventItem[];
+  nextCursor: string | null;
+  expiresAt: number;
+}
 
 const FIELD = 'field h-12 !rounded-full !bg-surface px-5 text-sm';
 /** Around a select: replaces the browser's own arrow, on the end side in both directions. */
@@ -126,6 +135,9 @@ export const EventsTab: React.FC<EventsTabProps> = ({
   const loadMoreInFlightRef = useRef(false);
   // Lets an explicit retry replace a debounced first-page fetch still waiting.
   const firstPageTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Short-TTL per-instance filter cache so switching back to a recently viewed
+  // city, category or tab responds immediately without re-hitting the API.
+  const queryCacheRef = useRef<Map<string, QueryCacheEntry>>(new Map());
   const contentKey = useMemo(() => sharedContentKey(events), [events]);
 
   // Linkable filters: a shared URL such as /events?city=Stockholm or
@@ -189,6 +201,26 @@ export const EventsTab: React.FC<EventsTabProps> = ({
     scope,
     limit: PAGE_SIZE,
   };
+  const queryKey = JSON.stringify([
+    isAuthenticated,
+    contentKey,
+    scope,
+    selectedCity,
+    selectedCat,
+    scope === 'upcoming' ? when : 'any',
+    freeOnly,
+    search.trim(),
+  ]);
+
+  const writeQueryCache = (key: string, page: { data: EventItem[]; nextCursor: string | null }) => {
+    const cache = queryCacheRef.current;
+    if (cache.size >= QUERY_CACHE_MAX) cache.clear();
+    cache.set(key, {
+      data: page.data,
+      nextCursor: page.nextCursor,
+      expiresAt: Date.now() + QUERY_CACHE_TTL_MS,
+    });
+  };
 
   useEffect(() => {
     const requestId = ++requestIdRef.current;
@@ -197,29 +229,38 @@ export const EventsTab: React.FC<EventsTabProps> = ({
     loadMoreInFlightRef.current = false;
     setIsLoadingMore(false);
     setLoadMoreFailed(false);
-    setNextCursor(null);
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      firstPageTimerRef.current = null;
-      const fresh = await api.getEventsPage(query);
-      // `null` = request failed; keep the current results rather than blanking
-      // the feed on a transient error, but say that the refresh failed instead
-      // of presenting stale or empty rows as a successful answer.
-      if (!cancelled && requestId === requestIdRef.current) {
-        setFeedFailed(!fresh);
-        if (fresh) {
-          setResults(fresh.data);
-          setNextCursor(fresh.nextCursor);
-        }
-      }
-    }, 300);
-    firstPageTimerRef.current = timer;
 
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-      firstPageTimerRef.current = null;
-    };
+    const cached = queryCacheRef.current.get(queryKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      setFeedFailed(false);
+      setResults(cached.data);
+      setNextCursor(cached.nextCursor);
+    } else {
+      setNextCursor(null);
+      let cancelled = false;
+      const timer = setTimeout(async () => {
+        firstPageTimerRef.current = null;
+        const fresh = await api.getEventsPage(query);
+        // `null` = request failed; keep the current results rather than blanking
+        // the feed on a transient error, but say that the refresh failed instead
+        // of presenting stale or empty rows as a successful answer.
+        if (!cancelled && requestId === requestIdRef.current) {
+          setFeedFailed(!fresh);
+          if (fresh) {
+            writeQueryCache(queryKey, fresh);
+            setResults(fresh.data);
+            setNextCursor(fresh.nextCursor);
+          }
+        }
+      }, 300);
+      firstPageTimerRef.current = timer;
+
+      return () => {
+        cancelled = true;
+        clearTimeout(timer);
+        firstPageTimerRef.current = null;
+      };
+    }
     // `query` is rebuilt from these primitives. `contentKey` changes only when
     // shared feed content changes, not when RSVP state does; a sign-in or
     // sign-out changes RSVP state across every loaded page, so it refreshes.
@@ -264,6 +305,7 @@ export const EventsTab: React.FC<EventsTabProps> = ({
     if (pendingTimer !== null) clearTimeout(pendingTimer);
     firstPageTimerRef.current = null;
     const requestId = ++requestIdRef.current;
+    queryCacheRef.current.delete(queryKey);
     loadMoreInFlightRef.current = false;
     setIsLoadingMore(false);
     setLoadMoreFailed(false);
@@ -272,6 +314,7 @@ export const EventsTab: React.FC<EventsTabProps> = ({
     if (requestId !== requestIdRef.current) return;
     setFeedFailed(!page);
     if (page) {
+      writeQueryCache(queryKey, page);
       setResults(page.data);
       setNextCursor(page.nextCursor);
     }
@@ -286,6 +329,7 @@ export const EventsTab: React.FC<EventsTabProps> = ({
     const requestId = requestIdRef.current;
     const fresh = await api.getEventById(eventId);
     if (fresh && requestId === requestIdRef.current) {
+      queryCacheRef.current.delete(queryKey);
       setResults((prev) =>
         prev.map((event) => (event.id === eventId ? { ...event, ...fresh } : event))
       );

@@ -20,6 +20,13 @@ export default async function HomePage() {
   // The Organization + WebSite graph ships in the server HTML, not after hydration.
   return (
     <>
+      <link
+        rel="preload"
+        as="image"
+        href="/assets/hero/frame-0.webp"
+        type="image/webp"
+        fetchPriority="high"
+      />
       <JsonLd data={siteGraph('fa')} />
       <HomeClient cards={cards} members={members} />
     </>

@@ -13,6 +13,8 @@ interface MemberDataSink {
   isActive?: () => boolean;
   /** False after a logout or a newer sign-in; no result may cross sessions. */
   isCurrent?: () => boolean;
+  /** Skip eager nearby loading on routes other than /nearby to keep DB load minimal. */
+  includeNearby?: boolean;
   setEvents: (events: EventItem[]) => void;
   applyNearby: (nearby: NearbyResult | null) => void;
   setNearbyError: (failed: boolean) => void;
@@ -34,9 +36,10 @@ export async function loadMemberSnapshot(sink: MemberDataSink): Promise<void> {
   // One failing endpoint must not discard the other four. The old Promise.all
   // left a member with no feed, invites or conversations because notifications
   // timed out.
+  const includeNearby = sink.includeNearby !== false;
   const [events, nearby, invites, conversations, notifications] = await Promise.allSettled([
     api.getEvents(),
-    api.getNearbyUsers(),
+    includeNearby ? api.getNearbyUsers() : Promise.resolve(null),
     api.getInvites(),
     api.getConversations(),
     api.getNotifications(),
@@ -47,8 +50,10 @@ export async function loadMemberSnapshot(sink: MemberDataSink): Promise<void> {
   if (events.status === 'fulfilled' && events.value && sink.isFeedCurrent()) {
     sink.setEvents(events.value);
   }
-  if (nearby.status === 'fulfilled') sink.applyNearby(nearby.value);
-  else sink.setNearbyError(true);
+  if (includeNearby) {
+    if (nearby.status === 'fulfilled') sink.applyNearby(nearby.value);
+    else sink.setNearbyError(true);
+  }
 
   if (invites.status === 'fulfilled' && invites.value) {
     sink.setInvites(invites.value);

@@ -1,4 +1,5 @@
 import type { MetadataRoute } from 'next';
+import { cityHubBySlug } from '@/lib/cities';
 import { eventPageUrl, isListedEvent } from '@/lib/eventPages';
 import { GUIDES_INDEX_UPDATED_AT, guideDates } from '@/lib/guideCopy';
 import { isGuidePath, type GuideSlug } from '@/lib/guides';
@@ -16,6 +17,36 @@ export function guideLastModified(path: string): Date | null {
   if (!isGuidePath(unprefixed)) return null;
   const slug = unprefixed.slice('/guides/'.length) as GuideSlug;
   return new Date(guideDates(slug).updatedAt);
+}
+
+/** Real last-update date for `/events` and `/cities/<slug>` derived from listed events. */
+export function eventFeedLastModified(
+  path: string,
+  events: EventItem[],
+  now: number = Date.now()
+): Date | null {
+  const unprefixed = pathWithoutLocale(path);
+  let targetCity: string | null = null;
+  if (unprefixed === '/events') {
+    targetCity = null;
+  } else if (unprefixed.startsWith('/cities/')) {
+    const hub = cityHubBySlug(unprefixed.slice('/cities/'.length));
+    if (!hub) return null;
+    targetCity = hub.city.toLowerCase();
+  } else {
+    return null;
+  }
+
+  let latestMs = Number.NEGATIVE_INFINITY;
+  for (const event of events) {
+    if (!isListedEvent(event, now)) continue;
+    if (targetCity && event.city.trim().toLowerCase() !== targetCity) continue;
+    const parsed = event.updatedAt ? Date.parse(event.updatedAt) : Number.NaN;
+    if (Number.isFinite(parsed) && parsed > latestMs) {
+      latestMs = parsed;
+    }
+  }
+  return Number.isFinite(latestMs) ? new Date(latestMs) : null;
 }
 
 /** Absolute hreflang cluster (fa, sv, en, x-default) for one localized path. */
@@ -74,13 +105,15 @@ export function eventSitemapEntries(
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  // Only pages with a real date carry `lastModified`: each guide article uses
-  // its own updatedAt, the guides index uses the latest update across all
-  // guides, and event pages use their row's `updatedAt`. Other static screens
-  // stay without a date instead of claiming they changed on every fetch. The
-  // hreflang alternates mirror the on-page link tags for non-HTML consumers.
+  // Built per request/ISR window from the live feed so newly published or
+  // cancelled events also refresh `lastModified` on `/events` and city hubs.
+  const events = await getSitemapEvents();
+
+  // Only pages with a real date carry `lastModified`: guide articles use their
+  // own updatedAt, `/events` and city hubs use the newest listed event's
+  // `updatedAt` (when present), and event pages use their own `updatedAt`.
   const screens: MetadataRoute.Sitemap = sitemapEntries().map(({ path, priority }) => {
-    const lastModified = guideLastModified(path);
+    const lastModified = guideLastModified(path) ?? eventFeedLastModified(path, events);
     return {
       url: path === '/' ? SITE_URL : new URL(path, SITE_URL).toString(),
       alternates: { languages: languageAlternates(path) },
@@ -90,8 +123,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     };
   });
 
-  // Built per request from the live feed (the shared shell already renders on
-  // demand), so an event added or cancelled shows up on the next fetch.
-  const events = await getSitemapEvents();
   return [...screens, ...eventSitemapEntries(events)];
 }

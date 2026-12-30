@@ -1,5 +1,11 @@
 import { eventCardImage } from './eventCard';
-import { EVENT_CRUMB_LABELS, eventPageUrl, isListedEvent } from './eventPages';
+import { eventLocalizedTitle } from './eventFacts';
+import {
+  EVENT_CRUMB_LABELS,
+  eventPageUrl,
+  isCancelledUpcomingEvent,
+  isListedEvent,
+} from './eventPages';
 import type { Language } from './i18n';
 import { hasCustomEventImage } from './images';
 import { localizedHref } from './routes';
@@ -65,10 +71,16 @@ export const SCHEMA_LANGUAGE: Record<Language, string> = { fa: 'fa', sv: 'sv-SE'
 export const ORGANIZATION_ID = `${SITE_URL}/#organization`;
 export const WEBSITE_ID = `${SITE_URL}/#website`;
 
-/** Matches the first page of the events list (`PAGE_SIZE` in EventsTab). */
-const MAX_LISTED_EVENTS = 50;
+/** Absolute URL matching canonical/hreflang/sitemap formatting (root has no trailing slash). */
+export function canonicalAbsoluteUrl(path: string): string {
+  return path === '/' ? SITE_URL : new URL(path, SITE_URL).toString();
+}
 
-const EVENT_STATUS = 'https://schema.org/EventScheduled';
+/** Matches the first page of the events list (`PAGE_SIZE` in EventsTab). */
+export const EVENTS_LIST_PAGE_SIZE = 24;
+
+const EVENT_STATUS_SCHEDULED = 'https://schema.org/EventScheduled';
+const EVENT_STATUS_CANCELLED = 'https://schema.org/EventCancelled';
 const ATTENDANCE_MODE = 'https://schema.org/OfflineEventAttendanceMode';
 const IN_STOCK = 'https://schema.org/InStock';
 const SOLD_OUT = 'https://schema.org/SoldOut';
@@ -96,6 +108,16 @@ export function organizationNode(lang: Language): Record<string, unknown> {
       height: 512,
     },
     email: SAFETY_EMAIL,
+    areaServed: {
+      '@type': 'Country',
+      name: 'Sweden',
+    },
+    contactPoint: {
+      '@type': 'ContactPoint',
+      contactType: 'customer support',
+      email: SAFETY_EMAIL,
+      availableLanguage: ['fa', 'sv', 'en'],
+    },
     description: SITE_COPY[lang].organization,
   };
 }
@@ -153,7 +175,7 @@ export function eventObject(
   lang: Language,
   options: { organizationReference?: boolean } = {}
 ): Record<string, unknown> {
-  const title = event.title.trim();
+  const title = eventLocalizedTitle(event, lang);
   const venue = event.venue.trim();
   const city = event.city.trim();
   const description = event.description.trim();
@@ -161,22 +183,35 @@ export function eventObject(
   const hostName = event.hostName?.trim();
   // An unparseable end date is left out instead of being published as-is.
   const endDate = event.endsAt && Number.isFinite(Date.parse(event.endsAt)) ? event.endsAt : null;
+  const location: Record<string, unknown> = {
+    '@type': 'Place',
+    name: venue || city,
+    address: {
+      '@type': 'PostalAddress',
+      addressLocality: city || venue,
+      addressCountry: 'SE',
+    },
+  };
+  if (
+    typeof event.latitude === 'number' &&
+    typeof event.longitude === 'number' &&
+    Number.isFinite(event.latitude) &&
+    Number.isFinite(event.longitude)
+  ) {
+    location.geo = {
+      '@type': 'GeoCoordinates',
+      latitude: event.latitude,
+      longitude: event.longitude,
+    };
+  }
 
   const object: Record<string, unknown> = {
     '@type': 'Event',
     name: title,
     startDate: event.startsAt,
-    eventStatus: EVENT_STATUS,
+    eventStatus: event.cancelledAt ? EVENT_STATUS_CANCELLED : EVENT_STATUS_SCHEDULED,
     eventAttendanceMode: ATTENDANCE_MODE,
-    location: {
-      '@type': 'Place',
-      name: venue || city,
-      address: {
-        '@type': 'PostalAddress',
-        addressLocality: city || venue,
-        addressCountry: 'SE',
-      },
-    },
+    location,
     organizer: eventOrganizer(hostName, options.organizationReference === true),
     url: itemUrl,
   };
@@ -194,16 +229,21 @@ export function eventObject(
       height: card.height,
     };
   }
-  if (Number.isFinite(event.priceSEK) && event.priceSEK >= 0) {
+  if (!event.cancelledAt && Number.isFinite(event.priceSEK) && event.priceSEK >= 0) {
     const isSoldOut =
       event.spotsLeft != null &&
       Number.isFinite(event.attendeeCount) &&
       event.attendeeCount >= event.spotsLeft;
+    const validFrom =
+      event.updatedAt && Number.isFinite(Date.parse(event.updatedAt))
+        ? event.updatedAt
+        : event.startsAt;
     object.offers = {
       '@type': 'Offer',
       price: event.priceSEK,
       priceCurrency: 'SEK',
       availability: isSoldOut ? SOLD_OUT : IN_STOCK,
+      validFrom,
       url: itemUrl,
     };
   }
@@ -223,10 +263,12 @@ export function eventsItemList(
   lang: Language,
   now: number = Date.now()
 ): Record<string, unknown> | null {
-  const listed = events.filter((event) => isListedEvent(event, now)).slice(0, MAX_LISTED_EVENTS);
+  const listed = events
+    .filter((event) => isListedEvent(event, now))
+    .slice(0, EVENTS_LIST_PAGE_SIZE);
   if (listed.length === 0) return null;
 
-  const pageUrl = new URL(localizedHref(lang, '/events'), SITE_URL).toString();
+  const pageUrl = canonicalAbsoluteUrl(localizedHref(lang, '/events'));
 
   return {
     '@context': 'https://schema.org',
@@ -244,9 +286,9 @@ export function eventsItemList(
 
 /**
  * JSON-LD for one event detail page: the Event (with `url` = this page) while
- * the event is still upcoming and joinable, plus the breadcrumb trail. A
- * cancelled or ended event keeps its 200 page and breadcrumb, but no Event
- * node, so search never offers a join action that is no longer possible.
+ * the event is still upcoming (or cancelled while still in the future, marked
+ * `EventCancelled`), plus the breadcrumb trail. Ended events keep their 200
+ * page and breadcrumb without an active Event node.
  */
 export function eventPageGraph(
   event: EventItem,
@@ -257,7 +299,7 @@ export function eventPageGraph(
   const crumbs = EVENT_CRUMB_LABELS[lang];
   const graph: Record<string, unknown>[] = [organizationNode(lang)];
 
-  if (isListedEvent(event, now)) {
+  if (isListedEvent(event, now) || isCancelledUpcomingEvent(event, now)) {
     graph.push(eventObject(event, url, lang, { organizationReference: true }));
   }
 
@@ -268,18 +310,18 @@ export function eventPageGraph(
         '@type': 'ListItem',
         position: 1,
         name: crumbs.home,
-        item: new URL(localizedHref(lang, '/'), SITE_URL).toString(),
+        item: canonicalAbsoluteUrl(localizedHref(lang, '/')),
       },
       {
         '@type': 'ListItem',
         position: 2,
         name: crumbs.events,
-        item: new URL(localizedHref(lang, '/events'), SITE_URL).toString(),
+        item: canonicalAbsoluteUrl(localizedHref(lang, '/events')),
       },
       {
         '@type': 'ListItem',
         position: 3,
-        name: event.title.trim(),
+        name: eventLocalizedTitle(event, lang),
         item: url,
       },
     ],

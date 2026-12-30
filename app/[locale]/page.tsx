@@ -33,6 +33,13 @@ export default async function LocaleLandingPage({
 
   return (
     <>
+      <link
+        rel="preload"
+        as="image"
+        href="/assets/hero/frame-0.webp"
+        type="image/webp"
+        fetchPriority="high"
+      />
       <JsonLd data={siteGraph(locale)} />
       <LandingClient lang={locale} cards={cards} members={members} />
     </>

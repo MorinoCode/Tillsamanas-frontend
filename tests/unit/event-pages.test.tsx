@@ -20,6 +20,7 @@ import { eventCardImage } from '@/lib/eventCard';
 import { eventShareCaptions, eventShareTargets } from '@/lib/eventShare';
 import { EVENT_PLACEHOLDER } from '@/lib/images';
 import { isSafeEventId } from '@/lib/routes';
+import { alternateOgLocales } from '@/lib/siteMetadata';
 import { getEventForPage, getFeedEvents, getSitemapEvents, loadPublicEvent } from '@/lib/serverApi';
 import { formatEventDate, formatEventTime } from '@/lib/time';
 import type { EventItem } from '@/lib/types';
@@ -134,6 +135,7 @@ describe('eventPageMetadata', () => {
       type: 'website',
       siteName: 'Tillsamanas',
       locale,
+      alternateLocale: alternateOgLocales(lang),
       url: canonical,
       title,
       description: 'Persian poetry and fika.',
@@ -359,7 +361,7 @@ describe('server event page loader', () => {
     expect(fetchMock).toHaveBeenCalledWith(
       'https://api.tillsamanas.test/api/v1/events/evt-1',
       expect.objectContaining({
-        cache: 'no-store',
+        next: { revalidate: 60 },
         headers: { accept: 'application/json' },
         signal: expect.any(AbortSignal),
       })
@@ -448,12 +450,12 @@ describe('getSitemapEvents', () => {
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
       'https://api.tillsamanas.test/api/v1/events?limit=100',
-      expect.objectContaining({ cache: 'no-store' })
+      expect.objectContaining({ next: { revalidate: 60 } })
     );
     expect(fetchMock).toHaveBeenNthCalledWith(
       2,
       'https://api.tillsamanas.test/api/v1/events?limit=100&cursor=cursor-2',
-      expect.objectContaining({ cache: 'no-store' })
+      expect.objectContaining({ next: { revalidate: 60 } })
     );
   });
 
@@ -513,7 +515,7 @@ describe('getFeedEvents', () => {
     expect(fetchMock).toHaveBeenNthCalledWith(
       2,
       'https://api.tillsamanas.test/api/v1/events?limit=100&cursor=cursor-2',
-      expect.objectContaining({ cache: 'no-store' })
+      expect.objectContaining({ next: { revalidate: 60 } })
     );
   });
 
@@ -556,7 +558,7 @@ describe('getFeedEvents', () => {
     expect((await getFeedEvents(2, 'Stockholm')).map((event) => event.id)).toEqual(['a']);
     expect(fetchMock).toHaveBeenCalledWith(
       'https://api.tillsamanas.test/api/v1/events?limit=100&city=Stockholm',
-      expect.objectContaining({ cache: 'no-store' })
+      expect.objectContaining({ next: { revalidate: 60 } })
     );
   });
 });
@@ -1063,5 +1065,24 @@ describe('EventPageActions', () => {
     fireEvent.click(screen.getByRole('button', { name: label }));
     expect(await screen.findByText(error)).toHaveAttribute('role', 'alert');
     failed.unmount();
+  });
+
+  it('uses persianTitle as h1 on Persian event pages and shows the English title below', async () => {
+    const bilingual = makeEvent({
+      id: 'evt-fa-h1',
+      title: 'Stockholm Fika',
+      persianTitle: 'دورهمی فیکا در استکهلم',
+    });
+    const view = await renderWithApp(<EventPageView event={bilingual} lang="fa" />);
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'دورهمی فیکا در استکهلم' })
+    ).toBeInTheDocument();
+    expect(screen.getByText('Stockholm Fika')).toHaveAttribute('dir', 'ltr');
+    view.unmount();
+
+    const mono = makeEvent({ id: 'evt-fa-mono', title: 'دورهمی فیکا', persianTitle: undefined });
+    const viewMono = await renderWithApp(<EventPageView event={mono} lang="fa" />);
+    expect(screen.getByRole('heading', { level: 1, name: 'دورهمی فیکا' })).toBeInTheDocument();
+    viewMono.unmount();
   });
 });

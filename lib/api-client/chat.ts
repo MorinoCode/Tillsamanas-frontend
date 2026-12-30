@@ -36,33 +36,56 @@ function toChatMessage(
   };
 }
 
+export interface ConversationPageParams {
+  limit?: number;
+  cursor?: string;
+}
+
 export class ChatClient {
   constructor(private readonly core: ApiTransportPort) {}
 
-  async getConversations(): Promise<ChatConversation[] | null> {
+  async getConversationsPage(
+    params: ConversationPageParams = {}
+  ): Promise<{ data: ChatConversation[]; nextCursor: string | null } | null> {
     if (!this.core.getToken()) {
-      return [];
+      return { data: [], nextCursor: null };
     }
     try {
-      const res = await this.core.request('/chat/conversations');
+      const query = new URLSearchParams();
+      if (params.limit) query.set('limit', String(params.limit));
+      if (params.cursor) query.set('cursor', params.cursor);
+      const qs = query.toString();
+      const res = await this.core.request(
+        qs ? `/chat/conversations?${qs}` : '/chat/conversations'
+      );
       const json = await readApiEnvelope(res);
       if (json.success && Array.isArray(json.data)) {
-        return json.data.map((raw, index) => {
-          const c = asConversation(raw, `data[${index}]`);
-          return {
-            ...c,
-            participant: normalizeUser(c.participant),
-            // The API sends an ISO instant; the sidebar used to print it raw.
-            lastMessageTime: c.lastMessageTime
-              ? formatMessageTime(c.lastMessageTime, c.lastMessageTime)
-              : '',
-          };
-        });
+        const pagination = asRecordOrNull(json.body.pagination);
+        return {
+          data: json.data.map((raw, index) => {
+            const c = asConversation(raw, `data[${index}]`);
+            return {
+              ...c,
+              participant: normalizeUser(c.participant),
+              // The API sends an ISO instant; the sidebar used to print it raw.
+              lastMessageTime: c.lastMessageTime
+                ? formatMessageTime(c.lastMessageTime, c.lastMessageTime)
+                : '',
+            };
+          }),
+          nextCursor:
+            typeof pagination?.nextCursor === 'string' ? pagination.nextCursor : null,
+        };
       }
     } catch (err) {
       reportShapeError(err, 'loading conversations');
     }
     return null;
+  }
+
+  async getConversations(): Promise<ChatConversation[] | null> {
+    const page = await this.getConversationsPage();
+    return page ? page.data : null;
   }
 
   /**

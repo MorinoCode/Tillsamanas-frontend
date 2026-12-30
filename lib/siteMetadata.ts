@@ -42,6 +42,12 @@ export const OG_LOCALE: Record<Language, string> = {
   en: 'en_US',
 };
 
+const ALL_LANGUAGES: readonly Language[] = ['fa', 'sv', 'en'];
+
+export function alternateOgLocales(lang: Language): string[] {
+  return ALL_LANGUAGES.filter((other) => other !== lang).map((other) => OG_LOCALE[other]);
+}
+
 /** Metadata for an unknown or hidden route: a dead end that must not be indexed. */
 export const NOT_FOUND_METADATA: Metadata = {
   title: '404 | Tillsamanas',
@@ -92,6 +98,7 @@ export function shareCards(
       type: 'website',
       siteName: 'Tillsamanas',
       locale: OG_LOCALE[lang],
+      alternateLocale: alternateOgLocales(lang),
       url,
       title,
       description,
@@ -125,6 +132,7 @@ function landingShare(lang: Language): Pick<Metadata, 'openGraph' | 'twitter'> {
       type: 'website',
       siteName: 'Tillsamanas',
       locale: OG_LOCALE[lang],
+      alternateLocale: alternateOgLocales(lang),
       url,
       title: LANDING_OG_TITLE[lang],
       description: LANDING_OG_DESCRIPTION[lang],

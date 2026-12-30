@@ -93,6 +93,20 @@ const COPY: Record<Language, EventPageCopy> = {
   },
 };
 
+function secondaryEventTitle(
+  lang: Language,
+  rawTitle: string,
+  displayTitle: string,
+  persianTitle: string | undefined
+): { text: string; lang?: string; dir: 'ltr' | 'rtl' } | null {
+  if (lang === 'fa') {
+    return rawTitle !== displayTitle ? { text: rawTitle, dir: 'ltr' } : null;
+  }
+  return persianTitle && persianTitle !== displayTitle
+    ? { text: persianTitle, lang: 'fa', dir: 'rtl' }
+    : null;
+}
+
 /**
  * Server-rendered body of a public event page. It is plain HTML on purpose:
  * title, date, venue, host, price and description are in the first response,
@@ -112,7 +126,8 @@ export function EventPageView({
   const t = DICTIONARY[lang];
   const copy = COPY[lang];
   const crumbs = EVENT_CRUMB_LABELS[lang];
-  const title = event.title.trim();
+  const rawTitle = event.title.trim();
+  const title = eventLocalizedTitle(event, lang);
   const isCancelled = Boolean(event.cancelledAt);
   const ended = hasEventEnded(event);
   const live = !isCancelled && !ended && isEventLive(event);
@@ -124,6 +139,7 @@ export function EventPageView({
   const whenLabel = eventWhenLabel(event, lang);
   const description = event.description.trim();
   const persianTitle = event.persianTitle?.trim();
+  const secondaryTitle = secondaryEventTitle(lang, rawTitle, title, persianTitle);
   const imageSrc = event.imageUrl.trim();
   const homeHref = localizedHref(lang, '/');
   const eventsHref = localizedHref(lang, '/events');
@@ -214,9 +230,13 @@ export function EventPageView({
           ) : null}
 
           <h1 className="display text-2xl leading-tight text-ink sm:text-4xl">{title}</h1>
-          {persianTitle && persianTitle !== title ? (
-            <p className="mt-2 text-base text-ink/65" lang="fa" dir="rtl">
-              {persianTitle}
+          {secondaryTitle ? (
+            <p
+              className="mt-2 text-base text-ink/65"
+              lang={secondaryTitle.lang}
+              dir={secondaryTitle.dir}
+            >
+              {secondaryTitle.text}
             </p>
           ) : null}
 
@@ -322,7 +342,7 @@ export function EventPageView({
                     {formatEventDate(related.startsAt, lang)} · {categoryLabel(related.category, lang)}
                   </span>
                   <span className="display mt-1.5 text-base leading-snug text-ink">
-                    {related.title.trim()}
+                    {eventLocalizedTitle(related, lang)}
                   </span>
                   <span className="mt-2 flex items-start gap-1.5 text-xs leading-5 text-ink/65">
                     <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand" aria-hidden="true" />

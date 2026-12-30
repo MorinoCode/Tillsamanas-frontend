@@ -21,7 +21,7 @@ import {
 import { DICTIONARY, type Language } from '@/lib/i18n';
 import { LANGUAGES, ROUTE_PATH, appRouteMetadata } from '@/lib/routes';
 import { LEGAL_NAME, SAFETY_EMAIL } from '@/lib/siteConfig';
-import { shareImage } from '@/lib/siteMetadata';
+import { shareImage, alternateOgLocales } from '@/lib/siteMetadata';
 import { SCHEMA_LANGUAGE } from '@/lib/structuredData';
 
 const SITE = 'https://tillsamanas.test';
@@ -167,6 +167,7 @@ describe('info page metadata', () => {
         type: 'website',
         siteName: 'Tillsamanas',
         locale: { fa: 'fa_IR', sv: 'sv_SE', en: 'en_US' }[lang],
+        alternateLocale: alternateOgLocales(lang),
         url: canonical,
         title,
         description,
@@ -245,7 +246,7 @@ describe('infoPageGraph', () => {
             '@type': 'ListItem',
             position: 1,
             name: labels.home,
-            item: lang === 'fa' ? `${SITE}/` : `${SITE}/${lang}`,
+            item: lang === 'fa' ? SITE : `${SITE}/${lang}`,
           },
           { '@type': 'ListItem', position: 2, name: labels[page], item: url },
         ],

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { eventCardImage } from './eventCard';
+import { eventLocalizedTitle } from './eventFacts';
 import type { Language } from './i18n';
 import { hasCustomEventImage } from './images';
 import { isPublicEvent } from './internalApi';
@@ -48,13 +49,8 @@ export const EVENT_CRUMB_LABELS: Record<Language, { home: string; events: string
   en: { home: 'Home', events: 'Events' },
 };
 
-/**
- * Whether an event may be listed as an upcoming public event in structured
- * data and the sitemap: public, not cancelled, titled, with a place, and not
- * yet over.
- */
-export function isListedEvent(event: EventItem, now: number = Date.now()): boolean {
-  if (!isPublicEventPage(event) || event.cancelledAt) return false;
+function hasUpcomingWindow(event: EventItem, now: number): boolean {
+  if (!isPublicEventPage(event)) return false;
   if (!event.title.trim()) return false;
   if (!event.venue.trim() && !event.city.trim()) return false;
 
@@ -62,6 +58,23 @@ export function isListedEvent(event: EventItem, now: number = Date.now()): boole
   const parsedEnd = event.endsAt ? Date.parse(event.endsAt) : Number.NaN;
   const endMs = Number.isFinite(parsedEnd) ? parsedEnd : Date.parse(event.startsAt);
   return Number.isFinite(endMs) && endMs > now;
+}
+
+/**
+ * Whether an event may be listed as an upcoming public event in structured
+ * data and the sitemap: public, not cancelled, titled, with a place, and not
+ * yet over.
+ */
+export function isListedEvent(event: EventItem, now: number = Date.now()): boolean {
+  return !event.cancelledAt && hasUpcomingWindow(event, now);
+}
+
+/**
+ * Whether a cancelled public event has not yet passed its scheduled time, so
+ * its detail page can publish `EventCancelled` structured data for crawlers.
+ */
+export function isCancelledUpcomingEvent(event: EventItem, now: number = Date.now()): boolean {
+  return Boolean(event.cancelledAt) && hasUpcomingWindow(event, now);
 }
 
 /**
@@ -102,10 +115,10 @@ const FALLBACK_DESCRIPTION: Record<Language, (title: string, place: string) => s
 
 const MAX_DESCRIPTION = 160;
 
-function metaDescription(event: EventItem, lang: Language): string {
+function metaDescription(event: EventItem, lang: Language, displayTitle: string): string {
   const clean = event.description.replace(/\s+/g, ' ').trim();
   const place = [event.venue.trim(), event.city.trim()].filter(Boolean).join(', ');
-  const text = clean || FALLBACK_DESCRIPTION[lang](event.title.trim(), place);
+  const text = clean || FALLBACK_DESCRIPTION[lang](displayTitle, place);
   return text.length <= MAX_DESCRIPTION
     ? text
     : `${text.slice(0, MAX_DESCRIPTION - 1).trimEnd()}…`;
@@ -127,9 +140,10 @@ export function eventPageMetadata(
 ): Metadata {
   const alternates = alternatesFor(eventPagePath(event.id), lang);
   const canonical = String(alternates.canonical);
-  const title = `${event.title.trim()} | Tillsamanas`;
-  const description = metaDescription(event, lang);
-  const image = metaImage(event, lang, event.title.trim());
+  const displayTitle = eventLocalizedTitle(event, lang);
+  const title = `${displayTitle} | Tillsamanas`;
+  const description = metaDescription(event, lang, displayTitle);
+  const image = metaImage(event, lang, displayTitle);
   const listed = isListedEvent(event, now);
 
   return {

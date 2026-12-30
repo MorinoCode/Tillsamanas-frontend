@@ -43,7 +43,7 @@ import {
 import { GUIDE_SLUGS, guidePath, isGuidePath, isGuideSlug } from '@/lib/guides';
 import { DICTIONARY, type Language } from '@/lib/i18n';
 import { LANGUAGES } from '@/lib/routes';
-import { NOT_FOUND_METADATA } from '@/lib/siteMetadata';
+import { NOT_FOUND_METADATA, alternateOgLocales } from '@/lib/siteMetadata';
 import { LEGAL_NAME, SAFETY_EMAIL } from '@/lib/siteConfig';
 import { ORGANIZATION_ID, SCHEMA_LANGUAGE } from '@/lib/structuredData';
 
@@ -419,6 +419,7 @@ describe('guide metadata', () => {
       type: 'website',
       siteName: 'Tillsamanas',
       locale: { fa: 'fa_IR', sv: 'sv_SE', en: 'en_US' }[lang],
+      alternateLocale: alternateOgLocales(lang),
       url: canonical,
       title,
       description: copy.metaDescription,
@@ -457,6 +458,7 @@ describe('guide metadata', () => {
           type: 'article',
           siteName: 'Tillsamanas',
           locale: { fa: 'fa_IR', sv: 'sv_SE', en: 'en_US' }[lang],
+          alternateLocale: alternateOgLocales(lang),
           url: canonical,
           title,
           description: copy.metaDescription,
@@ -484,7 +486,7 @@ describe('guide structured data', () => {
       const labels = GUIDE_PAGE_LABELS[lang];
       const prefix = prefixOf(lang);
       const pageUrl = `${SITE}${prefix}/guides`;
-      const homeUrl = lang === 'fa' ? `${SITE}/` : `${SITE}/${lang}`;
+      const homeUrl = lang === 'fa' ? SITE : `${SITE}/${lang}`;
       const graph = guidesIndexGraph(lang) as {
         '@context': string;
         '@graph': Array<Record<string, unknown>>;
@@ -576,7 +578,7 @@ describe('guide structured data', () => {
         const prefix = prefixOf(lang);
         const url = `${SITE}${prefix}${guidePath(slug)}`;
         const guidesUrl = `${SITE}${prefix}/guides`;
-        const homeUrl = lang === 'fa' ? `${SITE}/` : `${SITE}/${lang}`;
+        const homeUrl = lang === 'fa' ? SITE : `${SITE}/${lang}`;
         const graph = guidePageGraph(slug, lang) as {
           '@context': string;
           '@graph': Array<Record<string, unknown>>;

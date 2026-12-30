@@ -94,7 +94,9 @@ beforeEach(() => {
         resize = () => act(callback);
       }
       observe() {}
-      disconnect() {}
+      disconnect() {
+        resize = () => {};
+      }
     }
   );
   const layout = (name: string, read: (element: HTMLElement) => number) =>
@@ -261,6 +263,35 @@ describe('LiquidNavbar', () => {
     expect(uniforms.uRip.every((value) => value === 0)).toBe(true);
     expect(uniforms.uAmb).toEqual([0]);
     expect(frames.size).toBe(0);
+  });
+
+  it('stops observing and animating as soon as a suspended page hides it', () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    const pending = new Promise(() => {});
+    const Page = ({ loading }: { loading: boolean }) => {
+      if (loading) throw pending;
+      return null;
+    };
+    const page = (loading: boolean) => (
+      <React.Suspense fallback="Loading">
+        {show(0)}
+        <Page loading={loading} />
+      </React.Suspense>
+    );
+    const view = render(page(false));
+    onScreen(true);
+    expect(frames.size).toBe(1);
+
+    view.rerender(page(true));
+    expect(frames.size).toBe(0);
+    navWidth = 0;
+    expect(resize).not.toThrow();
+
+    navWidth = 610;
+    view.rerender(page(false));
+    onScreen(true);
+    play(100);
+    expect(drop().style.transform).toContain('translateX(5px)');
   });
 
   it('resizes its canvas only when the bar changes width', () => {
